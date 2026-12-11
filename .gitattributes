@@ -1,0 +1,3 @@
+# Binary Swiss Ephemeris data must not undergo line-ending conversion.
+*.se1 binary
+*.cat binary

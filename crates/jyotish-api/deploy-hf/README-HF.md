@@ -53,7 +53,8 @@ the API depends on all engine crates.
 2. Copy the workspace `Cargo.toml` and `Cargo.lock` from the project root.
 3. Copy the whole `crates/` directory (source only; remove `target/` and
    `examples/` harnesses if present).
-4. Create `ephe/` and copy the two `.se1` files (see `EPHE-SUBSET.md`).
+4. Copy the repository's `ephe/` directory (the full Swiss data set is
+   already bundled there; see `EPHE-SUBSET.md` for subset options).
 5. Copy `LICENSE` and `NOTICE`.
 6. Commit and push to the Space. The Docker build runs
    `cargo build --release --locked --manifest-path crates/jyotish-api/Cargo.toml`.

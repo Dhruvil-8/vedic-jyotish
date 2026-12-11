@@ -95,12 +95,18 @@ impl Config {
         let ephe_path = match std::env::var("EPHE_PATH") {
             Ok(v) if !v.trim().is_empty() => Some(PathBuf::from(v.trim())),
             _ => {
-                let default = PathBuf::from(DEFAULT_EPHE_DIR);
-                if default.is_dir() {
-                    Some(default)
-                } else {
-                    None
-                }
+                // Out-of-the-box clones carry the Swiss Ephemeris data in
+                // `ephe/` at the repository root. Prefer it when the
+                // process runs from the repo (or one directory below it),
+                // then fall back to the historical development path.
+                ["ephe", "../ephe"]
+                    .iter()
+                    .map(PathBuf::from)
+                    .find(|p| p.is_dir())
+                    .or_else(|| {
+                        let default = PathBuf::from(DEFAULT_EPHE_DIR);
+                        default.is_dir().then_some(default)
+                    })
             }
         };
         let samples_dir = match std::env::var("SAMPLES_DIR") {

@@ -20,9 +20,12 @@ Attribution and origins
   copyrighted commentary text.
 - Swiss Ephemeris: (c) Astrodienst, Alois Treindl et al. The C library is
   distributed under a dual license (AGPL-3.0-or-later for open-source use,
-  or a commercial license from Astrodienst). This project uses the
-  AGPL terms and bundles no ephemeris data files of its own; the
-  `.se1` data files are Astrodienst's under the same dual terms.
+  or a commercial license from Astrodienst). This project uses the AGPL
+  terms. The `ephe/` directory redistributes the Astrodienst ephemeris
+  data files (`.se1`, fixed-star catalogue and auxiliary tables) under the
+  same AGPL-3.0 terms, for out-of-the-box use. See
+  https://www.astro.com/swisseph/ for the source and license details.
+  Users who prefer a different data set can point `EPHE_PATH` at it.
 
 Local modifications relative to upstream PyJHora are documented in
 code comments at the relevant sites.

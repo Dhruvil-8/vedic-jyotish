@@ -94,10 +94,16 @@ One workspace, 20 crates, one lockfile.
 
 ## Ephemeris data
 
-The Swiss Ephemeris C library needs `.se1` files at `EPHE_PATH`. The
-1800-2399 subset (`sepl_18.se1` and `semo_18.se1`, about 1.71 MiB) is usually
-enough. Without files the library falls back to Moshier; results remain
-finite but are not parity-grade.
+The full Swiss Ephemeris data set is bundled in `ephe/` at the repository
+root (61 files, about 52 MiB, including the `.se1` century files and the
+fixed-star/auxiliary tables). When `EPHE_PATH` is unset, the API auto-detects
+`ephe/` (or `../ephe`) relative to the working directory, so a fresh clone
+runs without extra setup.
+
+Set `EPHE_PATH` to use your own Swiss Ephemeris directory instead. Without
+any data the C library falls back to Moshier; results remain finite but are
+not parity-grade. The data files are Astrodienst's, redistributed under the
+AGPL-3.0 terms described in `NOTICE`.
 
 ## Documentation
 

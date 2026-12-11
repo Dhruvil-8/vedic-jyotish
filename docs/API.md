@@ -38,7 +38,7 @@ bind exits with code 1.
 | Variable | Default | Meaning |
 |---|---|---|
 | `PORT` | `7860` | REST listen port. Invalid or unset values fall back to 7860. |
-| `EPHE_PATH` | unset | Directory containing the Swiss Ephemeris `.se1` files. When unset or invalid, the C library falls back to its built-in Moshier ephemeris; the live `capabilities` response reports the active path. Set this for parity-grade positions. |
+| `EPHE_PATH` | `./ephe` when present (bundled full Swiss set), else unset | Directory containing the Swiss Ephemeris `.se1` files. The repository ships the full data set in `ephe/`; when unset, `ephe/` (or `../ephe`) is auto-detected. If no data is found, the C library falls back to its built-in Moshier ephemeris. The live `capabilities` response reports the active path. |
 | `SAMPLES_DIR` | `<crate>/samples` | Directory served by the samples endpoints. |
 | `RATE_LIMIT_PER_MIN` | `120` | Default per-IP rate tier. Values `<= 0` fall back to 120. |
 | `API_KEYS` | unset | Comma-separated API keys. A non-empty value enables the API-key gate and takes precedence over the `REQUIRE_API_KEY` + `API_SECRET_KEY` pair. |
