@@ -1,0 +1,1361 @@
+{
+  "generated_by": "gen_tajaka_api_vectors.py",
+  "oracle_service": "app.service.tajaka_annual (Lahiri/Mean) verbatim block",
+  "oracle_direct_sahams": "jhora saham.py direct calls at service pravesh JD",
+  "oracle_truth": "swe.solcross_ut SWIEPH|SIDEREAL|TRUEPOS",
+  "samples": [
+    {
+      "label": "Delhi-1990",
+      "target_year": 1990,
+      "birth_year": 1990,
+      "years_completed": 0,
+      "birth": {
+        "date": "01/01/1990",
+        "time": "12:34:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "jd_birth_ut": 2447892.794444,
+      "service_block": {
+        "target_year": 1990,
+        "varsha_pravesh_local": [
+          [
+            1990,
+            1,
+            1
+          ],
+          "12:34:00"
+        ],
+        "annual_lagna": {
+          "sign": "Pi",
+          "sign_degree": 25.888558,
+          "longitude_deg": 355.888558
+        },
+        "planets": [
+          {
+            "name": "Sun",
+            "sign": "Sg",
+            "sign_degree": 16.889783,
+            "full_degree": 256.889783,
+            "house_from_annual_lagna": 10,
+            "retrograde": false
+          },
+          {
+            "name": "Moon",
+            "sign": "Aq",
+            "sign_degree": 6.782481,
+            "full_degree": 306.782481,
+            "house_from_annual_lagna": 12,
+            "retrograde": false
+          },
+          {
+            "name": "Mars",
+            "sign": "Sc",
+            "sign_degree": 16.144113,
+            "full_degree": 226.144113,
+            "house_from_annual_lagna": 9,
+            "retrograde": false
+          },
+          {
+            "name": "Mercury",
+            "sign": "Cp",
+            "sign_degree": 2.007354,
+            "full_degree": 272.007354,
+            "house_from_annual_lagna": 11,
+            "retrograde": true
+          },
+          {
+            "name": "Jupiter",
+            "sign": "Ge",
+            "sign_degree": 11.452499,
+            "full_degree": 71.452499,
+            "house_from_annual_lagna": 4,
+            "retrograde": true
+          },
+          {
+            "name": "Venus",
+            "sign": "Cp",
+            "sign_degree": 12.52693,
+            "full_degree": 282.52693,
+            "house_from_annual_lagna": 11,
+            "retrograde": true
+          },
+          {
+            "name": "Saturn",
+            "sign": "Sg",
+            "sign_degree": 21.919973,
+            "full_degree": 261.919973,
+            "house_from_annual_lagna": 10,
+            "retrograde": false
+          },
+          {
+            "name": "Rahu",
+            "sign": "Cp",
+            "sign_degree": 24.725163,
+            "full_degree": 294.725163,
+            "house_from_annual_lagna": 11,
+            "retrograde": true
+          },
+          {
+            "name": "Ketu",
+            "sign": "Cn",
+            "sign_degree": 24.725163,
+            "full_degree": 114.725163,
+            "house_from_annual_lagna": 5,
+            "retrograde": true
+          }
+        ],
+        "lord_of_the_year_raw": "2",
+        "sahams": {},
+        "yogas_detected": {
+          "get_ithasala_yoga_planet_pairs": [
+            [
+              "Sun",
+              "Moon",
+              "Moon"
+            ],
+            [
+              "Sun",
+              "Venus",
+              "Moon"
+            ],
+            [
+              "Sun",
+              "Saturn",
+              "Moon"
+            ],
+            [
+              "Moon",
+              "Jupiter",
+              "Moon"
+            ],
+            [
+              "Moon",
+              "Venus",
+              "Moon"
+            ],
+            [
+              "Mars",
+              "Venus",
+              "Moon"
+            ],
+            [
+              "Mars",
+              "Saturn",
+              "Moon"
+            ]
+          ],
+          "get_eesarpha_yoga_planet_pairs": [
+            [
+              "Sun",
+              "Mars"
+            ],
+            [
+              "Sun",
+              "Jupiter"
+            ],
+            [
+              "Moon",
+              "Mercury"
+            ]
+          ],
+          "get_manahoo_yoga_planet_pairs": [
+            [
+              "Sun",
+              "Venus",
+              "9"
+            ],
+            [
+              "Sun",
+              "Saturn",
+              "Ketu"
+            ],
+            [
+              "Mars",
+              "Venus",
+              "9"
+            ]
+          ],
+          "get_kamboola_yoga_planet_pairs": [
+            "True",
+            [
+              "(1, 4)",
+              "(1, 5)"
+            ],
+            [
+              "(1, 4)",
+              "(0, 5)",
+              "(1, 5)",
+              "(2, 5)",
+              "(0, 1)",
+              "(0, 5)",
+              "(0, 6)"
+            ]
+          ],
+          "get_nakta_yoga_planet_triples": [
+            "1",
+            [
+              "Jupiter",
+              "Venus"
+            ]
+          ]
+        }
+      },
+      "direct_sahams": {
+        "punya": 75.781256,
+        "vidya": 305.99586,
+        "yasas": 351.559801,
+        "mitra": 278.198173,
+        "mahatmaya": 205.525702,
+        "asha": 61.664418,
+        "samartha": 180.580172,
+        "bhratri": 165.421084,
+        "gaurava": 21.559801,
+        "pithri": 30.918748,
+        "rajya": 30.918748,
+        "maathri": 50.144109,
+        "puthra": 120.558576,
+        "jeeva": 216.356032,
+        "karma": 310.025317,
+        "roga": 44.994635,
+        "kali": 201.196944,
+        "sastra": 81.539879,
+        "bandhu": 321.11343,
+        "mrithyu": 254.994635,
+        "paradesa": 35.633003,
+        "artha": 155.633003,
+        "paradara": 51.525705,
+        "vanika": 60.663686,
+        "karyasiddhi": 106.482689,
+        "vivaha": 46.495515,
+        "santapa": 101.02605,
+        "sraddha": 82.271376,
+        "preethi": 31.647181,
+        "jadya": 236.231493,
+        "vyaapaara": 320.112698,
+        "sathru": 320.112698,
+        "jalapatna": 198.968585,
+        "bandhana": 169.749841,
+        "apamrithyu": 335.633003,
+        "laabha": 59.857143
+      },
+      "truth_pravesh_jd_ut": 2447892.794444,
+      "expected_muntha_sign": 0
+    },
+    {
+      "label": "Delhi-1990",
+      "target_year": 2026,
+      "birth_year": 1990,
+      "years_completed": 36,
+      "birth": {
+        "date": "01/01/1990",
+        "time": "12:34:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "jd_birth_ut": 2447892.794444,
+      "service_block": {
+        "target_year": 2026,
+        "varsha_pravesh_local": [
+          [
+            2026,
+            1,
+            1
+          ],
+          "18:09:21"
+        ],
+        "annual_lagna": {
+          "sign": "Ge",
+          "sign_degree": 25.165001,
+          "longitude_deg": 85.165001
+        },
+        "planets": [
+          {
+            "name": "Sun",
+            "sign": "Sg",
+            "sign_degree": 16.889783,
+            "full_degree": 256.889783,
+            "house_from_annual_lagna": 7,
+            "retrograde": false
+          },
+          {
+            "name": "Moon",
+            "sign": "Ta",
+            "sign_degree": 20.41467,
+            "full_degree": 50.41467,
+            "house_from_annual_lagna": 12,
+            "retrograde": false
+          },
+          {
+            "name": "Mars",
+            "sign": "Sg",
+            "sign_degree": 18.88115,
+            "full_degree": 258.88115,
+            "house_from_annual_lagna": 7,
+            "retrograde": false
+          },
+          {
+            "name": "Mercury",
+            "sign": "Sg",
+            "sign_degree": 5.247168,
+            "full_degree": 245.247168,
+            "house_from_annual_lagna": 7,
+            "retrograde": false
+          },
+          {
+            "name": "Jupiter",
+            "sign": "Ge",
+            "sign_degree": 27.063554,
+            "full_degree": 87.063554,
+            "house_from_annual_lagna": 1,
+            "retrograde": true
+          },
+          {
+            "name": "Venus",
+            "sign": "Sg",
+            "sign_degree": 15.660618,
+            "full_degree": 255.660618,
+            "house_from_annual_lagna": 7,
+            "retrograde": false
+          },
+          {
+            "name": "Saturn",
+            "sign": "Pi",
+            "sign_degree": 1.979676,
+            "full_degree": 331.979676,
+            "house_from_annual_lagna": 10,
+            "retrograde": false
+          },
+          {
+            "name": "Rahu",
+            "sign": "Aq",
+            "sign_degree": 17.920963,
+            "full_degree": 317.920963,
+            "house_from_annual_lagna": 9,
+            "retrograde": true
+          },
+          {
+            "name": "Ketu",
+            "sign": "Le",
+            "sign_degree": 17.920963,
+            "full_degree": 137.920963,
+            "house_from_annual_lagna": 3,
+            "retrograde": true
+          }
+        ],
+        "lord_of_the_year_raw": "5",
+        "sahams": {},
+        "yogas_detected": {
+          "get_ithasala_yoga_planet_pairs": [
+            [
+              "Sun",
+              "Mars",
+              "Moon"
+            ],
+            [
+              "Sun",
+              "Venus",
+              "Moon"
+            ],
+            [
+              "Moon",
+              "Jupiter",
+              "Moon"
+            ],
+            [
+              "Mars",
+              "Jupiter",
+              "Mercury"
+            ],
+            [
+              "Mars",
+              "Venus",
+              "Moon"
+            ]
+          ],
+          "get_eesarpha_yoga_planet_pairs": [
+            [
+              "Mercury",
+              "Saturn"
+            ]
+          ],
+          "get_manahoo_yoga_planet_pairs": [
+            [
+              "Sun",
+              "Mars",
+              "Ketu"
+            ],
+            [
+              "Sun",
+              "Venus",
+              "Ketu"
+            ],
+            [
+              "Mars",
+              "Jupiter",
+              "Ketu"
+            ],
+            [
+              "Mars",
+              "Venus",
+              "Ketu"
+            ]
+          ],
+          "get_kamboola_yoga_planet_pairs": [
+            "True",
+            [
+              "(1, 4)"
+            ],
+            [
+              "(1, 4)",
+              "(2, 4)"
+            ]
+          ],
+          "get_yamaya_yoga_planet_triples": [
+            "4",
+            [
+              "Moon",
+              "Mars"
+            ]
+          ]
+        }
+      },
+      "direct_sahams": {
+        "punya": 291.640114,
+        "vidya": 268.689887,
+        "yasas": 319.741561,
+        "mitra": 100.237178,
+        "mahatmaya": 52.406037,
+        "asha": 12.066475,
+        "samartha": 71.531018,
+        "bhratri": 200.248879,
+        "gaurava": 270.588441,
+        "pithri": 10.075108,
+        "rajya": 10.075108,
+        "maathri": 290.410949,
+        "puthra": 78.516116,
+        "jeeva": 200.248879,
+        "karma": 71.531018,
+        "roga": 119.915332,
+        "kali": 286.982596,
+        "sastra": 160.16329,
+        "bandhu": 280.332502,
+        "mrithyu": 329.915332,
+        "paradesa": 78.350325,
+        "artha": 149.915332,
+        "paradara": 116.394166,
+        "vanika": 279.997499,
+        "karyasiddhi": 177.225624,
+        "vivaha": 191.484059,
+        "santapa": 343.599994,
+        "sraddha": 118.385533,
+        "preethi": 246.641825,
+        "jadya": 348.345694,
+        "vyaapaara": 12.066475,
+        "sathru": 188.263527,
+        "jalapatna": 342.144677,
+        "bandhana": 155.504562,
+        "apamrithyu": 48.88115,
+        "laabha": 241.448851
+      },
+      "truth_pravesh_jd_ut": 2461042.027322,
+      "expected_muntha_sign": 3
+    },
+    {
+      "label": "Mumbai-2000",
+      "target_year": 2000,
+      "birth_year": 2000,
+      "years_completed": 0,
+      "birth": {
+        "date": "29/02/2000",
+        "time": "23:59:00",
+        "lat": 19.076,
+        "lon": 72.8777,
+        "timezone_offset_hours": 5.5,
+        "city": "Mumbai"
+      },
+      "jd_birth_ut": 2451604.270139,
+      "service_block": {
+        "target_year": 2000,
+        "varsha_pravesh_local": [
+          [
+            2000,
+            2,
+            29
+          ],
+          "23:59:00"
+        ],
+        "annual_lagna": {
+          "sign": "Sc",
+          "sign_degree": 0.706787,
+          "longitude_deg": 210.706787
+        },
+        "planets": [
+          {
+            "name": "Sun",
+            "sign": "Aq",
+            "sign_degree": 16.627291,
+            "full_degree": 316.627291,
+            "house_from_annual_lagna": 4,
+            "retrograde": false
+          },
+          {
+            "name": "Moon",
+            "sign": "Sg",
+            "sign_degree": 14.876156,
+            "full_degree": 254.876156,
+            "house_from_annual_lagna": 2,
+            "retrograde": false
+          },
+          {
+            "name": "Mars",
+            "sign": "Pi",
+            "sign_degree": 19.578535,
+            "full_degree": 349.578535,
+            "house_from_annual_lagna": 5,
+            "retrograde": false
+          },
+          {
+            "name": "Mercury",
+            "sign": "Aq",
+            "sign_degree": 18.373663,
+            "full_degree": 318.373663,
+            "house_from_annual_lagna": 4,
+            "retrograde": true
+          },
+          {
+            "name": "Jupiter",
+            "sign": "Ar",
+            "sign_degree": 8.778791,
+            "full_degree": 8.778791,
+            "house_from_annual_lagna": 6,
+            "retrograde": false
+          },
+          {
+            "name": "Venus",
+            "sign": "Cp",
+            "sign_degree": 20.4453,
+            "full_degree": 290.4453,
+            "house_from_annual_lagna": 3,
+            "retrograde": false
+          },
+          {
+            "name": "Saturn",
+            "sign": "Ar",
+            "sign_degree": 18.536862,
+            "full_degree": 18.536862,
+            "house_from_annual_lagna": 6,
+            "retrograde": false
+          },
+          {
+            "name": "Rahu",
+            "sign": "Cn",
+            "sign_degree": 8.04658,
+            "full_degree": 98.04658,
+            "house_from_annual_lagna": 9,
+            "retrograde": true
+          },
+          {
+            "name": "Ketu",
+            "sign": "Cp",
+            "sign_degree": 8.04658,
+            "full_degree": 278.04658,
+            "house_from_annual_lagna": 3,
+            "retrograde": true
+          }
+        ],
+        "lord_of_the_year_raw": "8",
+        "sahams": {},
+        "yogas_detected": {
+          "get_ithasala_yoga_planet_pairs": [
+            [
+              "Sun",
+              "Moon",
+              "Moon"
+            ],
+            [
+              "Sun",
+              "Mars",
+              "Moon"
+            ],
+            [
+              "Sun",
+              "Saturn",
+              "Moon"
+            ],
+            [
+              "Moon",
+              "Mars",
+              "Moon"
+            ],
+            [
+              "Moon",
+              "Mercury",
+              "Moon"
+            ],
+            [
+              "Moon",
+              "Venus",
+              "Moon"
+            ],
+            [
+              "Moon",
+              "Saturn",
+              "Moon"
+            ],
+            [
+              "Mars",
+              "Mercury",
+              "Moon"
+            ],
+            [
+              "Mercury",
+              "Venus",
+              "Moon"
+            ],
+            [
+              "Mercury",
+              "Saturn",
+              "Mars"
+            ]
+          ],
+          "get_eesarpha_yoga_planet_pairs": [
+            [
+              "Sun",
+              "Mercury"
+            ],
+            [
+              "Sun",
+              "Jupiter"
+            ],
+            [
+              "Sun",
+              "Venus"
+            ],
+            [
+              "Moon",
+              "Jupiter"
+            ],
+            [
+              "Mars",
+              "Venus"
+            ],
+            [
+              "Mars",
+              "Saturn"
+            ],
+            [
+              "Venus",
+              "Saturn"
+            ]
+          ],
+          "get_manahoo_yoga_planet_pairs": [
+            [
+              "Sun",
+              "Mars",
+              "10"
+            ],
+            [
+              "Sun",
+              "Saturn",
+              "10"
+            ],
+            [
+              "Mars",
+              "Mercury",
+              "10"
+            ],
+            [
+              "Mercury",
+              "Venus",
+              "10"
+            ],
+            [
+              "Mercury",
+              "Saturn",
+              "10"
+            ]
+          ],
+          "get_kamboola_yoga_planet_pairs": [
+            "True",
+            [
+              "(1, 2)",
+              "(1, 3)",
+              "(1, 5)",
+              "(1, 6)"
+            ],
+            [
+              "(0, 2)",
+              "(1, 2)",
+              "(2, 3)",
+              "(1, 3)",
+              "(2, 3)",
+              "(3, 5)",
+              "(3, 6)",
+              "(1, 5)",
+              "(3, 5)",
+              "(0, 6)",
+              "(1, 6)",
+              "(3, 6)",
+              "(0, 1)",
+              "(0, 2)",
+              "(0, 6)"
+            ]
+          ]
+        }
+      },
+      "direct_sahams": {
+        "punya": 302.457922,
+        "vidya": 148.955652,
+        "yasas": 144.385917,
+        "mitra": 224.124431,
+        "mahatmaya": 287.8274,
+        "asha": 181.74846,
+        "samartha": 191.506531,
+        "bhratri": 200.948717,
+        "gaurava": 307.027657,
+        "pithri": 148.797216,
+        "rajya": 148.797216,
+        "maathri": 276.275931,
+        "puthra": 96.804152,
+        "jeeva": 200.948717,
+        "karma": 179.501915,
+        "roga": 166.537418,
+        "kali": 191.506531,
+        "sastra": 358.131733,
+        "bandhu": 147.209281,
+        "mrithyu": 46.537418,
+        "paradesa": 76.537418,
+        "artha": 82.634782,
+        "paradara": 266.888778,
+        "vanika": 304.204293,
+        "karyasiddhi": 162.439497,
+        "vivaha": 328.798348,
+        "santapa": 237.046082,
+        "sraddha": 299.840021,
+        "preethi": 155.032976,
+        "jadya": 17.331989,
+        "vyaapaara": 181.74846,
+        "sathru": 269.665114,
+        "jalapatna": 124.243649,
+        "bandhana": 316.785727,
+        "apamrithyu": 139.578535,
+        "laabha": 73.039911
+      },
+      "truth_pravesh_jd_ut": 2451604.270139,
+      "expected_muntha_sign": 8
+    },
+    {
+      "label": "Mumbai-2000",
+      "target_year": 2026,
+      "birth_year": 2000,
+      "years_completed": 26,
+      "birth": {
+        "date": "29/02/2000",
+        "time": "23:59:00",
+        "lat": 19.076,
+        "lon": 72.8777,
+        "timezone_offset_hours": 5.5,
+        "city": "Mumbai"
+      },
+      "jd_birth_ut": 2451604.270139,
+      "service_block": {
+        "target_year": 2026,
+        "varsha_pravesh_local": [
+          [
+            2026,
+            3,
+            1
+          ],
+          "16:01:35"
+        ],
+        "annual_lagna": {
+          "sign": "Cn",
+          "sign_degree": 10.342128,
+          "longitude_deg": 100.342128
+        },
+        "planets": [
+          {
+            "name": "Sun",
+            "sign": "Aq",
+            "sign_degree": 16.627291,
+            "full_degree": 316.627291,
+            "house_from_annual_lagna": 8,
+            "retrograde": false
+          },
+          {
+            "name": "Moon",
+            "sign": "Cn",
+            "sign_degree": 20.954352,
+            "full_degree": 110.954352,
+            "house_from_annual_lagna": 1,
+            "retrograde": false
+          },
+          {
+            "name": "Mars",
+            "sign": "Aq",
+            "sign_degree": 4.8754,
+            "full_degree": 304.8754,
+            "house_from_annual_lagna": 8,
+            "retrograde": false
+          },
+          {
+            "name": "Mercury",
+            "sign": "Aq",
+            "sign_degree": 27.545005,
+            "full_degree": 327.545005,
+            "house_from_annual_lagna": 8,
+            "retrograde": true
+          },
+          {
+            "name": "Jupiter",
+            "sign": "Ge",
+            "sign_degree": 21.015908,
+            "full_degree": 81.015908,
+            "house_from_annual_lagna": 12,
+            "retrograde": true
+          },
+          {
+            "name": "Venus",
+            "sign": "Aq",
+            "sign_degree": 29.548451,
+            "full_degree": 329.548451,
+            "house_from_annual_lagna": 8,
+            "retrograde": false
+          },
+          {
+            "name": "Saturn",
+            "sign": "Pi",
+            "sign_degree": 7.558985,
+            "full_degree": 337.558985,
+            "house_from_annual_lagna": 9,
+            "retrograde": false
+          },
+          {
+            "name": "Rahu",
+            "sign": "Aq",
+            "sign_degree": 14.799138,
+            "full_degree": 314.799138,
+            "house_from_annual_lagna": 8,
+            "retrograde": true
+          },
+          {
+            "name": "Ketu",
+            "sign": "Le",
+            "sign_degree": 14.799138,
+            "full_degree": 134.799138,
+            "house_from_annual_lagna": 2,
+            "retrograde": true
+          }
+        ],
+        "lord_of_the_year_error": "KeyError: 8",
+        "sahams": {},
+        "yogas_detected": {
+          "get_ithasala_yoga_planet_pairs": [
+            [
+              "Sun",
+              "Jupiter",
+              "Moon"
+            ],
+            [
+              "Moon",
+              "Jupiter",
+              "Mars"
+            ],
+            [
+              "Mars",
+              "Saturn",
+              "Moon"
+            ],
+            [
+              "Mercury",
+              "Venus",
+              "Moon"
+            ]
+          ],
+          "get_eesarpha_yoga_planet_pairs": [
+            [
+              "Sun",
+              "Saturn"
+            ],
+            [
+              "Mercury",
+              "Jupiter"
+            ]
+          ],
+          "get_manahoo_yoga_planet_pairs": [
+            [
+              "Sun",
+              "Jupiter",
+              "10"
+            ]
+          ],
+          "get_kamboola_yoga_planet_pairs": [
+            "True",
+            [
+              "(1, 4)"
+            ],
+            [
+              "(0, 4)",
+              "(1, 4)"
+            ]
+          ],
+          "get_yamaya_yoga_planet_triples": [
+            "4",
+            [
+              "Sun",
+              "Moon"
+            ]
+          ]
+        }
+      },
+      "direct_sahams": {
+        "punya": 254.669189,
+        "vidya": 336.015068,
+        "yasas": 316.688848,
+        "mitra": 155.895171,
+        "mahatmaya": 50.135917,
+        "asha": 163.025713,
+        "samartha": 324.263177,
+        "bhratri": 233.799052,
+        "gaurava": 316.688848,
+        "pithri": 151.273822,
+        "rajya": 151.273822,
+        "maathri": 241.748029,
+        "puthra": 100.403685,
+        "jeeva": 356.885205,
+        "karma": 77.672524,
+        "roga": 89.729905,
+        "kali": 266.482637,
+        "sastra": 101.001928,
+        "bandhu": 346.932782,
+        "mrithyu": 329.729905,
+        "paradesa": 359.668349,
+        "artha": 274.056966,
+        "paradara": 143.263289,
+        "vanika": 243.751475,
+        "karyasiddhi": 28.490679,
+        "vivaha": 92.331595,
+        "santapa": 146.946762,
+        "sraddha": 155.01518,
+        "preethi": 306.674868,
+        "jadya": 324.86142,
+        "vyaapaara": 67.658543,
+        "sathru": 67.658543,
+        "jalapatna": 227.783144,
+        "bandhana": 17.452332,
+        "apamrithyu": 135.808857,
+        "laabha": 201.135805
+      },
+      "truth_pravesh_jd_ut": 2461100.938594,
+      "expected_muntha_sign": 6
+    },
+    {
+      "label": "Sydney-2025",
+      "target_year": 2025,
+      "birth_year": 2025,
+      "years_completed": 0,
+      "birth": {
+        "date": "31/12/2025",
+        "time": "18:45:00",
+        "lat": -33.8688,
+        "lon": 151.2093,
+        "timezone_offset_hours": 11,
+        "city": "Sydney"
+      },
+      "jd_birth_ut": 2461040.822917,
+      "service_block": {
+        "target_year": 2025,
+        "varsha_pravesh_local": [
+          [
+            2025,
+            12,
+            31
+          ],
+          "18:45:00"
+        ],
+        "annual_lagna": {
+          "sign": "Ta",
+          "sign_degree": 27.292245,
+          "longitude_deg": 57.292245
+        },
+        "planets": [
+          {
+            "name": "Sun",
+            "sign": "Sg",
+            "sign_degree": 15.66276,
+            "full_degree": 255.66276,
+            "house_from_annual_lagna": 8,
+            "retrograde": false
+          },
+          {
+            "name": "Moon",
+            "sign": "Ta",
+            "sign_degree": 2.387909,
+            "full_degree": 32.387909,
+            "house_from_annual_lagna": 1,
+            "retrograde": false
+          },
+          {
+            "name": "Mars",
+            "sign": "Sg",
+            "sign_degree": 17.958305,
+            "full_degree": 257.958305,
+            "house_from_annual_lagna": 8,
+            "retrograde": false
+          },
+          {
+            "name": "Mercury",
+            "sign": "Sg",
+            "sign_degree": 3.410451,
+            "full_degree": 243.410451,
+            "house_from_annual_lagna": 8,
+            "retrograde": false
+          },
+          {
+            "name": "Jupiter",
+            "sign": "Ge",
+            "sign_degree": 27.220843,
+            "full_degree": 87.220843,
+            "house_from_annual_lagna": 2,
+            "retrograde": true
+          },
+          {
+            "name": "Venus",
+            "sign": "Sg",
+            "sign_degree": 14.145192,
+            "full_degree": 254.145192,
+            "house_from_annual_lagna": 8,
+            "retrograde": false
+          },
+          {
+            "name": "Saturn",
+            "sign": "Pi",
+            "sign_degree": 1.909565,
+            "full_degree": 331.909565,
+            "house_from_annual_lagna": 11,
+            "retrograde": false
+          },
+          {
+            "name": "Rahu",
+            "sign": "Aq",
+            "sign_degree": 17.984787,
+            "full_degree": 317.984787,
+            "house_from_annual_lagna": 10,
+            "retrograde": true
+          },
+          {
+            "name": "Ketu",
+            "sign": "Le",
+            "sign_degree": 17.984787,
+            "full_degree": 137.984787,
+            "house_from_annual_lagna": 4,
+            "retrograde": true
+          }
+        ],
+        "lord_of_the_year_raw": "3",
+        "sahams": {},
+        "yogas_detected": {
+          "get_ithasala_yoga_planet_pairs": [
+            [
+              "Sun",
+              "Mars",
+              "Moon"
+            ],
+            [
+              "Sun",
+              "Venus",
+              "Moon"
+            ],
+            [
+              "Mars",
+              "Venus",
+              "Moon"
+            ]
+          ],
+          "get_eesarpha_yoga_planet_pairs": [
+            [
+              "Moon",
+              "Saturn"
+            ],
+            [
+              "Mercury",
+              "Saturn"
+            ]
+          ],
+          "get_manahoo_yoga_planet_pairs": [
+            [
+              "Sun",
+              "Mars",
+              "Ketu"
+            ],
+            [
+              "Sun",
+              "Venus",
+              "Ketu"
+            ],
+            [
+              "Mars",
+              "Venus",
+              "Ketu"
+            ]
+          ],
+          "get_kamboola_yoga_planet_pairs": [
+            "False",
+            [],
+            []
+          ]
+        }
+      },
+      "direct_sahams": {
+        "punya": 224.017393,
+        "vidya": 280.567096,
+        "yasas": 280.495694,
+        "mitra": 117.348642,
+        "mahatmaya": 23.351333,
+        "asha": 161.243505,
+        "samartha": 91.105357,
+        "bhratri": 172.603523,
+        "gaurava": 310.495694,
+        "pithri": 163.539049,
+        "rajya": 163.539049,
+        "maathri": 225.534961,
+        "puthra": 112.125179,
+        "jeeva": 331.980967,
+        "karma": 101.840099,
+        "roga": 82.196581,
+        "kali": 246.554783,
+        "sastra": 358.721729,
+        "bandhu": 268.314787,
+        "mrithyu": 292.196581,
+        "paradesa": 22.674925,
+        "artha": 261.174039,
+        "paradara": 55.774677,
+        "vanika": 236.269703,
+        "karyasiddhi": 193.467647,
+        "vivaha": 339.527872,
+        "santapa": 146.813901,
+        "sraddha": 53.479133,
+        "preethi": 221.99658,
+        "jadya": 169.459191,
+        "vyaapaara": 343.340985,
+        "sathru": 343.340985,
+        "jalapatna": 190.38268,
+        "bandhana": 309.400073,
+        "apamrithyu": 96.626185,
+        "laabha": 357.363647
+      },
+      "truth_pravesh_jd_ut": 2461040.822917,
+      "expected_muntha_sign": 2
+    },
+    {
+      "label": "Sydney-2025",
+      "target_year": 2026,
+      "birth_year": 2025,
+      "years_completed": 1,
+      "birth": {
+        "date": "31/12/2025",
+        "time": "18:45:00",
+        "lat": -33.8688,
+        "lon": 151.2093,
+        "timezone_offset_hours": 11,
+        "city": "Sydney"
+      },
+      "jd_birth_ut": 2461040.822917,
+      "service_block": {
+        "target_year": 2026,
+        "varsha_pravesh_local": [
+          [
+            2027,
+            1,
+            1
+          ],
+          "00:57:53"
+        ],
+        "annual_lagna": {
+          "sign": "Vi",
+          "sign_degree": 22.060126,
+          "longitude_deg": 172.060126
+        },
+        "planets": [
+          {
+            "name": "Sun",
+            "sign": "Sg",
+            "sign_degree": 15.66276,
+            "full_degree": 255.66276,
+            "house_from_annual_lagna": 4,
+            "retrograde": false
+          },
+          {
+            "name": "Moon",
+            "sign": "Vi",
+            "sign_degree": 25.059737,
+            "full_degree": 175.059737,
+            "house_from_annual_lagna": 1,
+            "retrograde": false
+          },
+          {
+            "name": "Mars",
+            "sign": "Le",
+            "sign_degree": 15.585655,
+            "full_degree": 135.585655,
+            "house_from_annual_lagna": 12,
+            "retrograde": false
+          },
+          {
+            "name": "Mercury",
+            "sign": "Sg",
+            "sign_degree": 15.008064,
+            "full_degree": 255.008064,
+            "house_from_annual_lagna": 4,
+            "retrograde": false
+          },
+          {
+            "name": "Jupiter",
+            "sign": "Le",
+            "sign_degree": 2.22856,
+            "full_degree": 122.22856,
+            "house_from_annual_lagna": 12,
+            "retrograde": true
+          },
+          {
+            "name": "Venus",
+            "sign": "Li",
+            "sign_degree": 28.839269,
+            "full_degree": 208.839269,
+            "house_from_annual_lagna": 2,
+            "retrograde": false
+          },
+          {
+            "name": "Saturn",
+            "sign": "Pi",
+            "sign_degree": 14.081249,
+            "full_degree": 344.081249,
+            "house_from_annual_lagna": 7,
+            "retrograde": false
+          },
+          {
+            "name": "Rahu",
+            "sign": "Cp",
+            "sign_degree": 28.62899,
+            "full_degree": 298.62899,
+            "house_from_annual_lagna": 5,
+            "retrograde": true
+          },
+          {
+            "name": "Ketu",
+            "sign": "Cn",
+            "sign_degree": 28.62899,
+            "full_degree": 118.62899,
+            "house_from_annual_lagna": 11,
+            "retrograde": true
+          }
+        ],
+        "lord_of_the_year_raw": "3",
+        "sahams": {},
+        "yogas_detected": {
+          "get_ithasala_yoga_planet_pairs": [
+            [
+              "Sun",
+              "Mercury",
+              "Mars"
+            ],
+            [
+              "Moon",
+              "Venus",
+              "Moon"
+            ],
+            [
+              "Mars",
+              "Mercury",
+              "Mars"
+            ]
+          ],
+          "get_eesarpha_yoga_planet_pairs": [
+            [
+              "Sun",
+              "Moon"
+            ],
+            [
+              "Sun",
+              "Mars"
+            ],
+            [
+              "Sun",
+              "Saturn"
+            ],
+            [
+              "Mercury",
+              "Saturn"
+            ]
+          ],
+          "get_manahoo_yoga_planet_pairs": [
+            [
+              "Sun",
+              "Mercury",
+              "Ketu"
+            ],
+            [
+              "Mars",
+              "Mercury",
+              "Ketu"
+            ]
+          ],
+          "get_kamboola_yoga_planet_pairs": [
+            "True",
+            [
+              "(1, 5)"
+            ],
+            [
+              "(1, 5)"
+            ]
+          ]
+        }
+      },
+      "direct_sahams": {
+        "punya": 282.663149,
+        "vidya": 91.457102,
+        "yasas": 332.494715,
+        "mitra": 9.273858,
+        "mahatmaya": 54.982632,
+        "asha": 353.564532,
+        "samartha": 291.482535,
+        "bhratri": 340.207437,
+        "gaurava": 41.625537,
+        "pithri": 83.641637,
+        "rajya": 83.641637,
+        "maathri": 235.839658,
+        "puthra": 224.891302,
+        "jeeva": 340.207437,
+        "karma": 291.482535,
+        "roga": 169.060515,
+        "kali": 215.417221,
+        "sastra": 116.860752,
+        "bandhu": 92.111799,
+        "mrithyu": 49.060515,
+        "paradesa": 45.280982,
+        "artha": 165.280982,
+        "paradara": 248.883617,
+        "vanika": 282.008453,
+        "karyasiddhi": 94.029576,
+        "vivaha": 337.302105,
+        "santapa": 153.038614,
+        "sraddha": 128.806512,
+        "preethi": 337.862523,
+        "jadya": 103.503658,
+        "vyaapaara": 353.564532,
+        "sathru": 20.55572,
+        "jalapatna": 51.141375,
+        "bandhana": 263.478225,
+        "apamrithyu": 315.585655,
+        "laabha": 139.060515
+      },
+      "truth_pravesh_jd_ut": 2461406.081862,
+      "expected_muntha_sign": 7
+    }
+  ]
+}

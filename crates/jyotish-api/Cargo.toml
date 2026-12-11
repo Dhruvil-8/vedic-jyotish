@@ -1,0 +1,43 @@
+[package]
+name = "jyotish-api"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "REST + MCP stdio service skeleton for the Rust PyJHora port (mirrors app/main.py hosted service)"
+
+[[bin]]
+name = "jyotish-api"
+path = "src/main.rs"
+
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tower-http = { version = "0.6", features = ["cors"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+tzf-rs = { version = "2", default-features = false, features = ["bundled"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+chrono-tz = "0.10"
+
+jyotish-core = { path = "../jyotish-core" }
+jyotish-ephem = { path = "../jyotish-ephem" }
+jyotish-panchanga = { path = "../jyotish-panchanga" }
+jyotish-dashas = { path = "../jyotish-dashas" }
+jyotish-chart = { path = "../jyotish-chart" }
+jyotish-sphuta = { path = "../jyotish-sphuta" }
+jyotish-match = { path = "../jyotish-match" }
+jyotish-yogas = { path = "../jyotish-yogas" }
+jyotish-longevity = { path = "../jyotish-longevity" }
+jyotish-strengths = { path = "../jyotish-strengths" }
+jyotish-rasi-dashas = { path = "../jyotish-rasi-dashas" }
+jyotish-annual = { path = "../jyotish-annual" }
+jyotish-tajaka = { path = "../jyotish-tajaka" }
+jyotish-eclipse = { path = "../jyotish-eclipse" }
+jyotish-vratha = { path = "../jyotish-vratha" }
+jyotish-pancha-paksha = { path = "../jyotish-pancha-paksha" }
+jyotish-surya-siddhanta = { path = "../jyotish-surya-siddhanta" }
+jyotish-khanda = { path = "../jyotish-khanda" }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }

@@ -1,0 +1,75 @@
+{
+  "generated_by": "gen_gui_strengths.py",
+  "source": "Jagannatha Hora GUI via jhora-mcp-rust copy-complete",
+  "samples": [
+    {
+      "label": "Delhi-1990",
+      "birth": {
+        "date": "01/01/1990",
+        "time": "12:34:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "shadbala_lines": [
+        "Planet  Shadbala In rupas % Strength IshtaPhala KashtaPhala",
+        "Surya   480.32   8.01     160.11     8.57       46.24",
+        "Chandra 399.46   6.66     110.96     22.80      35.30",
+        "Mangala 295.24   4.92     98.41      20.68      33.95",
+        "Budha   423.04   7.05     100.72     34.99      18.58",
+        "Guru    453.72   7.56     116.34     54.82      4.32",
+        "Sukra   431.02   7.18     130.61     43.36      12.74",
+        "Sani    386.61   6.44     128.87     7.93       34.72"
+      ],
+      "bhava_bala_lines": [],
+      "raw_chars": 52355
+    },
+    {
+      "label": "Mumbai-2000",
+      "birth": {
+        "date": "29/02/2000",
+        "time": "23:59:00",
+        "lat": 19.076,
+        "lon": 72.8777,
+        "timezone_offset_hours": 5.5,
+        "city": "Mumbai"
+      },
+      "shadbala_lines": [
+        "Planet  Shadbala In rupas % Strength IshtaPhala KashtaPhala",
+        "Surya   363.18   6.05     121.06     31.30      25.58",
+        "Chandra 419.08   6.98     116.41     16.95      42.60",
+        "Mangala 470.63   7.84     156.88     44.61      15.24",
+        "Budha   518.43   8.64     123.43     22.25      14.70",
+        "Guru    401.85   6.70     103.04     24.51      34.23",
+        "Sukra   497.23   8.29     150.68     24.15      31.45",
+        "Sani    330.72   5.51     110.24     3.30       47.32"
+      ],
+      "bhava_bala_lines": [],
+      "raw_chars": 52316
+    },
+    {
+      "label": "Sydney-2025",
+      "birth": {
+        "date": "31/12/2025",
+        "time": "18:45:00",
+        "lat": -33.8688,
+        "lon": 151.2093,
+        "timezone_offset_hours": 11,
+        "city": "Sydney"
+      },
+      "shadbala_lines": [
+        "Planet  Shadbala In rupas % Strength IshtaPhala KashtaPhala",
+        "Surya   368.00   6.13     122.67     7.95       46.65",
+        "Chandra 387.96   6.47     107.77     52.20      1.71",
+        "Mangala 315.88   5.26     105.29     10.03      27.79",
+        "Budha   340.12   5.67     80.98      17.83      36.37",
+        "Guru    501.32   8.36     128.54     57.34      2.66",
+        "Sukra   263.36   4.39     79.80      1.46       45.32",
+        "Sani    347.21   5.79     115.74     20.79      38.11"
+      ],
+      "bhava_bala_lines": [],
+      "raw_chars": 52321
+    }
+  ]
+}

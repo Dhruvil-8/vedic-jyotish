@@ -1,0 +1,1015 @@
+{
+  "generated_by": "gen_vimshottari_vectors.py",
+  "oracle": "PyJHora vimshottari_dasha (Lahiri/Mean, depth=3; Delhi also depth=1)",
+  "samples": [
+    {
+      "label": "Delhi-1990",
+      "birth": {
+        "date": "01/01/1990",
+        "time": "12:34:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "balance_raw": [
+        17,
+        10,
+        5
+      ],
+      "mahadashas": [
+        {
+          "lord": "Rahu",
+          "start": "1989-11-06T23:42:00",
+          "end": "2007-11-07T14:32:00",
+          "duration_years": null,
+          "antardashas": [
+            {
+              "lord": "Rahu",
+              "start": "1989-11-06T23:42:00",
+              "end": "1992-07-19T00:01:00"
+            },
+            {
+              "lord": "Jupiter",
+              "start": "1992-07-19T00:01:00",
+              "end": "1994-12-12T21:08:00"
+            },
+            {
+              "lord": "Saturn",
+              "start": "1994-12-12T21:08:00",
+              "end": "1997-10-20T00:26:00"
+            },
+            {
+              "lord": "Mercury",
+              "start": "1997-10-20T00:26:00",
+              "end": "2000-05-04T20:51:00"
+            },
+            {
+              "lord": "Ketu",
+              "start": "2000-05-04T20:51:00",
+              "end": "2001-05-23T18:51:00"
+            },
+            {
+              "lord": "Venus",
+              "start": "2001-05-23T18:51:00",
+              "end": "2004-05-23T13:12:00"
+            },
+            {
+              "lord": "Sun",
+              "start": "2004-05-23T13:12:00",
+              "end": "2005-04-16T15:50:00"
+            },
+            {
+              "lord": "Moon",
+              "start": "2005-04-16T15:50:00",
+              "end": "2006-10-20T07:44:00"
+            },
+            {
+              "lord": "Mars",
+              "start": "2006-10-20T07:44:00",
+              "end": null
+            }
+          ]
+        },
+        {
+          "lord": "Jupiter",
+          "start": "2007-11-07T14:32:00",
+          "end": "2023-11-07T16:59:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Saturn",
+          "start": "2023-11-07T16:59:00",
+          "end": "2042-11-07T13:52:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Mercury",
+          "start": "2042-11-07T13:52:00",
+          "end": "2059-11-07T22:28:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Ketu",
+          "start": "2059-11-07T22:28:00",
+          "end": "2066-11-07T17:35:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Venus",
+          "start": "2066-11-07T17:35:00",
+          "end": "2086-11-07T20:32:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Sun",
+          "start": "2086-11-07T20:32:00",
+          "end": "2092-11-07T09:27:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Moon",
+          "start": "2092-11-07T09:27:00",
+          "end": "2102-11-08T23:06:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Mars",
+          "start": "2102-11-08T23:06:00",
+          "end": null,
+          "duration_years": null
+        }
+      ]
+    },
+    {
+      "label": "Mumbai-2000",
+      "birth": {
+        "date": "29/02/2000",
+        "time": "23:59:00",
+        "lat": 19.076,
+        "lon": 72.8777,
+        "timezone_offset_hours": 5.5,
+        "city": "Mumbai"
+      },
+      "balance_raw": [
+        17,
+        8,
+        11
+      ],
+      "mahadashas": [
+        {
+          "lord": "Venus",
+          "start": "1997-11-09T22:16:00",
+          "end": "2017-11-10T01:17:00",
+          "duration_years": null,
+          "antardashas": [
+            {
+              "lord": "Venus",
+              "start": "1997-11-09T22:16:00",
+              "end": "2001-03-08T02:48:00"
+            },
+            {
+              "lord": "Sun",
+              "start": "2001-03-08T02:48:00",
+              "end": "2002-03-08T09:02:00"
+            },
+            {
+              "lord": "Moon",
+              "start": "2002-03-08T09:02:00",
+              "end": "2003-11-10T11:12:00"
+            },
+            {
+              "lord": "Mars",
+              "start": "2003-11-10T11:12:00",
+              "end": "2005-01-07T20:34:00"
+            },
+            {
+              "lord": "Rahu",
+              "start": "2005-01-07T20:34:00",
+              "end": "2008-01-08T15:01:00"
+            },
+            {
+              "lord": "Jupiter",
+              "start": "2008-01-08T15:01:00",
+              "end": "2010-09-10T13:12:00"
+            },
+            {
+              "lord": "Saturn",
+              "start": "2010-09-10T13:12:00",
+              "end": "2013-11-10T00:41:00"
+            },
+            {
+              "lord": "Mercury",
+              "start": "2013-11-10T00:41:00",
+              "end": "2016-09-10T02:15:00"
+            },
+            {
+              "lord": "Ketu",
+              "start": "2016-09-10T02:15:00",
+              "end": null
+            }
+          ]
+        },
+        {
+          "lord": "Sun",
+          "start": "2017-11-10T01:17:00",
+          "end": "2023-11-10T14:16:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Moon",
+          "start": "2023-11-10T14:16:00",
+          "end": "2033-11-10T03:48:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Mars",
+          "start": "2033-11-10T03:48:00",
+          "end": "2040-11-09T22:47:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Rahu",
+          "start": "2040-11-09T22:47:00",
+          "end": "2058-11-10T13:37:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Jupiter",
+          "start": "2058-11-10T13:37:00",
+          "end": "2074-11-10T16:02:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Saturn",
+          "start": "2074-11-10T16:02:00",
+          "end": "2093-11-10T13:00:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Mercury",
+          "start": "2093-11-10T13:00:00",
+          "end": "2110-11-11T21:34:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Ketu",
+          "start": "2110-11-11T21:34:00",
+          "end": null,
+          "duration_years": null
+        }
+      ]
+    },
+    {
+      "label": "NewYork-2010",
+      "birth": {
+        "date": "10/10/2010",
+        "time": "02:30:00",
+        "lat": 40.7128,
+        "lon": -74.006,
+        "timezone_offset_hours": -4,
+        "city": "New York"
+      },
+      "balance_raw": [
+        7,
+        9,
+        2
+      ],
+      "mahadashas": [
+        {
+          "lord": "Jupiter",
+          "start": "2002-07-13T04:30:00",
+          "end": "2018-07-13T06:56:00",
+          "duration_years": null,
+          "antardashas": [
+            {
+              "lord": "Jupiter",
+              "start": "2002-07-13T04:30:00",
+              "end": "2004-08-31T18:06:00"
+            },
+            {
+              "lord": "Saturn",
+              "start": "2004-08-31T18:06:00",
+              "end": "2007-03-11T15:53:00"
+            },
+            {
+              "lord": "Mercury",
+              "start": "2007-03-11T15:53:00",
+              "end": "2009-06-17T19:37:00"
+            },
+            {
+              "lord": "Ketu",
+              "start": "2009-06-17T19:37:00",
+              "end": "2010-05-24T00:04:00"
+            },
+            {
+              "lord": "Venus",
+              "start": "2010-05-24T00:04:00",
+              "end": "2013-01-22T15:15:00"
+            },
+            {
+              "lord": "Sun",
+              "start": "2013-01-22T15:15:00",
+              "end": "2013-11-13T00:21:00"
+            },
+            {
+              "lord": "Moon",
+              "start": "2013-11-13T00:21:00",
+              "end": "2015-03-11T17:11:00"
+            },
+            {
+              "lord": "Mars",
+              "start": "2015-03-11T17:11:00",
+              "end": "2016-02-16T01:45:00"
+            },
+            {
+              "lord": "Rahu",
+              "start": "2016-02-16T01:45:00",
+              "end": null
+            }
+          ]
+        },
+        {
+          "lord": "Saturn",
+          "start": "2018-07-13T06:56:00",
+          "end": "2037-07-13T03:49:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Mercury",
+          "start": "2037-07-13T03:49:00",
+          "end": "2054-07-13T12:11:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Ketu",
+          "start": "2054-07-13T12:11:00",
+          "end": "2061-07-13T07:30:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Venus",
+          "start": "2061-07-13T07:30:00",
+          "end": "2081-07-13T10:15:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Sun",
+          "start": "2081-07-13T10:15:00",
+          "end": "2087-07-13T23:15:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Moon",
+          "start": "2087-07-13T23:15:00",
+          "end": "2097-07-13T12:43:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Mars",
+          "start": "2097-07-13T12:43:00",
+          "end": "2104-07-14T07:52:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Rahu",
+          "start": "2104-07-14T07:52:00",
+          "end": null,
+          "duration_years": null
+        }
+      ]
+    },
+    {
+      "label": "London-1985",
+      "birth": {
+        "date": "21/03/1985",
+        "time": "06:00:00",
+        "lat": 51.5074,
+        "lon": -0.1278,
+        "timezone_offset_hours": 0,
+        "city": "London"
+      },
+      "balance_raw": [
+        17,
+        9,
+        11
+      ],
+      "mahadashas": [
+        {
+          "lord": "Saturn",
+          "start": "1983-12-31T22:42:00",
+          "end": "2002-12-31T19:44:00",
+          "duration_years": null,
+          "antardashas": [
+            {
+              "lord": "Saturn",
+              "start": "1983-12-31T22:42:00",
+              "end": "1987-01-03T15:54:00"
+            },
+            {
+              "lord": "Mercury",
+              "start": "1987-01-03T15:54:00",
+              "end": "1989-09-14T15:11:00"
+            },
+            {
+              "lord": "Ketu",
+              "start": "1989-09-14T15:11:00",
+              "end": "1990-10-24T11:20:00"
+            },
+            {
+              "lord": "Venus",
+              "start": "1990-10-24T11:20:00",
+              "end": "1993-12-22T16:11:00"
+            },
+            {
+              "lord": "Sun",
+              "start": "1993-12-22T16:11:00",
+              "end": "1994-12-05T05:34:00"
+            },
+            {
+              "lord": "Moon",
+              "start": "1994-12-05T05:34:00",
+              "end": "1996-07-04T14:23:00"
+            },
+            {
+              "lord": "Mars",
+              "start": "1996-07-04T14:23:00",
+              "end": "1997-08-14T15:48:00"
+            },
+            {
+              "lord": "Rahu",
+              "start": "1997-08-14T15:48:00",
+              "end": "2000-06-18T21:29:00"
+            },
+            {
+              "lord": "Jupiter",
+              "start": "2000-06-18T21:29:00",
+              "end": null
+            }
+          ]
+        },
+        {
+          "lord": "Mercury",
+          "start": "2002-12-31T19:44:00",
+          "end": "2020-01-01T04:19:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Ketu",
+          "start": "2020-01-01T04:19:00",
+          "end": "2026-12-31T23:28:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Venus",
+          "start": "2026-12-31T23:28:00",
+          "end": "2047-01-01T02:36:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Sun",
+          "start": "2047-01-01T02:36:00",
+          "end": "2052-12-31T15:20:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Moon",
+          "start": "2052-12-31T15:20:00",
+          "end": "2063-01-01T05:04:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Mars",
+          "start": "2063-01-01T05:04:00",
+          "end": "2070-01-01T00:12:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Rahu",
+          "start": "2070-01-01T00:12:00",
+          "end": "2088-01-01T14:47:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Jupiter",
+          "start": "2088-01-01T14:47:00",
+          "end": null,
+          "duration_years": null
+        }
+      ]
+    },
+    {
+      "label": "Sydney-2025",
+      "birth": {
+        "date": "31/12/2025",
+        "time": "18:45:00",
+        "lat": -33.8688,
+        "lon": 151.2093,
+        "timezone_offset_hours": 11,
+        "city": "Sydney"
+      },
+      "balance_raw": [
+        3,
+        5,
+        2
+      ],
+      "mahadashas": [
+        {
+          "lord": "Sun",
+          "start": "2023-06-04T07:06:00",
+          "end": "2029-06-03T20:16:00",
+          "duration_years": null,
+          "antardashas": [
+            {
+              "lord": "Sun",
+              "start": "2023-06-04T07:06:00",
+              "end": "2023-09-24T18:25:00"
+            },
+            {
+              "lord": "Moon",
+              "start": "2023-09-24T18:25:00",
+              "end": "2024-03-21T14:31:00"
+            },
+            {
+              "lord": "Mars",
+              "start": "2024-03-21T14:31:00",
+              "end": "2024-07-30T03:01:00"
+            },
+            {
+              "lord": "Rahu",
+              "start": "2024-07-30T03:01:00",
+              "end": "2025-06-22T15:35:00"
+            },
+            {
+              "lord": "Jupiter",
+              "start": "2025-06-22T15:35:00",
+              "end": "2026-04-09T08:16:00"
+            },
+            {
+              "lord": "Saturn",
+              "start": "2026-04-09T08:16:00",
+              "end": "2027-03-22T08:57:00"
+            },
+            {
+              "lord": "Mercury",
+              "start": "2027-03-22T08:57:00",
+              "end": "2028-01-27T23:07:00"
+            },
+            {
+              "lord": "Ketu",
+              "start": "2028-01-27T23:07:00",
+              "end": "2028-06-03T13:59:00"
+            },
+            {
+              "lord": "Venus",
+              "start": "2028-06-03T13:59:00",
+              "end": null
+            }
+          ]
+        },
+        {
+          "lord": "Moon",
+          "start": "2029-06-03T20:16:00",
+          "end": "2039-06-04T09:36:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Mars",
+          "start": "2039-06-04T09:36:00",
+          "end": "2046-06-04T04:35:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Rahu",
+          "start": "2046-06-04T04:35:00",
+          "end": "2064-06-03T19:29:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Jupiter",
+          "start": "2064-06-03T19:29:00",
+          "end": "2080-06-03T21:47:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Saturn",
+          "start": "2080-06-03T21:47:00",
+          "end": "2099-06-04T18:38:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Mercury",
+          "start": "2099-06-04T18:38:00",
+          "end": "2116-06-05T03:13:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Ketu",
+          "start": "2116-06-05T03:13:00",
+          "end": "2123-06-05T22:16:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Venus",
+          "start": "2123-06-05T22:16:00",
+          "end": null,
+          "duration_years": null
+        }
+      ]
+    },
+    {
+      "label": "Jaipur-1967",
+      "birth": {
+        "date": "08/08/1967",
+        "time": "17:40:00",
+        "lat": 26.3,
+        "lon": 73.0667,
+        "timezone_offset_hours": 5.5,
+        "city": "Jaipur"
+      },
+      "balance_raw": [
+        4,
+        5,
+        1
+      ],
+      "mahadashas": [
+        {
+          "lord": "Venus",
+          "start": "1952-01-08T02:05:00",
+          "end": "1972-01-08T05:14:00",
+          "duration_years": null,
+          "antardashas": [
+            {
+              "lord": "Venus",
+              "start": "1952-01-08T02:05:00",
+              "end": "1955-05-08T03:19:00"
+            },
+            {
+              "lord": "Sun",
+              "start": "1955-05-08T03:19:00",
+              "end": "1956-05-07T09:30:00"
+            },
+            {
+              "lord": "Moon",
+              "start": "1956-05-07T09:30:00",
+              "end": "1958-01-07T15:00:00"
+            },
+            {
+              "lord": "Mars",
+              "start": "1958-01-07T15:00:00",
+              "end": "1959-03-08T03:53:00"
+            },
+            {
+              "lord": "Rahu",
+              "start": "1959-03-08T03:53:00",
+              "end": "1962-03-07T22:19:00"
+            },
+            {
+              "lord": "Jupiter",
+              "start": "1962-03-07T22:19:00",
+              "end": "1964-11-09T06:47:00"
+            },
+            {
+              "lord": "Saturn",
+              "start": "1964-11-09T06:47:00",
+              "end": "1968-01-08T04:31:00"
+            },
+            {
+              "lord": "Mercury",
+              "start": "1968-01-08T04:31:00",
+              "end": "1970-11-09T19:41:00"
+            },
+            {
+              "lord": "Ketu",
+              "start": "1970-11-09T19:41:00",
+              "end": null
+            }
+          ]
+        },
+        {
+          "lord": "Sun",
+          "start": "1972-01-08T05:14:00",
+          "end": "1978-01-07T18:09:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Moon",
+          "start": "1978-01-07T18:09:00",
+          "end": "1988-01-08T07:47:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Mars",
+          "start": "1988-01-08T07:47:00",
+          "end": "1995-01-08T02:39:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Rahu",
+          "start": "1995-01-08T02:39:00",
+          "end": "2013-01-07T17:34:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Jupiter",
+          "start": "2013-01-07T17:34:00",
+          "end": "2029-01-07T20:01:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Saturn",
+          "start": "2029-01-07T20:01:00",
+          "end": "2048-01-08T17:03:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Mercury",
+          "start": "2048-01-08T17:03:00",
+          "end": "2065-01-08T01:36:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Ketu",
+          "start": "2065-01-08T01:36:00",
+          "end": null,
+          "duration_years": null
+        }
+      ]
+    },
+    {
+      "label": "Reykjavik-2018",
+      "birth": {
+        "date": "14/04/2018",
+        "time": "03:33:00",
+        "lat": 64.15,
+        "lon": -21.94,
+        "timezone_offset_hours": 0,
+        "city": "Reykjavik"
+      },
+      "balance_raw": [
+        15,
+        3,
+        5
+      ],
+      "mahadashas": [
+        {
+          "lord": "Saturn",
+          "start": "2014-07-19T14:48:00",
+          "end": "2033-07-19T11:38:00",
+          "duration_years": null,
+          "antardashas": [
+            {
+              "lord": "Saturn",
+              "start": "2014-07-19T14:48:00",
+              "end": "2017-07-22T12:43:00"
+            },
+            {
+              "lord": "Mercury",
+              "start": "2017-07-22T12:43:00",
+              "end": "2020-03-29T04:06:00"
+            },
+            {
+              "lord": "Ketu",
+              "start": "2020-03-29T04:06:00",
+              "end": "2021-05-08T07:54:00"
+            },
+            {
+              "lord": "Venus",
+              "start": "2021-05-08T07:54:00",
+              "end": "2024-07-09T17:46:00"
+            },
+            {
+              "lord": "Sun",
+              "start": "2024-07-09T17:46:00",
+              "end": "2025-06-21T03:01:00"
+            },
+            {
+              "lord": "Moon",
+              "start": "2025-06-21T03:01:00",
+              "end": "2027-01-20T08:22:00"
+            },
+            {
+              "lord": "Mars",
+              "start": "2027-01-20T08:22:00",
+              "end": "2028-02-28T03:11:00"
+            },
+            {
+              "lord": "Rahu",
+              "start": "2028-02-28T03:11:00",
+              "end": "2031-01-05T15:35:00"
+            },
+            {
+              "lord": "Jupiter",
+              "start": "2031-01-05T15:35:00",
+              "end": null
+            }
+          ]
+        },
+        {
+          "lord": "Mercury",
+          "start": "2033-07-19T11:38:00",
+          "end": "2050-07-19T20:09:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Ketu",
+          "start": "2050-07-19T20:09:00",
+          "end": "2057-07-19T15:12:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Venus",
+          "start": "2057-07-19T15:12:00",
+          "end": "2077-07-19T18:20:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Sun",
+          "start": "2077-07-19T18:20:00",
+          "end": "2083-07-20T06:59:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Moon",
+          "start": "2083-07-20T06:59:00",
+          "end": "2093-07-19T20:41:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Mars",
+          "start": "2093-07-19T20:41:00",
+          "end": "2100-07-20T15:42:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Rahu",
+          "start": "2100-07-20T15:42:00",
+          "end": "2118-07-21T06:10:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Jupiter",
+          "start": "2118-07-21T06:10:00",
+          "end": null,
+          "duration_years": null
+        }
+      ]
+    },
+    {
+      "label": "Tokyo-1980",
+      "birth": {
+        "date": "15/11/1980",
+        "time": "08:20:00",
+        "lat": 35.6762,
+        "lon": 139.6503,
+        "timezone_offset_hours": 9,
+        "city": "Tokyo"
+      },
+      "balance_raw": [
+        1,
+        11,
+        25
+      ],
+      "mahadashas": [
+        {
+          "lord": "Moon",
+          "start": "1972-11-09T16:34:00",
+          "end": "1982-11-10T06:07:00",
+          "duration_years": null,
+          "antardashas": [
+            {
+              "lord": "Moon",
+              "start": "1972-11-09T16:34:00",
+              "end": "1973-09-10T05:52:00"
+            },
+            {
+              "lord": "Mars",
+              "start": "1973-09-10T05:52:00",
+              "end": "1974-04-07T14:31:00"
+            },
+            {
+              "lord": "Rahu",
+              "start": "1974-04-07T14:31:00",
+              "end": "1975-10-11T08:44:00"
+            },
+            {
+              "lord": "Jupiter",
+              "start": "1975-10-11T08:44:00",
+              "end": "1977-02-06T08:26:00"
+            },
+            {
+              "lord": "Saturn",
+              "start": "1977-02-06T08:26:00",
+              "end": "1978-09-10T12:30:00"
+            },
+            {
+              "lord": "Mercury",
+              "start": "1978-09-10T12:30:00",
+              "end": "1980-02-07T02:54:00"
+            },
+            {
+              "lord": "Ketu",
+              "start": "1980-02-07T02:54:00",
+              "end": "1980-09-10T00:58:00"
+            },
+            {
+              "lord": "Venus",
+              "start": "1980-09-10T00:58:00",
+              "end": "1982-05-08T10:09:00"
+            },
+            {
+              "lord": "Sun",
+              "start": "1982-05-08T10:09:00",
+              "end": null
+            }
+          ]
+        },
+        {
+          "lord": "Mars",
+          "start": "1982-11-10T06:07:00",
+          "end": "1989-11-10T01:09:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Rahu",
+          "start": "1989-11-10T01:09:00",
+          "end": "2007-11-10T15:57:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Jupiter",
+          "start": "2007-11-10T15:57:00",
+          "end": "2023-11-10T18:24:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Saturn",
+          "start": "2023-11-10T18:24:00",
+          "end": "2042-11-10T15:18:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Mercury",
+          "start": "2042-11-10T15:18:00",
+          "end": "2059-11-10T23:54:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Ketu",
+          "start": "2059-11-10T23:54:00",
+          "end": "2066-11-10T19:02:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Venus",
+          "start": "2066-11-10T19:02:00",
+          "end": "2086-11-10T21:58:00",
+          "duration_years": null
+        },
+        {
+          "lord": "Sun",
+          "start": "2086-11-10T21:58:00",
+          "end": null,
+          "duration_years": null
+        }
+      ]
+    }
+  ],
+  "delhi_depth1": [
+    {
+      "lord": "Rahu",
+      "start": "1989-11-06T23:42:00",
+      "end": "2007-11-07T14:32:00",
+      "duration_years": null,
+      "antardashas": []
+    },
+    {
+      "lord": "Jupiter",
+      "start": "2007-11-07T14:32:00",
+      "end": "2023-11-07T16:59:00",
+      "duration_years": null
+    },
+    {
+      "lord": "Saturn",
+      "start": "2023-11-07T16:59:00",
+      "end": "2042-11-07T13:52:00",
+      "duration_years": null
+    },
+    {
+      "lord": "Mercury",
+      "start": "2042-11-07T13:52:00",
+      "end": "2059-11-07T22:28:00",
+      "duration_years": null
+    },
+    {
+      "lord": "Ketu",
+      "start": "2059-11-07T22:28:00",
+      "end": "2066-11-07T17:35:00",
+      "duration_years": null
+    },
+    {
+      "lord": "Venus",
+      "start": "2066-11-07T17:35:00",
+      "end": "2086-11-07T20:32:00",
+      "duration_years": null
+    },
+    {
+      "lord": "Sun",
+      "start": "2086-11-07T20:32:00",
+      "end": "2092-11-07T09:27:00",
+      "duration_years": null
+    },
+    {
+      "lord": "Moon",
+      "start": "2092-11-07T09:27:00",
+      "end": "2102-11-08T23:06:00",
+      "duration_years": null
+    },
+    {
+      "lord": "Mars",
+      "start": "2102-11-08T23:06:00",
+      "end": null,
+      "duration_years": null
+    }
+  ]
+}

@@ -1,0 +1,4487 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "vedic-jyotish API",
+    "version": "0.1.0",
+    "description": "REST API of the vedic-jyotish engine, a PyJHora-compatible Vedic astrology calculation engine in Rust. Hosted-parity endpoints mirror the PyJHora hosted payloads; endpoints under /api/v1/ext/ are additive extensions beyond the hosted surface. MCP is served separately over JSON-RPC 2.0 at POST /mcp/ and GET /mcp/ and is not described by this OpenAPI document. License: AGPL-3.0-or-later.",
+    "license": {
+      "name": "AGPL-3.0-or-later",
+      "identifier": "AGPL-3.0-or-later"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:7860",
+      "description": "Local default"
+    }
+  ],
+  "tags": [
+    {
+      "name": "health",
+      "description": "Service status"
+    },
+    {
+      "name": "capabilities",
+      "description": "Engine capability document"
+    },
+    {
+      "name": "chart",
+      "description": "Chart, dasha, strength and related calculations"
+    },
+    {
+      "name": "eclipse",
+      "description": "Eclipse search"
+    },
+    {
+      "name": "panchanga",
+      "description": "Panchanga and muhurta"
+    },
+    {
+      "name": "transits",
+      "description": "Transit positions and Sade Sati"
+    },
+    {
+      "name": "match",
+      "description": "Compatibility"
+    },
+    {
+      "name": "search",
+      "description": "Photon place search"
+    },
+    {
+      "name": "samples",
+      "description": "Bundled sample payloads"
+    },
+    {
+      "name": "extension",
+      "description": "Additive endpoints beyond the hosted parity surface"
+    }
+  ],
+  "security": [
+    {},
+    {
+      "ApiKeyAuth": []
+    }
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "summary": "Health check",
+        "description": "Returns status, engine name and version. Exempt from the API-key gate and rate limiting.",
+        "tags": [
+          "health"
+        ],
+        "operationId": "get",
+        "responses": {
+          "200": {
+            "description": "Service status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Root"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/capabilities": {
+      "get": {
+        "summary": "Engine capabilities",
+        "description": "Lists implemented and planned features, supported profile values, rate tiers, the live auth-gate state, and the extension endpoint/tool inventories. Exempt from the API-key gate and rate limiting.",
+        "tags": [
+          "capabilities"
+        ],
+        "operationId": "getApiV1Capabilities",
+        "responses": {
+          "200": {
+            "description": "Capability document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chart/full": {
+      "post": {
+        "summary": "Full chart",
+        "description": "Complete chart: planetary positions with sign/degree/nakshatra/house, ascendant, houses, divisional charts D2-D60, ashtakavarga (BAV/SAV/sodhana), jaimini block (arudhas, varnada, 11 special lagnas, chara_karakas, karakamsa), upagrahas, panchanga summary, Vimshottari timeline and live transits.",
+        "tags": [
+          "chart"
+        ],
+        "operationId": "postApiV1ChartFull",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChartRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chart/rasi": {
+      "post": {
+        "summary": "Rasi chart",
+        "description": "D1 rasi chart plus arudha padas.",
+        "tags": [
+          "chart"
+        ],
+        "operationId": "postApiV1ChartRasi",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChartRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chart/varga": {
+      "post": {
+        "summary": "Divisional chart",
+        "description": "One divisional chart (D2-D60) for the requested division factor.",
+        "tags": [
+          "chart"
+        ],
+        "operationId": "postApiV1ChartVarga",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VargaRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chart/bhava-chalit": {
+      "post": {
+        "summary": "Bhava chalit chart",
+        "description": "Twelve bhava spans (begin/madhya/end) with assigned planets, KN Rao method.",
+        "tags": [
+          "chart"
+        ],
+        "operationId": "postApiV1ChartBhava-chalit",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChartRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chart/dasha": {
+      "post": {
+        "summary": "Dasha periods",
+        "description": "Vimshottari and every graha/rasi system (including Varnada/Chakra place-aware and Sudarsana). `level` selects 1-6; `depth` is accepted for graha systems.",
+        "tags": [
+          "chart"
+        ],
+        "operationId": "postApiV1ChartDasha",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DashaRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chart/annual-dasha": {
+      "post": {
+        "summary": "Annual dasha periods",
+        "description": "Mudda, Patyayini, Varsha Narayana and Varsha Vimsottari at depth 1-6. `years_completed` must be 1..=1000 (422 otherwise).",
+        "tags": [
+          "chart"
+        ],
+        "operationId": "postApiV1ChartAnnual-dasha",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnualDashaRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chart/tajaka": {
+      "post": {
+        "summary": "Tajaka annual chart",
+        "description": "Varsha pravesh chart: annual lagna, planets, lord of the year (raw value or `lord_of_the_year_error`), muntha, 36 sahams. Sahams are direct oracle values; the hosted service returns an empty object due to an upstream wrapper bug.",
+        "tags": [
+          "chart"
+        ],
+        "operationId": "postApiV1ChartTajaka",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TajakaRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chart/eclipse": {
+      "post": {
+        "summary": "Next eclipse",
+        "description": "Next solar (local visibility) or lunar (global) eclipse after the given date. Event times are ISO local datetimes plus `raw_valid_times_local`; `direction` is forward or previous. `magnitude` is an additive extension (local solar IMCCE + `magnitude_nasa`; lunar umbral + `magnitude_penumbral`; global solar null).",
+        "tags": [
+          "eclipse"
+        ],
+        "operationId": "postApiV1ChartEclipse",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EclipseRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chart/eclipses": {
+      "get": {
+        "summary": "Eclipses in a year",
+        "description": "Solar events visible from the place plus lunar events for the year. Lunar `maximum_local` is the true peak (the hosted service returns null). `magnitude` is an additive extension: local solar IMCCE with `magnitude_nasa`; lunar umbral with `magnitude_penumbral`; global solar stays null.",
+        "tags": [
+          "eclipse"
+        ],
+        "operationId": "getApiV1ChartEclipses",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1800,
+              "maximum": 2600
+            }
+          },
+          {
+            "name": "lat",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "timezone_offset_hours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/chart/panchanga": {
+      "post": {
+        "summary": "Panchanga",
+        "description": "Five limbs plus sunrise/sunset/moonrise/moonset, Gauri Choghadiya (16 segments), North Choghadiya (8+8 with current period), Durmuhurtam, Shubha Hora, Abhijit, Amrit Kaalam, samvatsara and lunar month.",
+        "tags": [
+          "panchanga"
+        ],
+        "operationId": "postApiV1ChartPanchanga",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chart/muhurta": {
+      "post": {
+        "summary": "Muhurta",
+        "description": "Panchanga essentials plus amrit kaalam windows.",
+        "tags": [
+          "panchanga"
+        ],
+        "operationId": "postApiV1ChartMuhurta",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chart/strength": {
+      "post": {
+        "summary": "Strengths",
+        "description": "Shadbala (six components, rupas, ishta/kashta), bhava bala, bhava drishti, panchavargeeya, dwadasavargeeya, harsha, Vimshopaka (shadvarga/saptavarga/dasavarga plus the extension shodhasavarga) and the 9x9 aspect matrix.",
+        "tags": [
+          "chart"
+        ],
+        "operationId": "postApiV1ChartStrength",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChartRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chart/sphutas": {
+      "post": {
+        "summary": "Sphutas",
+        "description": "All 14 sphutas with per-value `source` and top-level `gulika_source` (Exact/ExactSwiss/Approx/Missing).",
+        "tags": [
+          "chart"
+        ],
+        "operationId": "postApiV1ChartSphutas",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChartRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chart/doshas": {
+      "post": {
+        "summary": "Doshas",
+        "description": "Eight dosha checks plus Moon nakshatra/pada.",
+        "tags": [
+          "chart"
+        ],
+        "operationId": "postApiV1ChartDoshas",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChartRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chart/argala": {
+      "post": {
+        "summary": "Argala",
+        "description": "Argala and virodhargala for all twelve houses. Returns engine-correct planet names; the hosted tokenizer drops co-sign planets.",
+        "tags": [
+          "chart"
+        ],
+        "operationId": "postApiV1ChartArgala",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChartRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chart/yogas": {
+      "post": {
+        "summary": "Yogas",
+        "description": "Structured Ava-Saha yoga fields plus the classical yoga list.",
+        "tags": [
+          "chart"
+        ],
+        "operationId": "postApiV1ChartYogas",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChartRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chart/longevity": {
+      "post": {
+        "summary": "Longevity classification",
+        "description": "Life-span classification and three check groups. The optional `mode` selects Intended or OracleError parity behaviour.",
+        "tags": [
+          "chart"
+        ],
+        "operationId": "postApiV1ChartLongevity",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LongevityRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/calculate_transits": {
+      "post": {
+        "summary": "Transits",
+        "description": "Nine transit planets plus Sade Sati phase for the given date.",
+        "tags": [
+          "transits"
+        ],
+        "operationId": "postCalculate_transits",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitsRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/match/compatibility": {
+      "post": {
+        "summary": "Compatibility",
+        "description": "North and South compatibility scores. The optional `classical_south` flag switches varna/nadi to classical semantics (the hosted service always reports them matched).",
+        "tags": [
+          "match"
+        ],
+        "operationId": "postApiV1MatchCompatibility",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/search_city": {
+      "get": {
+        "summary": "City search",
+        "description": "Photon (OpenStreetMap) place search. Returns a JSON array of {name, city, state, country, label, latitude, longitude, timezone_offset_hours, source}. `timezone_offset_hours` is resolved offline at a 2024-06-01 reference date and may be null. The query leaves the server to Photon; set PHOTON_URL to use a self-hosted instance. The skill contract still prefers an explicit user-provided UTC offset.",
+        "tags": [
+          "search"
+        ],
+        "operationId": "getSearch_city",
+        "responses": {
+          "200": {
+            "description": "Place results",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "description": "Photon results in hosted shape",
+                  "items": {
+                    "$ref": "#/components/schemas/Place"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Photon upstream unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/samples": {
+      "get": {
+        "summary": "Sample request list",
+        "description": "Names of the bundled sample request payloads.",
+        "tags": [
+          "samples"
+        ],
+        "operationId": "getApiV1Samples",
+        "responses": {
+          "200": {
+            "description": "Sample names",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SampleList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/samples/{name}": {
+      "get": {
+        "summary": "Sample request payload",
+        "description": "Returns one bundled sample request JSON. Unknown names return 404 with the available names.",
+        "tags": [
+          "samples"
+        ],
+        "operationId": "getApiV1SamplesName",
+        "responses": {
+          "200": {
+            "description": "Sample payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown sample",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/ext/panchanga/exact-rise-set": {
+      "post": {
+        "summary": "Exact rise/set (Swiss)",
+        "description": "Exact Swiss rise/set for Sun and Moon (bit-identical to pyswisseph) with ISO times and UT JDs.",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtPanchangaExact-rise-set",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/panchanga/sign-entries": {
+      "post": {
+        "summary": "Sign entries",
+        "description": "Next/previous Sun and Moon sign entries, and the next/previous Mesha solar year.",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtPanchangaSign-entries",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignEntriesRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/panchanga/windows": {
+      "post": {
+        "summary": "Panchanga windows",
+        "description": "Tithi and karana windows, Gauri and North Choghadiya windows, and the next Mesha boundary.",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtPanchangaWindows",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/panchanga/nakshatra-pada": {
+      "post": {
+        "summary": "Nakshatra/pada from longitude",
+        "description": "Pure function: sign, degree-in-sign, nakshatra and pada for a sidereal longitude.",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtPanchangaNakshatra-pada",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LongitudeRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/vratha/observances": {
+      "post": {
+        "summary": "Vratha observances",
+        "description": "Rule-based festival observances for the date (the Delhi Jan-1990 oracle set has 17 names).",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtVrathaObservances",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/vratha/festivals": {
+      "post": {
+        "summary": "Festivals",
+        "description": "Hindu festival names for a date or a date range, from the embedded 337-row festival table.",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtVrathaFestivals",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FestivalsRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/vratha/tithi-pravesha": {
+      "post": {
+        "summary": "Tithi pravesha",
+        "description": "Annual tithi-pravesha date and hours, matching the Python sunrise+0.5h sampling.",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtVrathaTithi-pravesha",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TithiPraveshaRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/vratha/nakshatra-dates": {
+      "post": {
+        "summary": "Nakshatra dates",
+        "description": "Dates on which the given nakshatra index is current.",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtVrathaNakshatra-dates",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NakshatraDatesRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/vratha/sankalpa-mantra": {
+      "post": {
+        "summary": "Sankalpa mantra",
+        "description": "Structured sankalpa fields plus the formatted mantra string.",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtVrathaSankalpa-mantra",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/vratha/conjunctions": {
+      "post": {
+        "summary": "Conjunctions",
+        "description": "Planetary conjunction hits within a date range and separation threshold.",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtVrathaConjunctions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConjunctionsRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/pancha-pakshi": {
+      "post": {
+        "summary": "Pancha Pakshi",
+        "description": "Birth bird (derived from nakshatra/paksha or supplied), 10 day/night periods and their five sub-periods.",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtPancha-pakshi",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PanchaPakshiRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/surya-siddhanta/positions": {
+      "post": {
+        "summary": "Surya Siddhanta positions",
+        "description": "Classical Surya Siddhanta planet positions (Kali-epoch mean/true longitude model).",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtSurya-siddhantaPositions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/surya-siddhanta/panchanga": {
+      "post": {
+        "summary": "Surya Siddhanta panchanga",
+        "description": "Tithi, nakshatra and solar month from the Surya Siddhanta model.",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtSurya-siddhantaPanchanga",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/chart/bhava-spans": {
+      "post": {
+        "summary": "Bhava spans",
+        "description": "Bhava spans for methods 1, 1-start, 2, 5, Vehlow, KP and equal/from-mids conversions.",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtChartBhava-spans",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BhavaSpansRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/chart/graha-arudhas": {
+      "post": {
+        "summary": "Graha arudhas",
+        "description": "Arudha pada signs for Lagna and all nine planets.",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtChartGraha-arudhas",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PositionsRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/chart/stronger-rasi": {
+      "post": {
+        "summary": "Stronger rasi",
+        "description": "Stronger-rasi decision between two signs (rules 1-5; null when tied).",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtChartStronger-rasi",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PositionsRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/chart/arudha-varga": {
+      "post": {
+        "summary": "Arudha varga projection",
+        "description": "Projected arudha longitudes for a divisional factor and method.",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtChartArudha-varga",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArudhaVargaRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/chart/ashtakavarga-options": {
+      "post": {
+        "summary": "Ashtakavarga with options",
+        "description": "BAV/SAV with reverse, consolidate, include-lagna and PV Rule A-F toggles.",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtChartAshtakavarga-options",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AshtakavargaOptionsRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/dasha/applicability": {
+      "post": {
+        "summary": "Dasha applicability",
+        "description": "Applicability of the nine conditional graha systems with the rule text.",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtDashaApplicability",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChartRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/dasha/sudarsana": {
+      "post": {
+        "summary": "Sudarsana chakra",
+        "description": "Sudarsana rows (1296 triples at the default depth).",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtDashaSudarsana",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/sphuta/exact": {
+      "post": {
+        "summary": "Exact sphutas",
+        "description": "All 14 sphutas computed through the exact Swiss event path (ExactSwiss).",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtSphutaExact",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChartRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/sphuta/upagrahas-exact": {
+      "post": {
+        "summary": "Exact upagrahas",
+        "description": "Maandi and Gulika computed through the exact Swiss event path (ExactSwiss).",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtSphutaUpagrahas-exact",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChartRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/sphuta/gulika-exact": {
+      "post": {
+        "summary": "Exact Gulika",
+        "description": "Gulika longitude through the exact Swiss event path (ExactSwiss).",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtSphutaGulika-exact",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChartRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/yogas/classical": {
+      "post": {
+        "summary": "Classical yogas",
+        "description": "Full classical yoga catalogue (283 of 284 message keys; the remaining key is never emitted by Python either).",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtYogasClassical",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChartRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/yogas/raja": {
+      "post": {
+        "summary": "Raja yogas",
+        "description": "Raja-yoga pair checkers, detected raja yogas and the 245 checker.",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtYogasRaja",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChartRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/eclipse/magnitude": {
+      "post": {
+        "summary": "Eclipse magnitude",
+        "description": "Solar-local eclipse magnitude: IMCCE and NASA values plus the raw 20-slot attr array.",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtEclipseMagnitude",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EclipseMagnitudeRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ext/khanda/ahargana": {
+      "post": {
+        "summary": "Khanda ahargana",
+        "description": "The two Khanda Khaadyaka epoch offsets (ahargana values).",
+        "tags": [
+          "extension"
+        ],
+        "operationId": "postApiV1ExtKhandaAhargana",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AharganaRequest"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ApiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-api-key",
+        "description": "Required only when the server is configured with API_KEYS (or REQUIRE_API_KEY + API_SECRET_KEY). / and /api/v1/capabilities are exempt; /mcp/ is gated when enabled."
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "properties": {
+          "detail": {
+            "type": "string"
+          }
+        }
+      },
+      "BirthData": {
+        "type": "object",
+        "required": [
+          "date",
+          "time",
+          "lat",
+          "lon"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "DD/MM/YYYY",
+            "example": "01/01/1990"
+          },
+          "time": {
+            "type": "string",
+            "description": "HH:MM or HH:MM:SS (24h)",
+            "example": "12:34:00"
+          },
+          "city": {
+            "type": "string"
+          },
+          "place_name": {
+            "type": "string"
+          },
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lon": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "timezone_offset_hours": {
+            "type": "number",
+            "minimum": -12,
+            "maximum": 14
+          },
+          "timezone": {
+            "type": "number",
+            "description": "Alias of timezone_offset_hours"
+          }
+        }
+      },
+      "Profile": {
+        "type": "object",
+        "properties": {
+          "ayanamsa": {
+            "type": "string",
+            "default": "Lahiri",
+            "description": "Lahiri, Raman, KP, Yukteshwar, TrueChitra, TruePushya, Fagan, Tropical, SuryaSiddhanta, SsCitra (SS-Citra); True-Lahiri/TrueLahiri is an alias of TrueChitra."
+          },
+          "node_type": {
+            "type": "string",
+            "enum": [
+              "Mean",
+              "True"
+            ],
+            "default": "Mean"
+          },
+          "house_system": {
+            "type": "string",
+            "enum": [
+              "WholeSign"
+            ],
+            "default": "WholeSign"
+          },
+          "dasha_year": {
+            "type": "string",
+            "description": "Sidereal365.256363004 (default), Savana360, Tropical365.2422, MeanSidereal365.256364, Lunar354.36707. Applied to Vimshottari and graha systems; rasi/annual keep their fixed year model in this release."
+          }
+        }
+      },
+      "ChartRequest": {
+        "type": "object",
+        "required": [
+          "birth_data"
+        ],
+        "properties": {
+          "birth_data": {
+            "$ref": "#/components/schemas/BirthData"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "modules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PlaceRequest": {
+        "type": "object",
+        "required": [
+          "date",
+          "lat",
+          "lon",
+          "timezone_offset_hours"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "DD/MM/YYYY"
+          },
+          "time": {
+            "type": "string",
+            "default": "12:00"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lon": {
+            "type": "number"
+          },
+          "timezone_offset_hours": {
+            "type": "number"
+          },
+          "timezone": {
+            "type": "number"
+          },
+          "place_name": {
+            "type": "string"
+          }
+        }
+      },
+      "VargaRequest": {
+        "type": "object",
+        "required": [
+          "birth_data",
+          "division"
+        ],
+        "properties": {
+          "birth_data": {
+            "$ref": "#/components/schemas/BirthData"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "division": {
+            "type": "integer",
+            "description": "Varga factor (e.g. 9 for D9)"
+          }
+        }
+      },
+      "DashaRequest": {
+        "type": "object",
+        "required": [
+          "birth_data",
+          "system"
+        ],
+        "properties": {
+          "birth_data": {
+            "$ref": "#/components/schemas/BirthData"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "system": {
+            "type": "string",
+            "example": "Vimshottari"
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
+          },
+          "depth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
+          }
+        }
+      },
+      "AnnualDashaRequest": {
+        "type": "object",
+        "required": [
+          "birth_data",
+          "system",
+          "years_completed"
+        ],
+        "properties": {
+          "birth_data": {
+            "$ref": "#/components/schemas/BirthData"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "system": {
+            "type": "string",
+            "example": "Mudda"
+          },
+          "years_completed": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "depth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6,
+            "default": 2
+          }
+        }
+      },
+      "TajakaRequest": {
+        "type": "object",
+        "required": [
+          "birth_data",
+          "target_year"
+        ],
+        "properties": {
+          "birth_data": {
+            "$ref": "#/components/schemas/BirthData"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "target_year": {
+            "type": "integer"
+          }
+        }
+      },
+      "EclipseRequest": {
+        "type": "object",
+        "required": [
+          "kind",
+          "date",
+          "lat",
+          "lon",
+          "timezone_offset_hours"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "solar",
+              "lunar"
+            ]
+          },
+          "date": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lon": {
+            "type": "number"
+          },
+          "timezone_offset_hours": {
+            "type": "number"
+          },
+          "place_name": {
+            "type": "string"
+          },
+          "backward": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "TransitsRequest": {
+        "type": "object",
+        "required": [
+          "birth_data"
+        ],
+        "properties": {
+          "birth_data": {
+            "$ref": "#/components/schemas/BirthData"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "date": {
+            "type": "string",
+            "description": "Transit date DD/MM/YYYY (defaults to today)"
+          }
+        }
+      },
+      "MatchRequest": {
+        "type": "object",
+        "properties": {
+          "boy": {
+            "$ref": "#/components/schemas/Party"
+          },
+          "girl": {
+            "$ref": "#/components/schemas/Party"
+          },
+          "classical_south": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "Party": {
+        "type": "object",
+        "properties": {
+          "birth_data": {
+            "$ref": "#/components/schemas/BirthData"
+          },
+          "nakshatra": {
+            "type": "integer"
+          },
+          "pada": {
+            "type": "integer"
+          }
+        }
+      },
+      "LongevityRequest": {
+        "type": "object",
+        "required": [
+          "birth_data"
+        ],
+        "properties": {
+          "birth_data": {
+            "$ref": "#/components/schemas/BirthData"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "Intended",
+              "OracleError"
+            ]
+          }
+        }
+      },
+      "SignEntriesRequest": {
+        "type": "object",
+        "required": [
+          "birth_data"
+        ],
+        "properties": {
+          "birth_data": {
+            "$ref": "#/components/schemas/BirthData"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "target_sign": {
+            "type": "integer"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "next",
+              "previous"
+            ]
+          }
+        }
+      },
+      "LongitudeRequest": {
+        "type": "object",
+        "required": [
+          "longitude"
+        ],
+        "properties": {
+          "longitude": {
+            "type": "number",
+            "description": "Sidereal longitude 0..360"
+          }
+        }
+      },
+      "FestivalsRequest": {
+        "type": "object",
+        "required": [
+          "birth_data"
+        ],
+        "properties": {
+          "birth_data": {
+            "$ref": "#/components/schemas/BirthData"
+          },
+          "end_date": {
+            "type": "string",
+            "description": "Optional range end DD/MM/YYYY"
+          }
+        }
+      },
+      "TithiPraveshaRequest": {
+        "type": "object",
+        "required": [
+          "birth_data",
+          "year_number"
+        ],
+        "properties": {
+          "birth_data": {
+            "$ref": "#/components/schemas/BirthData"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "year_number": {
+            "type": "integer"
+          }
+        }
+      },
+      "NakshatraDatesRequest": {
+        "type": "object",
+        "required": [
+          "birth_data",
+          "nakshatra_index"
+        ],
+        "properties": {
+          "birth_data": {
+            "$ref": "#/components/schemas/BirthData"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "nakshatra_index": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 27
+          }
+        }
+      },
+      "ConjunctionsRequest": {
+        "type": "object",
+        "required": [
+          "birth_data"
+        ],
+        "properties": {
+          "birth_data": {
+            "$ref": "#/components/schemas/BirthData"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "separation_deg": {
+            "type": "number",
+            "default": 5.0
+          },
+          "end_date": {
+            "type": "string"
+          }
+        }
+      },
+      "PanchaPakshiRequest": {
+        "type": "object",
+        "required": [
+          "birth_data"
+        ],
+        "properties": {
+          "birth_data": {
+            "$ref": "#/components/schemas/BirthData"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "bird": {
+            "type": "string",
+            "enum": [
+              "vulture",
+              "owl",
+              "crow",
+              "cock",
+              "peacock"
+            ]
+          }
+        }
+      },
+      "BhavaSpansRequest": {
+        "type": "object",
+        "required": [
+          "positions"
+        ],
+        "properties": {
+          "positions": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "Ascendant + planet longitudes"
+          },
+          "method": {
+            "type": "string"
+          },
+          "ascendant_is_middle": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PositionsRequest": {
+        "type": "object",
+        "required": [
+          "positions"
+        ],
+        "properties": {
+          "positions": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "lagna_sign": {
+            "type": "integer"
+          }
+        }
+      },
+      "ArudhaVargaRequest": {
+        "type": "object",
+        "required": [
+          "positions",
+          "factor"
+        ],
+        "properties": {
+          "positions": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "factor": {
+            "type": "integer"
+          },
+          "method": {
+            "type": "integer",
+            "default": 1
+          }
+        }
+      },
+      "AshtakavargaOptionsRequest": {
+        "type": "object",
+        "required": [
+          "positions"
+        ],
+        "properties": {
+          "positions": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "reverse": {
+            "type": "boolean"
+          },
+          "consolidate": {
+            "type": "boolean"
+          },
+          "include_lagna": {
+            "type": "boolean"
+          },
+          "rules": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "EclipseMagnitudeRequest": {
+        "type": "object",
+        "required": [
+          "jd_ut"
+        ],
+        "properties": {
+          "jd_ut": {
+            "type": "number"
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lon": {
+            "type": "number"
+          },
+          "elevation_m": {
+            "type": "number",
+            "default": 0
+          }
+        }
+      },
+      "AharganaRequest": {
+        "type": "object",
+        "required": [
+          "jd_ut"
+        ],
+        "properties": {
+          "jd_ut": {
+            "type": "number"
+          }
+        }
+      },
+      "Root": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "engine": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "SampleList": {
+        "type": "object",
+        "properties": {
+          "samples": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Place": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "state": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "country": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "timezone_offset_hours": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,2575 @@
+/-!
+Lean verification spec for the Jyotish arithmetic core.
+
+Mirror of the integer formulas used by the Rust `jyotish-core` crate:
+the circle is partitioned into 108 equal pādas (27 nakṣatras × 4 pādas)
+using exact natural-number arithmetic in milli-degrees, so partition
+properties are provable by `omega` without any floating-point error.
+
+Verified against the official Jagannatha Hora GUI / PyJHora outputs for
+the Delhi test chart (Moon 306.782°, Lagna 355.889°).
+-/
+
+namespace LeanSpec
+
+/-- Full circle in milli-degrees. -/
+def circleMilli : Nat := 360000
+
+/-- Pāda index 0..107 from longitude in milli-degrees. -/
+def padaIdx (lonMilli : Nat) : Nat := (lonMilli * 108) / circleMilli
+
+/-- Nakṣatra index 0..26, derived from the pāda index. -/
+def nakIdx (lonMilli : Nat) : Nat := padaIdx lonMilli / 4
+
+/-- Pāda number 1..4. -/
+def padaNum (lonMilli : Nat) : Nat := padaIdx lonMilli % 4 + 1
+
+/-- Direct nakṣatra formula (27 equal parts), for cross-checking. -/
+def nakIdxDirect (lonMilli : Nat) : Nat := (lonMilli * 27) / circleMilli
+
+theorem padaIdx_lt {x : Nat} (hx : x < circleMilli) : padaIdx x < 108 := by
+  unfold padaIdx circleMilli at *
+  omega
+
+theorem nakIdx_lt {x : Nat} (hx : x < circleMilli) : nakIdx x < 27 := by
+  have h := padaIdx_lt hx
+  unfold nakIdx
+  omega
+
+theorem padaNum_bounds (x : Nat) : 1 <= padaNum x ∧ padaNum x <= 4 := by
+  unfold padaNum
+  omega
+
+/-- The pāda-derived nakṣatra index always equals the direct 27-part index:
+the 108-partition and the 27-partition agree on every longitude. -/
+theorem nakIdx_eq_direct (x : Nat) : nakIdx x = nakIdxDirect x := by
+  unfold nakIdx padaIdx nakIdxDirect circleMilli
+  omega
+
+/-- Navāṁśa starting sign by element: fire → Aries(0), earth → Capricorn(9),
+air → Libra(6), water → Cancer(3). Sign index mod 4 gives the element. -/
+def navamsaStart (signIdx : Nat) : Nat :=
+  match signIdx % 4 with
+  | 0 => 0
+  | 1 => 9
+  | 2 => 6
+  | _ => 3
+
+theorem navamsaStart_lt (s : Nat) : navamsaStart s < 12 := by
+  have h : s % 4 = 0 ∨ s % 4 = 1 ∨ s % 4 = 2 ∨ s % 4 = 3 := by omega
+  unfold navamsaStart
+  rcases h with h | h | h | h <;> simp [h]
+
+/-! Concrete checks against GUI/PyJHora-verified chart values
+(Delhi 01/01/1990 12:34 +5:30, Lahiri): -/
+
+-- Moon 306.782° → Śatabhiṣak (index 23), pāda 1
+example : nakIdx 306782 = 23 := by decide
+example : padaNum 306782 = 1 := by decide
+
+-- Lagna 355.889° → Revatī (index 26), pāda 3
+example : nakIdx 355889 = 26 := by decide
+example : padaNum 355889 = 3 := by decide
+
+-- Pisces (index 11, water) → Navāṁśa starts at Cancer (3)
+example : navamsaStart 11 = 3 := by decide
+
+#eval (nakIdx 306782, padaNum 306782)
+#eval (nakIdx 355889, padaNum 355889)
+#eval navamsaStart 11
+
+/-! ## Varga segments and divisional signs (milli-degree mirror)
+
+`segIdx` is the segment index inside a sign: the degree within the sign
+(`degMilli < 30000`) scaled by the divisional factor. The varga sign
+functions below mirror the starting-sign rules of Rust `jyotish-core`
+`varga_sign` in exact `Nat` arithmetic, each returning a sign index in
+`0..11`. -/
+
+/-- Varga segment index: `(degMilli * factor) / 30000`. -/
+def segIdx (degMilli factor : Nat) : Nat := (degMilli * factor) / 30000
+
+example : segIdx 25889 9 = 7 := by decide
+example : segIdx 25889 10 = 8 := by decide
+example : segIdx 16890 2 = 1 := by decide
+
+/-- For a degree inside the sign, the segment index is below the factor. -/
+theorem segIdx_lt_factor {degMilli factor : Nat} (hdeg : degMilli < 30000)
+    (hf : 0 < factor) : segIdx degMilli factor < factor := by
+  have hmul : degMilli * factor < 30000 * factor :=
+    (Nat.mul_lt_mul_right hf).mpr hdeg
+  unfold segIdx
+  omega
+
+/-- D2 (Hora) sign: Leo (4, Sun hora) for an odd sign's first half or an
+even sign's second half; Cancer (3, Moon hora) otherwise. -/
+def d2Sign (signIdx seg : Nat) : Nat :=
+  if (signIdx % 2 = 0 ∧ seg = 0) ∨ (signIdx % 2 = 1 ∧ seg = 1) then 4 else 3
+
+theorem d2Sign_lt_12 (signIdx seg : Nat) : d2Sign signIdx seg < 12 := by
+  unfold d2Sign
+  by_cases h : (signIdx % 2 = 0 ∧ seg = 0) ∨ (signIdx % 2 = 1 ∧ seg = 1)
+  · rw [ite_eq_left h]; omega
+  · rw [ite_eq_right h]; omega
+
+/-- D3 (Drekkana) segment offsets: 0, 4, 8 by `seg % 3`. -/
+def d3Offset (seg : Nat) : Nat :=
+  match seg % 3 with
+  | 0 => 0
+  | 1 => 4
+  | _ => 8
+
+/-- D3 (Drekkana) sign. -/
+def d3Sign (signIdx seg : Nat) : Nat := (signIdx + d3Offset seg) % 12
+
+theorem d3Offset_lt_12 (seg : Nat) : d3Offset seg < 12 := by
+  have h : seg % 3 = 0 ∨ seg % 3 = 1 ∨ seg % 3 = 2 := by omega
+  unfold d3Offset
+  rcases h with h | h | h <;> simp [h]
+
+theorem d3Sign_lt_12 (signIdx seg : Nat) : d3Sign signIdx seg < 12 := by
+  unfold d3Sign
+  omega
+
+/-- D9 (Navamsa) sign, counting segments from the element starting sign. -/
+def d9Sign (signIdx seg : Nat) : Nat := (navamsaStart signIdx + seg) % 12
+
+theorem d9Sign_lt_12 (signIdx seg : Nat) : d9Sign signIdx seg < 12 := by
+  unfold d9Sign
+  omega
+
+/-- D10 (Dasamsa) sign: odd signs count from themselves, even signs from
+the 9th from themselves (`signIdx + 8`). -/
+def d10Sign (signIdx seg : Nat) : Nat :=
+  ((if signIdx % 2 = 0 then signIdx else (signIdx + 8) % 12) + seg) % 12
+
+theorem d10Sign_lt_12 (signIdx seg : Nat) : d10Sign signIdx seg < 12 := by
+  unfold d10Sign
+  omega
+
+/-- D30 (Trimsamsa) sign for odd signs, by degree-in-sign in milli-degrees:
+`[0,5) -> 0 Ar, [5,10) -> 10 Aq, [10,18) -> 8 Sg, [18,25) -> 2 Ge,
+[25,30) -> 6 Li`. -/
+def d30SignOdd (degMilli : Nat) : Nat :=
+  if degMilli < 5000 then 0
+  else if degMilli < 10000 then 10
+  else if degMilli < 18000 then 8
+  else if degMilli < 25000 then 2
+  else 6
+
+theorem d30SignOdd_lt_12 (degMilli : Nat) : d30SignOdd degMilli < 12 := by
+  unfold d30SignOdd
+  by_cases h1 : degMilli < 5000
+  · rw [ite_eq_left h1]; omega
+  · by_cases h2 : degMilli < 10000
+    · rw [ite_eq_right h1, ite_eq_left h2]; omega
+    · by_cases h3 : degMilli < 18000
+      · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_left h3]; omega
+      · by_cases h4 : degMilli < 25000
+        · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_left h4]; omega
+        · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_right h4]; omega
+
+/-- D30 (Trimsamsa) sign for even signs, by degree-in-sign in milli-degrees:
+`[0,5) -> 1 Ta, [5,12) -> 5 Vi, [12,20) -> 11 Pi, [20,25) -> 9 Cp,
+[25,30) -> 7 Sc`. -/
+def d30SignEven (degMilli : Nat) : Nat :=
+  if degMilli < 5000 then 1
+  else if degMilli < 12000 then 5
+  else if degMilli < 20000 then 11
+  else if degMilli < 25000 then 9
+  else 7
+
+theorem d30SignEven_lt_12 (degMilli : Nat) : d30SignEven degMilli < 12 := by
+  unfold d30SignEven
+  by_cases h1 : degMilli < 5000
+  · rw [ite_eq_left h1]; omega
+  · by_cases h2 : degMilli < 12000
+    · rw [ite_eq_right h1, ite_eq_left h2]; omega
+    · by_cases h3 : degMilli < 20000
+      · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_left h3]; omega
+      · by_cases h4 : degMilli < 25000
+        · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_left h4]; omega
+        · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_right h4]; omega
+
+/-! Concrete checks against GUI/PyJHora-verified chart values
+(Delhi 01/01/1990 12:34 +5:30, Lahiri): -/
+
+-- Pisces lagna (sign 11), segment 7 -> Aquarius (10)
+example : d9Sign 11 7 = 10 := by decide
+
+-- Pisces lagna (sign 11), segment 8 -> Cancer (3)
+example : d10Sign 11 8 = 3 := by decide
+
+-- Sagittarius (sign 8), segment 1 -> Cancer (3), Moon hora
+example : d2Sign 8 1 = 3 := by decide
+
+-- 16.890° in an odd sign: [10,18) -> Sagittarius (8)
+example : d30SignOdd 16890 = 8 := by decide
+
+-- 16.890° in an even sign: [12,20) -> Pisces (11)
+example : d30SignEven 16890 = 11 := by decide
+
+#eval (d9Sign 11 7, d10Sign 11 8, d2Sign 8 1, d30SignOdd 16890, d30SignEven 16890)
+#eval (segIdx 25889 9, segIdx 25889 10, segIdx 16890 2)
+
+/-! ## Remaining varga factors (D4, D5, D6, D7, D8, D11, D12, D16, D20,
+D24, D27, D40, D45, D60)
+
+Start-sign rules and final-sign formulas mirroring Rust `jyotish-core`
+`varga_sign` exactly, in `Nat` arithmetic. Sequential factors count
+`(start + seg) % 12`; D5 instead returns its absolute sequence table
+entry by odd/even sign, with no addition. Rust `odd` means
+`signIdx % 2 = 0` (Aries-indexed signs), `movable/fixed/dual` mean
+`signIdx % 3 = 0/1/2`, and `element` means `signIdx % 4`. -/
+
+/-- D4 (Chaturthamsa) starting sign: the sign itself. -/
+def d4Start (signIdx : Nat) : Nat := signIdx
+
+theorem d4Start_lt_12 {signIdx : Nat} (hs : signIdx < 12) :
+    d4Start signIdx < 12 := by
+  unfold d4Start
+  omega
+
+/-- D4 offsets `[0, 3, 6, 9]` by `seg % 4` (1st, 4th, 7th, 10th). -/
+def d4Offset (seg : Nat) : Nat :=
+  match seg % 4 with
+  | 0 => 0
+  | 1 => 3
+  | 2 => 6
+  | _ => 9
+
+theorem d4Offset_lt_12 (seg : Nat) : d4Offset seg < 12 := by
+  have h : seg % 4 = 0 ∨ seg % 4 = 1 ∨ seg % 4 = 2 ∨ seg % 4 = 3 := by omega
+  unfold d4Offset
+  rcases h with h | h | h | h <;> simp [h]
+
+/-- D4 (Chaturthamsa) sign. -/
+def d4Sign (signIdx seg : Nat) : Nat := (d4Start signIdx + d4Offset seg) % 12
+
+theorem d4Sign_lt_12 (signIdx seg : Nat) : d4Sign signIdx seg < 12 := by
+  unfold d4Sign
+  omega
+
+/-- D5 (Panchamsa) odd-sign sequence `[0, 10, 8, 2, 6]` (absolute signs). -/
+def d5Odd (seg : Nat) : Nat :=
+  match seg % 5 with
+  | 0 => 0
+  | 1 => 10
+  | 2 => 8
+  | 3 => 2
+  | _ => 6
+
+theorem d5Odd_lt_12 (seg : Nat) : d5Odd seg < 12 := by
+  have h : seg % 5 = 0 ∨ seg % 5 = 1 ∨ seg % 5 = 2 ∨ seg % 5 = 3 ∨ seg % 5 = 4 := by
+    omega
+  unfold d5Odd
+  rcases h with h | h | h | h | h <;> simp [h]
+
+/-- D5 (Panchamsa) even-sign sequence `[1, 5, 11, 9, 7]` (absolute signs). -/
+def d5Even (seg : Nat) : Nat :=
+  match seg % 5 with
+  | 0 => 1
+  | 1 => 5
+  | 2 => 11
+  | 3 => 9
+  | _ => 7
+
+theorem d5Even_lt_12 (seg : Nat) : d5Even seg < 12 := by
+  have h : seg % 5 = 0 ∨ seg % 5 = 1 ∨ seg % 5 = 2 ∨ seg % 5 = 3 ∨ seg % 5 = 4 := by
+    omega
+  unfold d5Even
+  rcases h with h | h | h | h | h <;> simp [h]
+
+/-- D5 (Panchamsa) sign: the absolute sequence entry, no start addition. -/
+def d5Sign (signIdx seg : Nat) : Nat :=
+  if signIdx % 2 = 0 then d5Odd seg else d5Even seg
+
+theorem d5Sign_lt_12 (signIdx seg : Nat) : d5Sign signIdx seg < 12 := by
+  unfold d5Sign
+  by_cases h : signIdx % 2 = 0
+  · rw [ite_eq_left h]; exact d5Odd_lt_12 seg
+  · rw [ite_eq_right h]; exact d5Even_lt_12 seg
+
+/-- D6 (Shashthamsa) starting sign: odd signs from Aries (0), even from Libra (6). -/
+def d6Start (signIdx : Nat) : Nat := if signIdx % 2 = 0 then 0 else 6
+
+theorem d6Start_lt_12 (signIdx : Nat) : d6Start signIdx < 12 := by
+  unfold d6Start
+  by_cases h : signIdx % 2 = 0
+  · rw [ite_eq_left h]; omega
+  · rw [ite_eq_right h]; omega
+
+/-- D6 (Shashthamsa) sign. -/
+def d6Sign (signIdx seg : Nat) : Nat := (d6Start signIdx + seg) % 12
+
+theorem d6Sign_lt_12 (signIdx seg : Nat) : d6Sign signIdx seg < 12 := by
+  unfold d6Sign
+  omega
+
+/-- D7 (Saptamsa) starting sign: odd signs from themselves, even signs
+from the 7th from themselves (`signIdx + 6`). -/
+def d7Start (signIdx : Nat) : Nat :=
+  if signIdx % 2 = 0 then signIdx else (signIdx + 6) % 12
+
+theorem d7Start_lt_12 {signIdx : Nat} (hs : signIdx < 12) :
+    d7Start signIdx < 12 := by
+  unfold d7Start
+  by_cases h : signIdx % 2 = 0
+  · rw [ite_eq_left h]; omega
+  · rw [ite_eq_right h]; omega
+
+/-- D7 (Saptamsa) sign. -/
+def d7Sign (signIdx seg : Nat) : Nat := (d7Start signIdx + seg) % 12
+
+theorem d7Sign_lt_12 (signIdx seg : Nat) : d7Sign signIdx seg < 12 := by
+  unfold d7Sign
+  omega
+
+/-- D8 (Ashtamsa) starting sign by modality: movable → 0, fixed → 8, dual → 4. -/
+def d8Start (signIdx : Nat) : Nat :=
+  match signIdx % 3 with
+  | 0 => 0
+  | 1 => 8
+  | _ => 4
+
+theorem d8Start_lt_12 (signIdx : Nat) : d8Start signIdx < 12 := by
+  have h : signIdx % 3 = 0 ∨ signIdx % 3 = 1 ∨ signIdx % 3 = 2 := by omega
+  unfold d8Start
+  rcases h with h | h | h <;> simp [h]
+
+/-- D8 (Ashtamsa) sign. -/
+def d8Sign (signIdx seg : Nat) : Nat := (d8Start signIdx + seg) % 12
+
+theorem d8Sign_lt_12 (signIdx seg : Nat) : d8Sign signIdx seg < 12 := by
+  unfold d8Sign
+  omega
+
+/-- D11 (Rudramsa) starting sign: anti-zodiacal `(12 - signIdx % 12) % 12`
+(sign 0 → 0). -/
+def d11Start (signIdx : Nat) : Nat := (12 - signIdx % 12) % 12
+
+theorem d11Start_lt_12 (signIdx : Nat) : d11Start signIdx < 12 := by
+  unfold d11Start
+  omega
+
+/-- D11 (Rudramsa) sign. -/
+def d11Sign (signIdx seg : Nat) : Nat := (d11Start signIdx + seg) % 12
+
+theorem d11Sign_lt_12 (signIdx seg : Nat) : d11Sign signIdx seg < 12 := by
+  unfold d11Sign
+  omega
+
+/-- D12 (Dwadasamsa) starting sign: the sign itself. -/
+def d12Start (signIdx : Nat) : Nat := signIdx
+
+theorem d12Start_lt_12 {signIdx : Nat} (hs : signIdx < 12) :
+    d12Start signIdx < 12 := by
+  unfold d12Start
+  omega
+
+/-- D12 (Dwadasamsa) sign. -/
+def d12Sign (signIdx seg : Nat) : Nat := (d12Start signIdx + seg) % 12
+
+theorem d12Sign_lt_12 (signIdx seg : Nat) : d12Sign signIdx seg < 12 := by
+  unfold d12Sign
+  omega
+
+/-- D16 (Shodasamsa) starting sign by modality: movable → 0, fixed → 4, dual → 8. -/
+def d16Start (signIdx : Nat) : Nat :=
+  match signIdx % 3 with
+  | 0 => 0
+  | 1 => 4
+  | _ => 8
+
+theorem d16Start_lt_12 (signIdx : Nat) : d16Start signIdx < 12 := by
+  have h : signIdx % 3 = 0 ∨ signIdx % 3 = 1 ∨ signIdx % 3 = 2 := by omega
+  unfold d16Start
+  rcases h with h | h | h <;> simp [h]
+
+/-- D16 (Shodasamsa) sign. -/
+def d16Sign (signIdx seg : Nat) : Nat := (d16Start signIdx + seg) % 12
+
+theorem d16Sign_lt_12 (signIdx seg : Nat) : d16Sign signIdx seg < 12 := by
+  unfold d16Sign
+  omega
+
+/-- D20 (Vimsamsa) starting sign by modality: movable → 0, fixed → 8, dual → 4. -/
+def d20Start (signIdx : Nat) : Nat :=
+  match signIdx % 3 with
+  | 0 => 0
+  | 1 => 8
+  | _ => 4
+
+theorem d20Start_lt_12 (signIdx : Nat) : d20Start signIdx < 12 := by
+  have h : signIdx % 3 = 0 ∨ signIdx % 3 = 1 ∨ signIdx % 3 = 2 := by omega
+  unfold d20Start
+  rcases h with h | h | h <;> simp [h]
+
+/-- D20 (Vimsamsa) sign. -/
+def d20Sign (signIdx seg : Nat) : Nat := (d20Start signIdx + seg) % 12
+
+theorem d20Sign_lt_12 (signIdx seg : Nat) : d20Sign signIdx seg < 12 := by
+  unfold d20Sign
+  omega
+
+/-- D24 (Siddhamsa) starting sign: odd signs from Leo (4), even from Cancer (3). -/
+def d24Start (signIdx : Nat) : Nat := if signIdx % 2 = 0 then 4 else 3
+
+theorem d24Start_lt_12 (signIdx : Nat) : d24Start signIdx < 12 := by
+  unfold d24Start
+  by_cases h : signIdx % 2 = 0
+  · rw [ite_eq_left h]; omega
+  · rw [ite_eq_right h]; omega
+
+/-- D24 (Siddhamsa) sign. -/
+def d24Sign (signIdx seg : Nat) : Nat := (d24Start signIdx + seg) % 12
+
+theorem d24Sign_lt_12 (signIdx seg : Nat) : d24Sign signIdx seg < 12 := by
+  unfold d24Sign
+  omega
+
+/-- D27 (Nakshatramsa) starting sign by element: fire → 0, earth → 3,
+air → 6, water → 9 (verified against Rust `varga_sign` factor-27 arm;
+note this differs from the D9 table). -/
+def d27Start (signIdx : Nat) : Nat :=
+  match signIdx % 4 with
+  | 0 => 0
+  | 1 => 3
+  | 2 => 6
+  | _ => 9
+
+theorem d27Start_lt_12 (signIdx : Nat) : d27Start signIdx < 12 := by
+  have h : signIdx % 4 = 0 ∨ signIdx % 4 = 1 ∨ signIdx % 4 = 2 ∨ signIdx % 4 = 3 := by
+    omega
+  unfold d27Start
+  rcases h with h | h | h | h <;> simp [h]
+
+/-- D27 (Nakshatramsa) sign. -/
+def d27Sign (signIdx seg : Nat) : Nat := (d27Start signIdx + seg) % 12
+
+theorem d27Sign_lt_12 (signIdx seg : Nat) : d27Sign signIdx seg < 12 := by
+  unfold d27Sign
+  omega
+
+/-- D40 (Khavedamsa) starting sign: odd signs from Aries (0), even from Libra (6). -/
+def d40Start (signIdx : Nat) : Nat := if signIdx % 2 = 0 then 0 else 6
+
+theorem d40Start_lt_12 (signIdx : Nat) : d40Start signIdx < 12 := by
+  unfold d40Start
+  by_cases h : signIdx % 2 = 0
+  · rw [ite_eq_left h]; omega
+  · rw [ite_eq_right h]; omega
+
+/-- D40 (Khavedamsa) sign. -/
+def d40Sign (signIdx seg : Nat) : Nat := (d40Start signIdx + seg) % 12
+
+theorem d40Sign_lt_12 (signIdx seg : Nat) : d40Sign signIdx seg < 12 := by
+  unfold d40Sign
+  omega
+
+/-- D45 (Akshavedamsa) starting sign by modality: movable → 0, fixed → 4, dual → 8. -/
+def d45Start (signIdx : Nat) : Nat :=
+  match signIdx % 3 with
+  | 0 => 0
+  | 1 => 4
+  | _ => 8
+
+theorem d45Start_lt_12 (signIdx : Nat) : d45Start signIdx < 12 := by
+  have h : signIdx % 3 = 0 ∨ signIdx % 3 = 1 ∨ signIdx % 3 = 2 := by omega
+  unfold d45Start
+  rcases h with h | h | h <;> simp [h]
+
+/-- D45 (Akshavedamsa) sign. -/
+def d45Sign (signIdx seg : Nat) : Nat := (d45Start signIdx + seg) % 12
+
+theorem d45Sign_lt_12 (signIdx seg : Nat) : d45Sign signIdx seg < 12 := by
+  unfold d45Sign
+  omega
+
+/-- D60 (Shashtyamsa) starting sign: the sign itself. -/
+def d60Start (signIdx : Nat) : Nat := signIdx
+
+theorem d60Start_lt_12 {signIdx : Nat} (hs : signIdx < 12) :
+    d60Start signIdx < 12 := by
+  unfold d60Start
+  omega
+
+/-- D60 (Shashtyamsa) sign. -/
+def d60Sign (signIdx seg : Nat) : Nat := (d60Start signIdx + seg) % 12
+
+theorem d60Sign_lt_12 (signIdx seg : Nat) : d60Sign signIdx seg < 12 := by
+  unfold d60Sign
+  omega
+
+/-! Concrete checks against Python `serializers.varga_sign` oracle values
+for the Delhi chart (Lagna 355.889° = sign 11, 25.889° in sign; Sun
+256.890° = sign 8, 16.890° in sign), with segments via `segIdx`: -/
+
+-- Lagna D4: seg 3, offset 9 -> (11 + 9) % 12 = 8 (Sg)
+example : d4Sign 11 (segIdx 25889 4) = 8 := by decide
+-- Lagna D5: seg 4, even sequence [1,5,11,9,7][4] = 7 (Sc)
+example : d5Sign 11 (segIdx 25889 5) = 7 := by decide
+-- Lagna D6: seg 5, start 6 -> (6 + 5) % 12 = 11 (Pi)
+example : d6Sign 11 (segIdx 25889 6) = 11 := by decide
+-- Lagna D7: seg 6, start (11 + 6) % 12 = 5 -> (5 + 6) % 12 = 11 (Pi)
+example : d7Sign 11 (segIdx 25889 7) = 11 := by decide
+-- Lagna D8: seg 6, dual start 4 -> (4 + 6) % 12 = 10 (Aq)
+example : d8Sign 11 (segIdx 25889 8) = 10 := by decide
+-- Lagna D11: seg 9, start (12 - 11) % 12 = 1 -> (1 + 9) % 12 = 10 (Aq)
+example : d11Sign 11 (segIdx 25889 11) = 10 := by decide
+-- Lagna D12: seg 10 -> (11 + 10) % 12 = 9 (Cp)
+example : d12Sign 11 (segIdx 25889 12) = 9 := by decide
+-- Lagna D16: seg 13, dual start 8 -> (8 + 13) % 12 = 9 (Cp)
+example : d16Sign 11 (segIdx 25889 16) = 9 := by decide
+-- Lagna D20: seg 17, dual start 4 -> (4 + 17) % 12 = 9 (Cp)
+example : d20Sign 11 (segIdx 25889 20) = 9 := by decide
+-- Lagna D24: seg 20, start 3 -> (3 + 20) % 12 = 11 (Pi)
+example : d24Sign 11 (segIdx 25889 24) = 11 := by decide
+-- Lagna D27: seg 23, water start 9 -> (9 + 23) % 12 = 8 (Sg)
+example : d27Sign 11 (segIdx 25889 27) = 8 := by decide
+-- Lagna D40: seg 34, start 6 -> (6 + 34) % 12 = 4 (Le)
+example : d40Sign 11 (segIdx 25889 40) = 4 := by decide
+-- Lagna D45: seg 38, dual start 8 -> (8 + 38) % 12 = 10 (Aq)
+example : d45Sign 11 (segIdx 25889 45) = 10 := by decide
+-- Lagna D60: seg 51 -> (11 + 51) % 12 = 2 (Ge)
+example : d60Sign 11 (segIdx 25889 60) = 2 := by decide
+
+-- Sun D4: seg 2, offset 6 -> (8 + 6) % 12 = 2 (Ge)
+example : d4Sign 8 (segIdx 16890 4) = 2 := by decide
+-- Sun D5: seg 2, odd sequence [0,10,8,2,6][2] = 8 (Sg)
+example : d5Sign 8 (segIdx 16890 5) = 8 := by decide
+-- Sun D8: seg 4, dual start 4 -> (4 + 4) % 12 = 8 (Sg)
+example : d8Sign 8 (segIdx 16890 8) = 8 := by decide
+-- Sun D11: seg 6, start (12 - 8) % 12 = 4 -> (4 + 6) % 12 = 10 (Aq)
+example : d11Sign 8 (segIdx 16890 11) = 10 := by decide
+-- Sun D27: seg 15, fire start 0 -> (0 + 15) % 12 = 3 (Cn)
+example : d27Sign 8 (segIdx 16890 27) = 3 := by decide
+
+-- D11 anti-zodiacal edge: sign 0 -> start 0
+example : d11Start 0 = 0 := by decide
+
+#eval (d4Sign 11 (segIdx 25889 4), d5Sign 11 (segIdx 25889 5),
+  d12Sign 11 (segIdx 25889 12), d60Sign 11 (segIdx 25889 60))
+#eval (d5Sign 8 (segIdx 16890 5), d8Sign 8 (segIdx 16890 8))
+
+/-! ## Vimshottari seed: lord cycle and balance (milli-year mirror)
+
+Mirrors the Rust `jyotish-dashas` seed computation (`vimshottari_rows`,
+`vimshottari_lord_id_for_nakshatra`) and Python
+`vimsottari_dasha_start_date`:
+  nak = int(lon / one_star), one_star = 360 / 27 degrees
+  fraction_elapsed = (lon - nak * one_star) / one_star
+  lord position = (nak - seed_star + 3) % 9 with seed_star = 3 (default),
+    i.e. nak % 9, indexing the adhipati order
+    Ketu(0) Venus(1) Sun(2) Moon(3) Mars(4) Rahu(5) Jupiter(6) Saturn(7)
+    Mercury(8)
+  balance_years = period * (1 - fraction_elapsed)
+
+The 120-year cycle has NINE lords (Mercury, 17 years, included):
+7 + 20 + 6 + 10 + 7 + 18 + 16 + 19 + 17 = 120, so lord positions and
+planet ids are < 9 (Rust `VIMSOTTARI_ADHIPATI_IDS = [8,5,0,1,2,7,4,6,3]`
+in planet-id order Sun,Moon,Mars,Mercury,Jupiter,Venus,Saturn,Rahu,Ketu;
+Rust `VIMSOTTARI_YEARS_BY_PLANET_ID = [6,10,7,17,16,20,19,18,7]`).
+
+The nakshatra span 360000 / 27 milli-degrees is not an integer, so the
+remaining fraction is kept exact by scaling: remaining fraction =
+remainingMilli * 27 / 360000. Balances below are floored milli-years:
+remaining fraction times the lord period in milli-years. All bounds
+are stated for a longitude inside the circle (`moonMilli < 360000`),
+reusing the partition definitions above (`nakIdx`, `padaIdx`). -/
+
+/-- Vimshottari lord-cycle position of a nakshatra: `nak % 9`
+(seed_star = 3 default gives `(nak - 3 + 3) % 9`). -/
+def lordPosOfNak (nak : Nat) : Nat := nak % 9
+
+theorem lordPosOfNak_lt_9 (nak : Nat) : lordPosOfNak nak < 9 := by
+  unfold lordPosOfNak
+  omega
+
+/-- Planet id by lord-cycle position: the Rust adhipati id list
+`[8,5,0,1,2,7,4,6,3]` (Ketu,Venus,Sun,Moon,Mars,Rahu,Jupiter,Saturn,Mercury). -/
+def lordIdOfPos (lordPos : Nat) : Nat :=
+  match lordPos % 9 with
+  | 0 => 8
+  | 1 => 5
+  | 2 => 0
+  | 3 => 1
+  | 4 => 2
+  | 5 => 7
+  | 6 => 4
+  | 7 => 6
+  | _ => 3
+
+theorem lordIdOfPos_lt_9 (lordPos : Nat) : lordIdOfPos lordPos < 9 := by
+  have h : lordPos % 9 = 0 ∨ lordPos % 9 = 1 ∨ lordPos % 9 = 2 ∨ lordPos % 9 = 3 ∨
+      lordPos % 9 = 4 ∨ lordPos % 9 = 5 ∨ lordPos % 9 = 6 ∨ lordPos % 9 = 7 ∨
+      lordPos % 9 = 8 := by
+    omega
+  unfold lordIdOfPos
+  rcases h with h | h | h | h | h | h | h | h | h <;> simp [h]
+
+/-- Planet id of the Vimshottari lord of a nakshatra. -/
+def lordIdOfNak (nak : Nat) : Nat := lordIdOfPos (lordPosOfNak nak)
+
+theorem lordIdOfNak_lt_9 (nak : Nat) : lordIdOfNak nak < 9 := by
+  unfold lordIdOfNak
+  exact lordIdOfPos_lt_9 _
+
+/-- Next lord-cycle position (adhipati stepping). -/
+def nextLordPos (lordPos : Nat) : Nat := (lordPos + 1) % 9
+
+theorem nextLordPos_lt_9 (lordPos : Nat) : nextLordPos lordPos < 9 := by
+  unfold nextLordPos
+  omega
+
+/-- Mahadasha period in milli-years by lord-cycle position:
+Ketu 7, Venus 20, Sun 6, Moon 10, Mars 7, Rahu 18, Jupiter 16,
+Saturn 19, Mercury 17 (Rust `VIMSOTTARI_YEARS_BY_PLANET_ID` permuted
+into cycle order). -/
+def mdYearsMilli (lordPos : Nat) : Nat :=
+  match lordPos % 9 with
+  | 0 => 7000
+  | 1 => 20000
+  | 2 => 6000
+  | 3 => 10000
+  | 4 => 7000
+  | 5 => 18000
+  | 6 => 16000
+  | 7 => 19000
+  | _ => 17000
+
+theorem mdYearsMilli_le_20000 (lordPos : Nat) : mdYearsMilli lordPos <= 20000 := by
+  have h : lordPos % 9 = 0 ∨ lordPos % 9 = 1 ∨ lordPos % 9 = 2 ∨ lordPos % 9 = 3 ∨
+      lordPos % 9 = 4 ∨ lordPos % 9 = 5 ∨ lordPos % 9 = 6 ∨ lordPos % 9 = 7 ∨
+      lordPos % 9 = 8 := by
+    omega
+  unfold mdYearsMilli
+  rcases h with h | h | h | h | h | h | h | h | h <;> simp [h]
+
+/-- The nine lord periods sum to the 120-year Vimshottari cycle. -/
+theorem mdYearsMilli_cycle_sum :
+    mdYearsMilli 0 + mdYearsMilli 1 + mdYearsMilli 2 + mdYearsMilli 3 +
+      mdYearsMilli 4 + mdYearsMilli 5 + mdYearsMilli 6 + mdYearsMilli 7 +
+      mdYearsMilli 8 = 120000 := by
+  decide
+
+/-- Start of nakshatra `nak` in milli-degrees (floored span boundary). -/
+def nakStartMilli (nak : Nat) : Nat := (nak * 360000) / 27
+
+/-- End of nakshatra `nak` in milli-degrees (floored span boundary). -/
+def nakEndMilli (nak : Nat) : Nat := ((nak + 1) * 360000) / 27
+
+/-- Milli-degrees remaining in the Moon's nakshatra after `moonMilli`. -/
+def remainingMilli (moonMilli : Nat) : Nat :=
+  nakEndMilli (nakIdx moonMilli) - moonMilli
+
+/-- Milli-degrees elapsed in the Moon's nakshatra at `moonMilli`. -/
+def elapsedMilli (moonMilli : Nat) : Nat :=
+  moonMilli - nakStartMilli (nakIdx moonMilli)
+
+/-- A longitude inside the circle lies within its nakshatra span:
+span start <= moon <= span end, with the floored boundaries above. -/
+theorem moon_in_nak_span {moonMilli : Nat} (_hm : moonMilli < 360000) :
+    nakStartMilli (nakIdx moonMilli) <= moonMilli ∧
+      moonMilli <= nakEndMilli (nakIdx moonMilli) := by
+  unfold nakStartMilli nakEndMilli nakIdx padaIdx circleMilli at *
+  omega
+
+/-- Remaining fraction bound in scaled form: `remainingMilli * 27 <= 360000`
+(i.e. the remaining fraction of the nakshatra span is at most 1). -/
+theorem remainingMilli_mul27_le {moonMilli : Nat} (_hm : moonMilli < 360000) :
+    remainingMilli moonMilli * 27 <= 360000 := by
+  unfold remainingMilli nakEndMilli nakIdx padaIdx circleMilli at *
+  omega
+
+/-- Elapsed fraction bound in scaled form: `elapsedMilli * 27 <= 360000`. -/
+theorem elapsedMilli_mul27_le {moonMilli : Nat} (_hm : moonMilli < 360000) :
+    elapsedMilli moonMilli * 27 <= 360000 := by
+  unfold elapsedMilli nakStartMilli nakIdx padaIdx circleMilli at *
+  omega
+
+/-- Remaining Vimshottari balance in floored milli-years:
+remaining fraction (`remainingMilli * 27 / 360000`) times the seed
+lord's period in milli-years, floored -- the `Nat` mirror of Rust
+`balance_years = seed_period * (1 - fraction_elapsed)`. -/
+def balanceMilliYears (moonMilli : Nat) : Nat :=
+  ((remainingMilli moonMilli * 27) * mdYearsMilli (lordPosOfNak (nakIdx moonMilli))) /
+    360000
+
+/-- The balance never exceeds the seed lord's full period. -/
+theorem balanceMilliYears_le {moonMilli : Nat} (hm : moonMilli < 360000) :
+    balanceMilliYears moonMilli <= mdYearsMilli (lordPosOfNak (nakIdx moonMilli)) := by
+  have hrem := remainingMilli_mul27_le hm
+  have hmul : (remainingMilli moonMilli * 27) *
+        mdYearsMilli (lordPosOfNak (nakIdx moonMilli)) <=
+      360000 * mdYearsMilli (lordPosOfNak (nakIdx moonMilli)) :=
+    Nat.mul_le_mul hrem (Nat.le_refl _)
+  unfold balanceMilliYears
+  omega
+
+/-- Balances are milli-years, hence nonnegative (trivial for `Nat`). -/
+theorem balanceMilliYears_nonneg (moonMilli : Nat) :
+    0 <= balanceMilliYears moonMilli :=
+  Nat.zero_le _
+
+/-! Tribhagi variation. Rust `working_years(tribhagi = true)` replaces
+each lord period by `round(years / 3, 6)` and the human span by
+H = 40, and `vimshottari_rows` then repeats the same nine mahadasha
+rows three times (`_dhasa_cycles = 3`); the balance uses the
+tribhagi-scaled seed period. In exact milli-year rational arithmetic
+the per-lord 6-decimal rounding is dropped (it moves any period by at
+most 0.0000005 years, i.e. 0.0005 milli-years, and is exact for
+periods divisible by 3, such as Rahu 18 -> 6), giving the tribhagi
+balance as the remaining fraction times one third of the period,
+floored: `((remainingMilli * 27) * mdYearsMilli) / (3 * 360000)`. -/
+
+/-- Tribhagi remaining balance in floored milli-years (period / 3 basis). -/
+def tribhagiBalanceMilliYears (moonMilli : Nat) : Nat :=
+  ((remainingMilli moonMilli * 27) * mdYearsMilli (lordPosOfNak (nakIdx moonMilli))) /
+    1080000
+
+/-- Three times the tribhagi balance never exceeds the full period. -/
+theorem tribhagiBalanceMilliYears_mul_three_le {moonMilli : Nat}
+    (hm : moonMilli < 360000) :
+    tribhagiBalanceMilliYears moonMilli * 3 <=
+      mdYearsMilli (lordPosOfNak (nakIdx moonMilli)) := by
+  have hrem := remainingMilli_mul27_le hm
+  have hmul : (remainingMilli moonMilli * 27) *
+        mdYearsMilli (lordPosOfNak (nakIdx moonMilli)) <=
+      360000 * mdYearsMilli (lordPosOfNak (nakIdx moonMilli)) :=
+    Nat.mul_le_mul hrem (Nat.le_refl _)
+  unfold tribhagiBalanceMilliYears
+  omega
+
+/-- The tribhagi balance is the Vimshottari balance floored at one
+third: `3 * tribhagi <= balance <= 3 * tribhagi + 2`. -/
+theorem tribhagiBalanceMilliYears_relates (moonMilli : Nat) :
+    tribhagiBalanceMilliYears moonMilli * 3 <= balanceMilliYears moonMilli ∧
+      balanceMilliYears moonMilli <= tribhagiBalanceMilliYears moonMilli * 3 + 2 := by
+  unfold tribhagiBalanceMilliYears balanceMilliYears
+  omega
+
+/-- The tribhagi cycle (periods / 3) sums to the 40-year span. -/
+theorem tribhagiCycleSumMilli :
+    (mdYearsMilli 0 + mdYearsMilli 1 + mdYearsMilli 2 + mdYearsMilli 3 +
+      mdYearsMilli 4 + mdYearsMilli 5 + mdYearsMilli 6 + mdYearsMilli 7 +
+      mdYearsMilli 8) / 3 = 40000 := by
+  decide
+
+/-! Concrete checks for the Delhi chart Moon (306782 milli-degrees).
+Cross-checked against the Python oracle fraction arithmetic
+(`vimsottari_dasha_start_date` formulas, py -3.11): nakshatra 23
+(Shatabhisha), lord position 5 = Rahu (planet id 7), period 18 years,
+balance 17.8443 years at this exact input, tribhagi balance 5.9481
+years. (The Rust unit test uses the untruncated Moon 306.782481
+degrees, balance 17.84365065 years -- one milli-year lower, from the
+0.481 milli-degree input truncation.) -/
+
+example : lordIdOfNak 0 = 8 := by decide
+example : mdYearsMilli (lordPosOfNak 0) = 7000 := by decide
+example : lordPosOfNak (nakIdx 306782) = 5 := by decide
+example : lordIdOfNak (nakIdx 306782) = 7 := by decide
+example : mdYearsMilli (lordPosOfNak (nakIdx 306782)) = 18000 := by decide
+example : elapsedMilli 306782 = 116 := by decide
+example : remainingMilli 306782 = 13218 := by decide
+example : balanceMilliYears 306782 = 17844 := by decide
+example : tribhagiBalanceMilliYears 306782 = 5948 := by decide
+
+#eval (nakIdx 306782, lordPosOfNak (nakIdx 306782), lordIdOfNak (nakIdx 306782),
+  remainingMilli 306782, balanceMilliYears 306782, tribhagiBalanceMilliYears 306782)
+
+/-! ## Generalized seed star, tribhagi micro-rounding, depth-2 ratios
+
+Seed generalization: Rust `vimshottari_lord_id_for_nakshatra` hardcodes
+`DEFAULT_SEED_STAR = 3` and computes `(nak - 3 + 3) mod 9` via i64
+`rem_euclid`; Python `vimsottari_adhipati(nak, seed_star)` exposes the
+same expression with a parameter (default 3). The Nat form below is
+the euclidean value for ALL seedStar and nak inputs:
+`((nak + 3) % 9 + 9 - seedStar % 9) % 9` equals
+`(nak - seedStar + 3) mod 9` in euclidean arithmetic, with no
+truncated-subtraction hazard (the inner difference lies in 1..17).
+The plain truncated form `(nak + 30 - seedStar) % 9` agrees under the
+hypothesis `seedStar <= nak + 30` (proved below); note the offset is
+30, not 27, because of the +3 in the Rust expression, and neither
+truncated form is valid for large seedStar (e.g. seedStar = 27,
+nak = 5: euclidean value 8, truncated `(nak + 27 - seedStar) % 9`
+would give 5). Python additionally validates the seed star index at
+its API boundary; the Nat form here is total regardless.
+
+Tribhagi rounding: Rust `working_years` uses
+`(years * (1/3) * 1e6).round() / 1e6` (f64 round-half-away) and Python
+uses `round(years * (1/3), 6)` (round-half-even) at 6 decimal places
+of a year. In micro-years (1e-6 year units) the exact third of a
+period is `mdYearsMilli * 1000 / 3` micro-years, whose fractional
+part is 0, 1/3 or 2/3 micro -- never exactly 1/2 -- so half-up,
+half-even and half-away all agree, and the Nat form
+`(mdYearsMilli * 1000 + 1) / 3` (floor) is the rounded value:
+residue 0 -> exact, residue 1 -> rounds down, residue 2 -> rounds up.
+The f64 evaluation also has at least 1/3 micro-unit of margin from
+any .5 boundary, far above f64 rounding error, so no flip risk.
+
+Depth-2 sub-periods: Rust/Python duration chaining uses the nominal
+f64 product `parent_years * (child_years / 120)` (H = 120). In
+milli-years that is `mdP * mdC / 120000` with exact rational value;
+the Nat form floors it, so Nat sub-periods are at most the f64
+nominal values, with total floor loss under 1 milli-year per term
+(9 terms, hence the +8 in the lower sum bound below). -/
+
+/-- Generalized Vimshottari lord-cycle position for an arbitrary seed
+star: the euclidean value of `(nak - seedStar + 3) mod 9`. -/
+def lordPosOfNakSeed (seedStar nak : Nat) : Nat :=
+  ((nak + 3) % 9 + 9 - seedStar % 9) % 9
+
+theorem lordPosOfNakSeed_lt_9 (seedStar nak : Nat) :
+    lordPosOfNakSeed seedStar nak < 9 := by
+  unfold lordPosOfNakSeed
+  omega
+
+/-- Default seed star 3 agreement: the generalized position at
+seedStar = 3 is the round-2 `lordPosOfNak`, for every nakshatra. -/
+theorem lordPosOfNakSeed_default (nak : Nat) :
+    lordPosOfNakSeed 3 nak = lordPosOfNak nak := by
+  unfold lordPosOfNakSeed lordPosOfNak
+  omega
+
+/-- Truncated-subtraction form, valid when no truncation occurs
+(seedStar <= nak + 30): `(nak + 30 - seedStar) % 9`. -/
+theorem lordPosOfNakSeed_eq_add30 {seedStar nak : Nat}
+    (h : seedStar <= nak + 30) :
+    lordPosOfNakSeed seedStar nak = (nak + 30 - seedStar) % 9 := by
+  unfold lordPosOfNakSeed
+  omega
+
+/-- Planet id of the seed lord for a generalized seed star. -/
+def lordIdOfNakSeed (seedStar nak : Nat) : Nat :=
+  lordIdOfPos (lordPosOfNakSeed seedStar nak)
+
+theorem lordIdOfNakSeed_lt_9 (seedStar nak : Nat) :
+    lordIdOfNakSeed seedStar nak < 9 := by
+  unfold lordIdOfNakSeed
+  exact lordIdOfPos_lt_9 _
+
+/-- Tribhagi period in micro-years (1e-6 year units): the Rust/Python
+`round(periodYears / 3, 6)` value, as `(periodMicro + 1) / 3` floored
+(exact for residues 0, 1, 2 of periodMicro mod 3; never a .5 case). -/
+def tribPeriodMicro (lordPos : Nat) : Nat := (mdYearsMilli lordPos * 1000 + 1) / 3
+
+/-- The rounded tribhagi period is within 1 micro-year unit of the
+exact third: `|3 * tribPeriodMicro - mdYearsMilli * 1000| <= 1`,
+stated as the two one-sided inequalities. -/
+theorem tribPeriodMicro_close (lordPos : Nat) :
+    mdYearsMilli lordPos * 1000 <= tribPeriodMicro lordPos * 3 + 1 ∧
+      tribPeriodMicro lordPos * 3 <= mdYearsMilli lordPos * 1000 + 1 := by
+  unfold tribPeriodMicro
+  omega
+
+/-- Tribhagi balance in floored micro-years: remaining fraction times
+the rounded tribhagi period (micro-years). -/
+def tribhagiBalanceMicroYears (moonMilli : Nat) : Nat :=
+  ((remainingMilli moonMilli * 27) *
+    tribPeriodMicro (lordPosOfNak (nakIdx moonMilli))) / 360000
+
+/-- The micro tribhagi balance tracks one third of the milli balance:
+`3 * tribMicro` and `balanceMilliYears * 1000` differ by at most 1001
+(the slack covers the two floored divisions and the at-most-1
+micro-unit period rounding, amplified by the remaining fraction). -/
+theorem tribhagiBalanceMicroYears_relates {moonMilli : Nat}
+    (hm : moonMilli < 360000) :
+    tribhagiBalanceMicroYears moonMilli * 3 <=
+        balanceMilliYears moonMilli * 1000 + 1001 ∧
+      balanceMilliYears moonMilli * 1000 <=
+        tribhagiBalanceMicroYears moonMilli * 3 + 1001 := by
+  have hrem : remainingMilli moonMilli * 27 <= 360000 :=
+    remainingMilli_mul27_le hm
+  have hc := tribPeriodMicro_close (lordPosOfNak (nakIdx moonMilli))
+  have hmul1 : ((remainingMilli moonMilli * 27) *
+        tribPeriodMicro (lordPosOfNak (nakIdx moonMilli))) * 3 <=
+      ((remainingMilli moonMilli * 27) *
+        mdYearsMilli (lordPosOfNak (nakIdx moonMilli))) * 1000 +
+        remainingMilli moonMilli * 27 := by
+    calc ((remainingMilli moonMilli * 27) *
+          tribPeriodMicro (lordPosOfNak (nakIdx moonMilli))) * 3
+        = (remainingMilli moonMilli * 27) *
+            (tribPeriodMicro (lordPosOfNak (nakIdx moonMilli)) * 3) :=
+          Nat.mul_assoc _ _ _
+      _ <= (remainingMilli moonMilli * 27) *
+            (mdYearsMilli (lordPosOfNak (nakIdx moonMilli)) * 1000 + 1) :=
+          Nat.mul_le_mul (Nat.le_refl _) hc.2
+      _ = ((remainingMilli moonMilli * 27) *
+            mdYearsMilli (lordPosOfNak (nakIdx moonMilli))) * 1000 +
+            remainingMilli moonMilli * 27 := by
+          rw [Nat.mul_add, Nat.mul_one, ← Nat.mul_assoc]
+  have hmul2 : ((remainingMilli moonMilli * 27) *
+        mdYearsMilli (lordPosOfNak (nakIdx moonMilli))) * 1000 <=
+      ((remainingMilli moonMilli * 27) *
+        tribPeriodMicro (lordPosOfNak (nakIdx moonMilli))) * 3 +
+        remainingMilli moonMilli * 27 := by
+    calc ((remainingMilli moonMilli * 27) *
+          mdYearsMilli (lordPosOfNak (nakIdx moonMilli))) * 1000
+        = (remainingMilli moonMilli * 27) *
+            (mdYearsMilli (lordPosOfNak (nakIdx moonMilli)) * 1000) :=
+          Nat.mul_assoc _ _ _
+      _ <= (remainingMilli moonMilli * 27) *
+            (tribPeriodMicro (lordPosOfNak (nakIdx moonMilli)) * 3 + 1) :=
+          Nat.mul_le_mul (Nat.le_refl _) hc.1
+      _ = ((remainingMilli moonMilli * 27) *
+            tribPeriodMicro (lordPosOfNak (nakIdx moonMilli))) * 3 +
+            remainingMilli moonMilli * 27 := by
+          rw [Nat.mul_add, Nat.mul_one, ← Nat.mul_assoc]
+  unfold tribhagiBalanceMicroYears balanceMilliYears
+  omega
+
+/-- Depth-2 sub-period (bhukti) duration in floored milli-years:
+`parentYears * (childYears / 120)` (H = 120), i.e.
+`(mdYearsMilli parent * mdYearsMilli child) / 120000` floored. -/
+def subPeriodMilliYears (parentLordPos childLordPos : Nat) : Nat :=
+  (mdYearsMilli parentLordPos * mdYearsMilli childLordPos) / 120000
+
+/-- A sub-period never exceeds its parent mahadasha period (the
+child ratio is at most 20 / 120 of the parent). -/
+theorem subPeriodMilliYears_le_parent (parentLordPos childLordPos : Nat) :
+    subPeriodMilliYears parentLordPos childLordPos <=
+      mdYearsMilli parentLordPos := by
+  have hmul : mdYearsMilli parentLordPos * mdYearsMilli childLordPos <=
+      mdYearsMilli parentLordPos * 20000 :=
+    Nat.mul_le_mul (Nat.le_refl _) (mdYearsMilli_le_20000 childLordPos)
+  unfold subPeriodMilliYears
+  omega
+
+/-- The nine floored sub-periods of any parent sum to at most the
+parent period (floor loss only decreases the exact sum, which is
+the parent period times 120 / 120). Proved by the 9-case split on
+the parent lord position; each case is then concrete. -/
+theorem subPeriodMilliYears_sum_le (parentLordPos : Nat) :
+    subPeriodMilliYears parentLordPos 0 + subPeriodMilliYears parentLordPos 1 +
+      subPeriodMilliYears parentLordPos 2 + subPeriodMilliYears parentLordPos 3 +
+      subPeriodMilliYears parentLordPos 4 + subPeriodMilliYears parentLordPos 5 +
+      subPeriodMilliYears parentLordPos 6 + subPeriodMilliYears parentLordPos 7 +
+      subPeriodMilliYears parentLordPos 8 <= mdYearsMilli parentLordPos := by
+  have h : parentLordPos % 9 = 0 ∨ parentLordPos % 9 = 1 ∨ parentLordPos % 9 = 2 ∨
+      parentLordPos % 9 = 3 ∨ parentLordPos % 9 = 4 ∨ parentLordPos % 9 = 5 ∨
+      parentLordPos % 9 = 6 ∨ parentLordPos % 9 = 7 ∨ parentLordPos % 9 = 8 := by
+    omega
+  unfold subPeriodMilliYears
+  rcases h with h | h | h | h | h | h | h | h | h <;> simp [h, mdYearsMilli] <;> decide
+
+/-- Lower sum bound: the nine floored sub-periods lose under
+1 milli-year each, so their sum is within 8 milli-years below the
+parent period. Same 9-case split, each case concrete. -/
+theorem subPeriodMilliYears_sum_ge (parentLordPos : Nat) :
+    mdYearsMilli parentLordPos <=
+      subPeriodMilliYears parentLordPos 0 + subPeriodMilliYears parentLordPos 1 +
+        subPeriodMilliYears parentLordPos 2 + subPeriodMilliYears parentLordPos 3 +
+        subPeriodMilliYears parentLordPos 4 + subPeriodMilliYears parentLordPos 5 +
+        subPeriodMilliYears parentLordPos 6 + subPeriodMilliYears parentLordPos 7 +
+        subPeriodMilliYears parentLordPos 8 + 8 := by
+  have h : parentLordPos % 9 = 0 ∨ parentLordPos % 9 = 1 ∨ parentLordPos % 9 = 2 ∨
+      parentLordPos % 9 = 3 ∨ parentLordPos % 9 = 4 ∨ parentLordPos % 9 = 5 ∨
+      parentLordPos % 9 = 6 ∨ parentLordPos % 9 = 7 ∨ parentLordPos % 9 = 8 := by
+    omega
+  unfold subPeriodMilliYears
+  rcases h with h | h | h | h | h | h | h | h | h <;> simp [h, mdYearsMilli] <;> decide
+
+/-! Concrete checks, cross-verified against the Python oracle
+(jhora const lists and the `vimsottari_adhipati(nak, seed_star)`
+mapping, py -3.11): seed variants, per-lord tribhagi micro-periods
+(matching Python `round(period / 3, 6)` converted to micro-years),
+and the Rahu/Rahu depth-2 sub-period (18 * 18 / 120 = 2.7 years). -/
+
+example : lordPosOfNakSeed 0 0 = 3 := by decide
+example : lordIdOfNakSeed 0 0 = 1 := by decide
+example : lordPosOfNakSeed 0 23 = 8 := by decide
+example : lordIdOfNakSeed 0 23 = 3 := by decide
+example : lordPosOfNakSeed 26 0 = 4 := by decide
+example : lordPosOfNakSeed 3 23 = 5 := by decide
+example : tribPeriodMicro 0 = 2333333 := by decide
+example : tribPeriodMicro 1 = 6666667 := by decide
+example : tribPeriodMicro 2 = 2000000 := by decide
+example : tribPeriodMicro 3 = 3333333 := by decide
+example : tribPeriodMicro 4 = 2333333 := by decide
+example : tribPeriodMicro 5 = 6000000 := by decide
+example : tribPeriodMicro 6 = 5333333 := by decide
+example : tribPeriodMicro 7 = 6333333 := by decide
+example : tribPeriodMicro 8 = 5666667 := by decide
+example : tribhagiBalanceMicroYears 306782 = 5948100 := by decide
+example : subPeriodMilliYears 5 5 = 2700 := by decide
+
+#eval (lordPosOfNakSeed 0 0, lordPosOfNakSeed 3 23, tribPeriodMicro 8,
+  tribhagiBalanceMicroYears 306782, subPeriodMilliYears 5 5)
+
+/-! ## Yogini dasha seed (36-year cycle)
+
+Mirrors Rust `yogini_rows_impl` / Python `yogini.py` `_dhasa_start`
+exactly. The seed fraction is the within-nakshatra fraction
+`rem / one_star` with `one_star = 360 / 27` degrees (the same
+`moon_nak` helper as Vimshottari), so the balance is the remaining
+fraction times the seed lord period, as in round 2. The lord comes
+from explicit 1-based star lists (Moon: 6,14,22; Sun: 7,15,23;
+Jupiter: 8,16,24; Mars: 1,9,17,25; Mercury: 2,10,18,26; Saturn:
+3,11,19,27; Venus: 4,12,20; Rahu: 5,13,21), which in cycle-position
+terms (cycle Moon,Sun,Jupiter,Mars,Mercury,Saturn,Venus,Rahu) is
+exactly `(nak0 + 3) % 8` for 0-based nakshatra `nak0` (verified for
+all 27 stars against the Python oracle). Periods in cycle order are
+1..8 years (sum 36); Ketu is not in the Yogini cycle. The full cycle
+is emitted 3 times in row generation (JD emission, out of scope);
+the seed balance below is the per-cycle quantity. -/
+
+/-- Yogini lord-cycle position of a 0-based nakshatra: `(nak + 3) % 8`. -/
+def yoginiLordPos (nak : Nat) : Nat := (nak + 3) % 8
+
+theorem yoginiLordPos_lt_8 (nak : Nat) : yoginiLordPos nak < 8 := by
+  unfold yoginiLordPos
+  omega
+
+/-- Yogini planet id by cycle position: [Moon1, Sun0, Jupiter4, Mars2,
+Mercury3, Saturn6, Venus5, Rahu7]. -/
+def yoginiLordId (nak : Nat) : Nat :=
+  match (nak + 3) % 8 with
+  | 0 => 1
+  | 1 => 0
+  | 2 => 4
+  | 3 => 2
+  | 4 => 3
+  | 5 => 6
+  | 6 => 5
+  | _ => 7
+
+theorem yoginiLordId_lt_8 (nak : Nat) : yoginiLordId nak < 8 := by
+  have h : (nak + 3) % 8 = 0 ∨ (nak + 3) % 8 = 1 ∨ (nak + 3) % 8 = 2 ∨
+      (nak + 3) % 8 = 3 ∨ (nak + 3) % 8 = 4 ∨ (nak + 3) % 8 = 5 ∨
+      (nak + 3) % 8 = 6 ∨ (nak + 3) % 8 = 7 := by
+    omega
+  unfold yoginiLordId
+  rcases h with h | h | h | h | h | h | h | h <;> simp [h]
+
+/-- Yogini mahadasha period in milli-years by cycle position: 1..8 years. -/
+def yoginiMdYearsMilli (lordPos : Nat) : Nat :=
+  match lordPos % 8 with
+  | 0 => 1000
+  | 1 => 2000
+  | 2 => 3000
+  | 3 => 4000
+  | 4 => 5000
+  | 5 => 6000
+  | 6 => 7000
+  | _ => 8000
+
+theorem yoginiMdYearsMilli_le_8000 (lordPos : Nat) :
+    yoginiMdYearsMilli lordPos <= 8000 := by
+  have h : lordPos % 8 = 0 ∨ lordPos % 8 = 1 ∨ lordPos % 8 = 2 ∨ lordPos % 8 = 3 ∨
+      lordPos % 8 = 4 ∨ lordPos % 8 = 5 ∨ lordPos % 8 = 6 ∨ lordPos % 8 = 7 := by
+    omega
+  unfold yoginiMdYearsMilli
+  rcases h with h | h | h | h | h | h | h | h <;> simp [h]
+
+/-- The eight Yogini periods sum to the 36-year cycle. -/
+theorem yoginiMdYearsMilli_cycle_sum :
+    yoginiMdYearsMilli 0 + yoginiMdYearsMilli 1 + yoginiMdYearsMilli 2 +
+      yoginiMdYearsMilli 3 + yoginiMdYearsMilli 4 + yoginiMdYearsMilli 5 +
+      yoginiMdYearsMilli 6 + yoginiMdYearsMilli 7 = 36000 := by
+  decide
+
+/-- Next Yogini lord-cycle position (forward cycle stepping). -/
+def yoginiNextLordPos (lordPos : Nat) : Nat := (lordPos + 1) % 8
+
+theorem yoginiNextLordPos_lt_8 (lordPos : Nat) : yoginiNextLordPos lordPos < 8 := by
+  unfold yoginiNextLordPos
+  omega
+
+/-- Yogini remaining balance in floored milli-years: within-nakshatra
+remaining fraction (`remainingMilli * 27 / 360000`, round-2 scaling)
+times the seed lord period. -/
+def yoginiBalanceMilliYears (moonMilli : Nat) : Nat :=
+  ((remainingMilli moonMilli * 27) *
+    yoginiMdYearsMilli (yoginiLordPos (nakIdx moonMilli))) / 360000
+
+/-- The Yogini balance never exceeds the seed lord period. -/
+theorem yoginiBalanceMilliYears_le {moonMilli : Nat} (hm : moonMilli < 360000) :
+    yoginiBalanceMilliYears moonMilli <=
+      yoginiMdYearsMilli (yoginiLordPos (nakIdx moonMilli)) := by
+  have hrem := remainingMilli_mul27_le hm
+  have hmul : (remainingMilli moonMilli * 27) *
+        yoginiMdYearsMilli (yoginiLordPos (nakIdx moonMilli)) <=
+      360000 * yoginiMdYearsMilli (yoginiLordPos (nakIdx moonMilli)) :=
+    Nat.mul_le_mul hrem (Nat.le_refl _)
+  unfold yoginiBalanceMilliYears
+  omega
+
+/-- Yogini balances are milli-years, hence nonnegative. -/
+theorem yoginiBalanceMilliYears_nonneg (moonMilli : Nat) :
+    0 <= yoginiBalanceMilliYears moonMilli :=
+  Nat.zero_le _
+
+/-! ## Ashtottari dasha seed (108-year cycle, segment fractions)
+
+Mirrors Rust `ashtottari_rows_impl` / Python `ashtottari.py`
+`ashtottari_dasha_start_date` exactly (default segments; Python's
+`seed_star` rotation parameter in `_get_dhasa_dict` is implemented
+only at its default in Rust, and only the default is mirrored here).
+The 27 stars (1-based) are partitioned into 8 consecutive segments
+in cycle order Sun(6-9), Moon(10-12), Mars(13-16), Mercury(17-19),
+Saturn(20-22), Jupiter(23-25), Rahu(26-2, wrapping), Venus(3-5),
+with periods 6, 15, 8, 17, 10, 19, 12, 21 years (sum 108). Crucially,
+the seed fraction is SEGMENT-based, not within-nakshatra:
+`fraction_elapsed = (moonLinear - segmentStart) / (count * one_star)`
+where the wrap segment (Rahu, stars 26,27,1,2) uses the linear
+longitude `moon + 360` for moons before the segment start. The
+balance is `(1 - fraction_elapsed)` times the segment lord period.
+In Nat milli-degrees (floored span boundaries, as in round 2):
+remaining fraction = `remainingMilli * 27 / (count * 360000)`.
+Floor class: floored segment boundaries shift balances by under
+1 milli-year, visible only when the exact f64 balance lands on a
+milli-year integer (e.g. wrap-segment Moon at 10 degrees: f64
+3.75 years = 3750 milli-years, Nat floored value 3749; such boundary
+cases are documented where they arise and not asserted as equal). -/
+
+/-- Ashtottari lord-cycle position of a 0-based nakshatra, by the
+cumulative segment counts 4,3,4,3,3,3,4,3 (thresholds 4,7,11,14,17,
+20,24) applied to the offset `(nak + 22) % 27` from star 6. -/
+def ashtottariLordPos (nak : Nat) : Nat :=
+  if (nak + 22) % 27 < 4 then 0
+  else if (nak + 22) % 27 < 7 then 1
+  else if (nak + 22) % 27 < 11 then 2
+  else if (nak + 22) % 27 < 14 then 3
+  else if (nak + 22) % 27 < 17 then 4
+  else if (nak + 22) % 27 < 20 then 5
+  else if (nak + 22) % 27 < 24 then 6
+  else 7
+
+theorem ashtottariLordPos_lt_8 (nak : Nat) : ashtottariLordPos nak < 8 := by
+  unfold ashtottariLordPos
+  by_cases h1 : (nak + 22) % 27 < 4
+  · rw [ite_eq_left h1]; omega
+  · by_cases h2 : (nak + 22) % 27 < 7
+    · rw [ite_eq_right h1, ite_eq_left h2]; omega
+    · by_cases h3 : (nak + 22) % 27 < 11
+      · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_left h3]; omega
+      · by_cases h4 : (nak + 22) % 27 < 14
+        · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_left h4]; omega
+        · by_cases h5 : (nak + 22) % 27 < 17
+          · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_right h4,
+              ite_eq_left h5]; omega
+          · by_cases h6 : (nak + 22) % 27 < 20
+            · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_right h4,
+                ite_eq_right h5, ite_eq_left h6]; omega
+            · by_cases h7 : (nak + 22) % 27 < 24
+              · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_right h4,
+                  ite_eq_right h5, ite_eq_right h6, ite_eq_left h7]; omega
+              · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_right h4,
+                  ite_eq_right h5, ite_eq_right h6, ite_eq_right h7]; omega
+
+/-- Ashtottari planet id by cycle position:
+[Sun0, Moon1, Mars2, Mercury3, Saturn6, Jupiter4, Rahu7, Venus5]. -/
+def ashtottariLordId (lordPos : Nat) : Nat :=
+  match lordPos % 8 with
+  | 0 => 0
+  | 1 => 1
+  | 2 => 2
+  | 3 => 3
+  | 4 => 6
+  | 5 => 4
+  | 6 => 7
+  | _ => 5
+
+theorem ashtottariLordId_lt_8 (lordPos : Nat) : ashtottariLordId lordPos < 8 := by
+  have h : lordPos % 8 = 0 ∨ lordPos % 8 = 1 ∨ lordPos % 8 = 2 ∨ lordPos % 8 = 3 ∨
+      lordPos % 8 = 4 ∨ lordPos % 8 = 5 ∨ lordPos % 8 = 6 ∨ lordPos % 8 = 7 := by
+    omega
+  unfold ashtottariLordId
+  rcases h with h | h | h | h | h | h | h | h <;> simp [h]
+
+/-- Ashtottari mahadasha period in milli-years by cycle position:
+6, 15, 8, 17, 10, 19, 12, 21 years. -/
+def ashtottariMdYearsMilli (lordPos : Nat) : Nat :=
+  match lordPos % 8 with
+  | 0 => 6000
+  | 1 => 15000
+  | 2 => 8000
+  | 3 => 17000
+  | 4 => 10000
+  | 5 => 19000
+  | 6 => 12000
+  | _ => 21000
+
+theorem ashtottariMdYearsMilli_le_21000 (lordPos : Nat) :
+    ashtottariMdYearsMilli lordPos <= 21000 := by
+  have h : lordPos % 8 = 0 ∨ lordPos % 8 = 1 ∨ lordPos % 8 = 2 ∨ lordPos % 8 = 3 ∨
+      lordPos % 8 = 4 ∨ lordPos % 8 = 5 ∨ lordPos % 8 = 6 ∨ lordPos % 8 = 7 := by
+    omega
+  unfold ashtottariMdYearsMilli
+  rcases h with h | h | h | h | h | h | h | h <;> simp [h]
+
+/-- The eight Ashtottari periods sum to the 108-year cycle. -/
+theorem ashtottariMdYearsMilli_cycle_sum :
+    ashtottariMdYearsMilli 0 + ashtottariMdYearsMilli 1 + ashtottariMdYearsMilli 2 +
+      ashtottariMdYearsMilli 3 + ashtottariMdYearsMilli 4 + ashtottariMdYearsMilli 5 +
+      ashtottariMdYearsMilli 6 + ashtottariMdYearsMilli 7 = 108000 := by
+  decide
+
+/-- Next Ashtottari lord-cycle position (forward cycle stepping). -/
+def ashtottariNextLordPos (lordPos : Nat) : Nat := (lordPos + 1) % 8
+
+theorem ashtottariNextLordPos_lt_8 (lordPos : Nat) :
+    ashtottariNextLordPos lordPos < 8 := by
+  unfold ashtottariNextLordPos
+  omega
+
+/-- Ashtottari segment start star (0-based) by cycle position:
+stars 6,10,13,17,20,23,26,3 in 1-based numbering become 5,9,12,16,
+19,22,25,2. -/
+def ashtottariStartIdx (lordPos : Nat) : Nat :=
+  match lordPos % 8 with
+  | 0 => 5
+  | 1 => 9
+  | 2 => 12
+  | 3 => 16
+  | 4 => 19
+  | 5 => 22
+  | 6 => 25
+  | _ => 2
+
+/-- Ashtottari segment star counts by cycle position: 4,3,4,3,3,3,4,3. -/
+def ashtottariSegCount (lordPos : Nat) : Nat :=
+  match lordPos % 8 with
+  | 0 => 4
+  | 1 => 3
+  | 2 => 4
+  | 3 => 3
+  | 4 => 3
+  | 5 => 3
+  | 6 => 4
+  | _ => 3
+
+theorem ashtottariSegCount_eq_three_or_four (lordPos : Nat) :
+    ashtottariSegCount lordPos = 3 ∨ ashtottariSegCount lordPos = 4 := by
+  have h : lordPos % 8 = 0 ∨ lordPos % 8 = 1 ∨ lordPos % 8 = 2 ∨ lordPos % 8 = 3 ∨
+      lordPos % 8 = 4 ∨ lordPos % 8 = 5 ∨ lordPos % 8 = 6 ∨ lordPos % 8 = 7 := by
+    omega
+  unfold ashtottariSegCount
+  rcases h with h | h | h | h | h | h | h | h <;> simp [h]
+
+/-- The eight segment counts partition the 27 stars. -/
+theorem ashtottariSegCount_sum :
+    ashtottariSegCount 0 + ashtottariSegCount 1 + ashtottariSegCount 2 +
+      ashtottariSegCount 3 + ashtottariSegCount 4 + ashtottariSegCount 5 +
+      ashtottariSegCount 6 + ashtottariSegCount 7 = 27 := by
+  decide
+
+/-- Segment start in milli-degrees (floored span boundary). -/
+def ashtottariSegStartMilli (lordPos : Nat) : Nat :=
+  (ashtottariStartIdx lordPos * 360000) / 27
+
+/-- Segment end in milli-degrees in linear (non-wrapping)
+coordinates: start index plus count, times the span, floored. For
+the wrap segment (Rahu) the end exceeds 360000, matching the Rust
+`pl + 360` linear longitude convention. -/
+def ashtottariSegEndMilli (lordPos : Nat) : Nat :=
+  ((ashtottariStartIdx lordPos + ashtottariSegCount lordPos) * 360000) / 27
+
+/-- Moon longitude in segment-linear coordinates: moons before the
+segment start (only possible in the wrap segment) are shifted by
+one full circle, mirroring the Rust `pl += 360` case. -/
+def ashtottariMoonLinear (moonMilli : Nat) : Nat :=
+  if moonMilli < ashtottariSegStartMilli (ashtottariLordPos (nakIdx moonMilli))
+    then moonMilli + 360000
+    else moonMilli
+
+/-- Milli-degrees remaining in the Moon's Ashtottari segment. -/
+def ashtottariRemainingMilli (moonMilli : Nat) : Nat :=
+  ashtottariSegEndMilli (ashtottariLordPos (nakIdx moonMilli)) -
+    ashtottariMoonLinear moonMilli
+
+/-- Segment remaining-fraction bound in scaled form:
+`remainingMilli * 27 <= count * 360000` (the Moon lies within its
+segment). Proved via the segment-start lower bound
+`startIdx * 360000 <= moonLinear * 27` (8 threshold cases on the
+segment offset, each with the wrap-adjustment case split) plus the
+floored segment-end bound, assembled linearly. -/
+theorem ashtottariRemaining_bound {moonMilli : Nat} (hm : moonMilli < 360000) :
+    ashtottariRemainingMilli moonMilli * 27 <=
+      ashtottariSegCount (ashtottariLordPos (nakIdx moonMilli)) * 360000 := by
+  have hk_eq := nakIdx_eq_direct moonMilli
+  have hk_direct : nakIdxDirect moonMilli = (moonMilli * 27) / 360000 := rfl
+  have hk27 := nakIdx_lt hm
+  have hstart27 : ashtottariStartIdx (ashtottariLordPos (nakIdx moonMilli)) * 360000 <=
+      ashtottariMoonLinear moonMilli * 27 := by
+    unfold ashtottariMoonLinear ashtottariLordPos
+    by_cases h1 : (nakIdx moonMilli + 22) % 27 < 4
+    · rw [ite_eq_left h1]
+      by_cases hlin : moonMilli < ashtottariSegStartMilli 0
+      · rw [ite_eq_left hlin]
+        simp [ashtottariStartIdx, ashtottariSegStartMilli] at hlin ⊢; omega
+      · rw [ite_eq_right hlin]
+        simp [ashtottariStartIdx, ashtottariSegStartMilli] at hlin ⊢; omega
+    · by_cases h2 : (nakIdx moonMilli + 22) % 27 < 7
+      · rw [ite_eq_right h1, ite_eq_left h2]
+        by_cases hlin : moonMilli < ashtottariSegStartMilli 1
+        · rw [ite_eq_left hlin]
+          simp [ashtottariStartIdx, ashtottariSegStartMilli] at hlin ⊢; omega
+        · rw [ite_eq_right hlin]
+          simp [ashtottariStartIdx, ashtottariSegStartMilli] at hlin ⊢; omega
+      · by_cases h3 : (nakIdx moonMilli + 22) % 27 < 11
+        · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_left h3]
+          by_cases hlin : moonMilli < ashtottariSegStartMilli 2
+          · rw [ite_eq_left hlin]
+            simp [ashtottariStartIdx, ashtottariSegStartMilli] at hlin ⊢; omega
+          · rw [ite_eq_right hlin]
+            simp [ashtottariStartIdx, ashtottariSegStartMilli] at hlin ⊢; omega
+        · by_cases h4 : (nakIdx moonMilli + 22) % 27 < 14
+          · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_left h4]
+            by_cases hlin : moonMilli < ashtottariSegStartMilli 3
+            · rw [ite_eq_left hlin]
+              simp [ashtottariStartIdx, ashtottariSegStartMilli] at hlin ⊢; omega
+            · rw [ite_eq_right hlin]
+              simp [ashtottariStartIdx, ashtottariSegStartMilli] at hlin ⊢; omega
+          · by_cases h5 : (nakIdx moonMilli + 22) % 27 < 17
+            · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_right h4,
+                ite_eq_left h5]
+              by_cases hlin : moonMilli < ashtottariSegStartMilli 4
+              · rw [ite_eq_left hlin]
+                simp [ashtottariStartIdx, ashtottariSegStartMilli] at hlin ⊢; omega
+              · rw [ite_eq_right hlin]
+                simp [ashtottariStartIdx, ashtottariSegStartMilli] at hlin ⊢; omega
+            · by_cases h6 : (nakIdx moonMilli + 22) % 27 < 20
+              · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_right h4,
+                  ite_eq_right h5, ite_eq_left h6]
+                by_cases hlin : moonMilli < ashtottariSegStartMilli 5
+                · rw [ite_eq_left hlin]
+                  simp [ashtottariStartIdx, ashtottariSegStartMilli] at hlin ⊢; omega
+                · rw [ite_eq_right hlin]
+                  simp [ashtottariStartIdx, ashtottariSegStartMilli] at hlin ⊢; omega
+              · by_cases h7 : (nakIdx moonMilli + 22) % 27 < 24
+                · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_right h4,
+                    ite_eq_right h5, ite_eq_right h6, ite_eq_left h7]
+                  by_cases hlin : moonMilli < ashtottariSegStartMilli 6
+                  · rw [ite_eq_left hlin]
+                    simp [ashtottariStartIdx, ashtottariSegStartMilli] at hlin ⊢; omega
+                  · rw [ite_eq_right hlin]
+                    simp [ashtottariStartIdx, ashtottariSegStartMilli] at hlin ⊢; omega
+                · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_right h4,
+                    ite_eq_right h5, ite_eq_right h6, ite_eq_right h7]
+                  by_cases hlin : moonMilli < ashtottariSegStartMilli 7
+                  · rw [ite_eq_left hlin]
+                    simp [ashtottariStartIdx, ashtottariSegStartMilli] at hlin ⊢; omega
+                  · rw [ite_eq_right hlin]
+                    simp [ashtottariStartIdx, ashtottariSegStartMilli] at hlin ⊢; omega
+  have hend27 : ashtottariSegEndMilli (ashtottariLordPos (nakIdx moonMilli)) * 27 <=
+      (ashtottariStartIdx (ashtottariLordPos (nakIdx moonMilli)) +
+        ashtottariSegCount (ashtottariLordPos (nakIdx moonMilli))) * 360000 := by
+    unfold ashtottariSegEndMilli
+    omega
+  unfold ashtottariRemainingMilli
+  omega
+
+/-- Ashtottari remaining balance in floored milli-years: segment
+remaining fraction (`remainingMilli * 27 / (count * 360000)`) times
+the segment lord period. -/
+def ashtottariBalanceMilliYears (moonMilli : Nat) : Nat :=
+  ((ashtottariRemainingMilli moonMilli * 27) *
+    ashtottariMdYearsMilli (ashtottariLordPos (nakIdx moonMilli))) /
+    (ashtottariSegCount (ashtottariLordPos (nakIdx moonMilli)) * 360000)
+
+/-- The Ashtottari balance never exceeds the segment lord period. -/
+theorem ashtottariBalanceMilliYears_le {moonMilli : Nat} (hm : moonMilli < 360000) :
+    ashtottariBalanceMilliYears moonMilli <=
+      ashtottariMdYearsMilli (ashtottariLordPos (nakIdx moonMilli)) := by
+  have hrem := ashtottariRemaining_bound hm
+  have hmul : (ashtottariRemainingMilli moonMilli * 27) *
+        ashtottariMdYearsMilli (ashtottariLordPos (nakIdx moonMilli)) <=
+      (ashtottariSegCount (ashtottariLordPos (nakIdx moonMilli)) * 360000) *
+        ashtottariMdYearsMilli (ashtottariLordPos (nakIdx moonMilli)) :=
+    Nat.mul_le_mul hrem (Nat.le_refl _)
+  have hc := ashtottariSegCount_eq_three_or_four (ashtottariLordPos (nakIdx moonMilli))
+  unfold ashtottariBalanceMilliYears
+  rcases hc with hc | hc <;> rw [hc] at hmul ⊢ <;> omega
+
+/-- Ashtottari balances are milli-years, hence nonnegative. -/
+theorem ashtottariBalanceMilliYears_nonneg (moonMilli : Nat) :
+    0 <= ashtottariBalanceMilliYears moonMilli :=
+  Nat.zero_le _
+
+/-! Concrete checks cross-verified against the Python oracle fraction
+arithmetic (py -3.11, from the const tables read above): Delhi Moon
+306782 milli-degrees (nakshatra 23) and an additional longitude
+102300 milli-degrees (nakshatra 7). Wrap-segment lord assignment at
+nakshatra 0 is also checked; its balance is not asserted against the
+f64 value because the floored segment end shifts it by one milli-year
+at that exact-boundary input (f64 3750 vs Nat floored 3749 at
+10 degrees; see the Ashtottari section comment). -/
+
+example : yoginiLordPos 23 = 2 := by decide
+example : yoginiLordId 23 = 4 := by decide
+example : yoginiMdYearsMilli (yoginiLordPos 23) = 3000 := by decide
+example : yoginiBalanceMilliYears 306782 = 2974 := by decide
+example : yoginiLordPos 7 = 2 := by decide
+example : yoginiBalanceMilliYears 102300 = 982 := by decide
+example : yoginiLordPos 0 = 3 := by decide
+
+example : ashtottariLordPos 23 = 5 := by decide
+example : ashtottariLordId 5 = 4 := by decide
+example : ashtottariMdYearsMilli 5 = 19000 := by decide
+example : ashtottariRemainingMilli 306782 = 26551 := by decide
+example : ashtottariBalanceMilliYears 306782 = 12611 := by decide
+example : ashtottariLordPos 7 = 0 := by decide
+example : ashtottariRemainingMilli 102300 = 17700 := by decide
+example : ashtottariBalanceMilliYears 102300 = 1991 := by decide
+example : ashtottariLordPos 0 = 6 := by decide
+example : ashtottariRemainingMilli 10000 = 16666 := by decide
+
+#eval (yoginiLordPos 23, yoginiBalanceMilliYears 306782,
+  ashtottariLordPos 23, ashtottariBalanceMilliYears 306782)
+#eval (yoginiBalanceMilliYears 102300, ashtottariBalanceMilliYears 102300,
+  ashtottariRemainingMilli 10000)
+
+/-! ## Generated-mapping clone families (Shodasottari, Dwadasottari,
+Panchottari, Chathuraaseethi Sama, Shastihayani)
+
+Mirrors Rust `clone_from_generated` / `generated_seed_lord` and the
+Python `_get_dhasa_dict` walks. Generation walk (Python): start at
+0-based star `seed_star - 1` with `seed_lord`, then step the star by
+`count_direction` (+1, or -1 for Dwadasottari) and the lord forward
+through the cycle at every step. Closed form (Rust): with birth star
+`nak1 = nak + 1` (1-based), walk steps `i = (nak1 - seed_star) mod 27`
+(direction +1) or `i = (seed_star - nak1) mod 27` (direction -1),
+euclidean; lord position `(seedPos + i) % cycleLen`. All five systems
+here have seed lord at cycle position 0. Seed fractions are the
+within-nakshatra fraction `rem / one_star` (`moon_nak` in Rust), so
+balances reuse round-2 `remainingMilli` scaling exactly. Emitted
+cycle counts (1 for all but Shastihayani's 2) are row-emission
+multiplicity, not part of the seed balance. Floor class as in
+round 4: balances are milli-floors; boundary inputs where the exact
+f64 balance is a milli-year integer can differ by 1 (documented
+exclusions in the concrete checks below; the chosen extra longitudes
+are oracle-matched). -/
+
+/-- Shodasottari lord-cycle position: seed star 8 (Pushya), seed lord
+Sun (position 0), forward walk: `((nak + 20) % 27) % 8`. Cycle
+[Sun,Mars,Jupiter,Saturn,Ketu,Moon,Mercury,Venus], 116-year total. -/
+def shodasottariLordPos (nak : Nat) : Nat := ((nak + 20) % 27) % 8
+
+theorem shodasottariLordPos_lt_8 (nak : Nat) : shodasottariLordPos nak < 8 := by
+  unfold shodasottariLordPos
+  omega
+
+/-- Shodasottari planet id by cycle position: [0,2,4,6,8,1,3,5]. -/
+def shodasottariLordId (lordPos : Nat) : Nat :=
+  match lordPos % 8 with
+  | 0 => 0
+  | 1 => 2
+  | 2 => 4
+  | 3 => 6
+  | 4 => 8
+  | 5 => 1
+  | 6 => 3
+  | _ => 5
+
+theorem shodasottariLordId_lt_9 (lordPos : Nat) : shodasottariLordId lordPos < 9 := by
+  have h : lordPos % 8 = 0 ∨ lordPos % 8 = 1 ∨ lordPos % 8 = 2 ∨ lordPos % 8 = 3 ∨
+      lordPos % 8 = 4 ∨ lordPos % 8 = 5 ∨ lordPos % 8 = 6 ∨ lordPos % 8 = 7 := by
+    omega
+  unfold shodasottariLordId
+  rcases h with h | h | h | h | h | h | h | h <;> simp [h]
+
+/-- Shodasottari period in milli-years by cycle position: 11..18 years. -/
+def shodasottariMdYearsMilli (lordPos : Nat) : Nat :=
+  match lordPos % 8 with
+  | 0 => 11000
+  | 1 => 12000
+  | 2 => 13000
+  | 3 => 14000
+  | 4 => 15000
+  | 5 => 16000
+  | 6 => 17000
+  | _ => 18000
+
+theorem shodasottariMdYearsMilli_le_18000 (lordPos : Nat) :
+    shodasottariMdYearsMilli lordPos <= 18000 := by
+  have h : lordPos % 8 = 0 ∨ lordPos % 8 = 1 ∨ lordPos % 8 = 2 ∨ lordPos % 8 = 3 ∨
+      lordPos % 8 = 4 ∨ lordPos % 8 = 5 ∨ lordPos % 8 = 6 ∨ lordPos % 8 = 7 := by
+    omega
+  unfold shodasottariMdYearsMilli
+  rcases h with h | h | h | h | h | h | h | h <;> simp [h]
+
+/-- The eight Shodasottari periods sum to 116 years. -/
+theorem shodasottariMdYearsMilli_cycle_sum :
+    shodasottariMdYearsMilli 0 + shodasottariMdYearsMilli 1 + shodasottariMdYearsMilli 2 +
+      shodasottariMdYearsMilli 3 + shodasottariMdYearsMilli 4 + shodasottariMdYearsMilli 5 +
+      shodasottariMdYearsMilli 6 + shodasottariMdYearsMilli 7 = 116000 := by
+  decide
+
+/-- Next Shodasottari lord-cycle position. -/
+def shodasottariNextLordPos (lordPos : Nat) : Nat := (lordPos + 1) % 8
+
+theorem shodasottariNextLordPos_lt_8 (lordPos : Nat) :
+    shodasottariNextLordPos lordPos < 8 := by
+  unfold shodasottariNextLordPos
+  omega
+
+/-- Shodasottari remaining balance in floored milli-years. -/
+def shodasottariBalanceMilliYears (moonMilli : Nat) : Nat :=
+  ((remainingMilli moonMilli * 27) *
+    shodasottariMdYearsMilli (shodasottariLordPos (nakIdx moonMilli))) / 360000
+
+/-- The Shodasottari balance never exceeds the seed lord period. -/
+theorem shodasottariBalanceMilliYears_le {moonMilli : Nat} (hm : moonMilli < 360000) :
+    shodasottariBalanceMilliYears moonMilli <=
+      shodasottariMdYearsMilli (shodasottariLordPos (nakIdx moonMilli)) := by
+  have hrem := remainingMilli_mul27_le hm
+  have hmul : (remainingMilli moonMilli * 27) *
+        shodasottariMdYearsMilli (shodasottariLordPos (nakIdx moonMilli)) <=
+      360000 * shodasottariMdYearsMilli (shodasottariLordPos (nakIdx moonMilli)) :=
+    Nat.mul_le_mul hrem (Nat.le_refl _)
+  unfold shodasottariBalanceMilliYears
+  omega
+
+/-- Shodasottari balances are milli-years, hence nonnegative. -/
+theorem shodasottariBalanceMilliYears_nonneg (moonMilli : Nat) :
+    0 <= shodasottariBalanceMilliYears moonMilli :=
+  Nat.zero_le _
+
+/-- Dwadasottari lord-cycle position: seed star 27, seed lord Sun
+(position 0), REVERSE walk (count_direction = -1): walk steps
+`i = (26 - nak) mod 27`, written in truncation-safe Nat form
+`((53 - nak % 27) % 27) % 8`. Cycle
+[Sun,Jupiter,Ketu,Mercury,Rahu,Mars,Saturn,Moon], 112-year total. -/
+def dwadasottariLordPos (nak : Nat) : Nat := ((53 - nak % 27) % 27) % 8
+
+theorem dwadasottariLordPos_lt_8 (nak : Nat) : dwadasottariLordPos nak < 8 := by
+  unfold dwadasottariLordPos
+  omega
+
+/-- Dwadasottari planet id by cycle position: [0,4,8,3,7,2,6,1]. -/
+def dwadasottariLordId (lordPos : Nat) : Nat :=
+  match lordPos % 8 with
+  | 0 => 0
+  | 1 => 4
+  | 2 => 8
+  | 3 => 3
+  | 4 => 7
+  | 5 => 2
+  | 6 => 6
+  | _ => 1
+
+theorem dwadasottariLordId_lt_9 (lordPos : Nat) : dwadasottariLordId lordPos < 9 := by
+  have h : lordPos % 8 = 0 ∨ lordPos % 8 = 1 ∨ lordPos % 8 = 2 ∨ lordPos % 8 = 3 ∨
+      lordPos % 8 = 4 ∨ lordPos % 8 = 5 ∨ lordPos % 8 = 6 ∨ lordPos % 8 = 7 := by
+    omega
+  unfold dwadasottariLordId
+  rcases h with h | h | h | h | h | h | h | h <;> simp [h]
+
+/-- Dwadasottari period in milli-years by cycle position: odd years 7..21. -/
+def dwadasottariMdYearsMilli (lordPos : Nat) : Nat :=
+  match lordPos % 8 with
+  | 0 => 7000
+  | 1 => 9000
+  | 2 => 11000
+  | 3 => 13000
+  | 4 => 15000
+  | 5 => 17000
+  | 6 => 19000
+  | _ => 21000
+
+theorem dwadasottariMdYearsMilli_le_21000 (lordPos : Nat) :
+    dwadasottariMdYearsMilli lordPos <= 21000 := by
+  have h : lordPos % 8 = 0 ∨ lordPos % 8 = 1 ∨ lordPos % 8 = 2 ∨ lordPos % 8 = 3 ∨
+      lordPos % 8 = 4 ∨ lordPos % 8 = 5 ∨ lordPos % 8 = 6 ∨ lordPos % 8 = 7 := by
+    omega
+  unfold dwadasottariMdYearsMilli
+  rcases h with h | h | h | h | h | h | h | h <;> simp [h]
+
+/-- The eight Dwadasottari periods sum to 112 years. -/
+theorem dwadasottariMdYearsMilli_cycle_sum :
+    dwadasottariMdYearsMilli 0 + dwadasottariMdYearsMilli 1 + dwadasottariMdYearsMilli 2 +
+      dwadasottariMdYearsMilli 3 + dwadasottariMdYearsMilli 4 + dwadasottariMdYearsMilli 5 +
+      dwadasottariMdYearsMilli 6 + dwadasottariMdYearsMilli 7 = 112000 := by
+  decide
+
+/-- Next Dwadasottari lord-cycle position. -/
+def dwadasottariNextLordPos (lordPos : Nat) : Nat := (lordPos + 1) % 8
+
+theorem dwadasottariNextLordPos_lt_8 (lordPos : Nat) :
+    dwadasottariNextLordPos lordPos < 8 := by
+  unfold dwadasottariNextLordPos
+  omega
+
+/-- Dwadasottari remaining balance in floored milli-years. -/
+def dwadasottariBalanceMilliYears (moonMilli : Nat) : Nat :=
+  ((remainingMilli moonMilli * 27) *
+    dwadasottariMdYearsMilli (dwadasottariLordPos (nakIdx moonMilli))) / 360000
+
+/-- The Dwadasottari balance never exceeds the seed lord period. -/
+theorem dwadasottariBalanceMilliYears_le {moonMilli : Nat} (hm : moonMilli < 360000) :
+    dwadasottariBalanceMilliYears moonMilli <=
+      dwadasottariMdYearsMilli (dwadasottariLordPos (nakIdx moonMilli)) := by
+  have hrem := remainingMilli_mul27_le hm
+  have hmul : (remainingMilli moonMilli * 27) *
+        dwadasottariMdYearsMilli (dwadasottariLordPos (nakIdx moonMilli)) <=
+      360000 * dwadasottariMdYearsMilli (dwadasottariLordPos (nakIdx moonMilli)) :=
+    Nat.mul_le_mul hrem (Nat.le_refl _)
+  unfold dwadasottariBalanceMilliYears
+  omega
+
+/-- Dwadasottari balances are milli-years, hence nonnegative. -/
+theorem dwadasottariBalanceMilliYears_nonneg (moonMilli : Nat) :
+    0 <= dwadasottariBalanceMilliYears moonMilli :=
+  Nat.zero_le _
+
+/-- Panchottari lord-cycle position: seed star 17, seed lord Sun
+(position 0), forward walk: `((nak + 11) % 27) % 7`. Cycle
+[Sun,Mercury,Saturn,Mars,Venus,Moon,Jupiter], 105-year total. -/
+def panchottariLordPos (nak : Nat) : Nat := ((nak + 11) % 27) % 7
+
+theorem panchottariLordPos_lt_7 (nak : Nat) : panchottariLordPos nak < 7 := by
+  unfold panchottariLordPos
+  omega
+
+/-- Panchottari planet id by cycle position: [0,3,6,2,5,1,4]. -/
+def panchottariLordId (lordPos : Nat) : Nat :=
+  match lordPos % 7 with
+  | 0 => 0
+  | 1 => 3
+  | 2 => 6
+  | 3 => 2
+  | 4 => 5
+  | 5 => 1
+  | _ => 4
+
+theorem panchottariLordId_lt_7 (lordPos : Nat) : panchottariLordId lordPos < 7 := by
+  have h : lordPos % 7 = 0 ∨ lordPos % 7 = 1 ∨ lordPos % 7 = 2 ∨ lordPos % 7 = 3 ∨
+      lordPos % 7 = 4 ∨ lordPos % 7 = 5 ∨ lordPos % 7 = 6 := by
+    omega
+  unfold panchottariLordId
+  rcases h with h | h | h | h | h | h | h <;> simp [h]
+
+/-- Panchottari period in milli-years by cycle position: 12..18 years. -/
+def panchottariMdYearsMilli (lordPos : Nat) : Nat :=
+  match lordPos % 7 with
+  | 0 => 12000
+  | 1 => 13000
+  | 2 => 14000
+  | 3 => 15000
+  | 4 => 16000
+  | 5 => 17000
+  | _ => 18000
+
+theorem panchottariMdYearsMilli_le_18000 (lordPos : Nat) :
+    panchottariMdYearsMilli lordPos <= 18000 := by
+  have h : lordPos % 7 = 0 ∨ lordPos % 7 = 1 ∨ lordPos % 7 = 2 ∨ lordPos % 7 = 3 ∨
+      lordPos % 7 = 4 ∨ lordPos % 7 = 5 ∨ lordPos % 7 = 6 := by
+    omega
+  unfold panchottariMdYearsMilli
+  rcases h with h | h | h | h | h | h | h <;> simp [h]
+
+/-- The seven Panchottari periods sum to 105 years. -/
+theorem panchottariMdYearsMilli_cycle_sum :
+    panchottariMdYearsMilli 0 + panchottariMdYearsMilli 1 + panchottariMdYearsMilli 2 +
+      panchottariMdYearsMilli 3 + panchottariMdYearsMilli 4 + panchottariMdYearsMilli 5 +
+      panchottariMdYearsMilli 6 = 105000 := by
+  decide
+
+/-- Next Panchottari lord-cycle position. -/
+def panchottariNextLordPos (lordPos : Nat) : Nat := (lordPos + 1) % 7
+
+theorem panchottariNextLordPos_lt_7 (lordPos : Nat) :
+    panchottariNextLordPos lordPos < 7 := by
+  unfold panchottariNextLordPos
+  omega
+
+/-- Panchottari remaining balance in floored milli-years. -/
+def panchottariBalanceMilliYears (moonMilli : Nat) : Nat :=
+  ((remainingMilli moonMilli * 27) *
+    panchottariMdYearsMilli (panchottariLordPos (nakIdx moonMilli))) / 360000
+
+/-- The Panchottari balance never exceeds the seed lord period. -/
+theorem panchottariBalanceMilliYears_le {moonMilli : Nat} (hm : moonMilli < 360000) :
+    panchottariBalanceMilliYears moonMilli <=
+      panchottariMdYearsMilli (panchottariLordPos (nakIdx moonMilli)) := by
+  have hrem := remainingMilli_mul27_le hm
+  have hmul : (remainingMilli moonMilli * 27) *
+        panchottariMdYearsMilli (panchottariLordPos (nakIdx moonMilli)) <=
+      360000 * panchottariMdYearsMilli (panchottariLordPos (nakIdx moonMilli)) :=
+    Nat.mul_le_mul hrem (Nat.le_refl _)
+  unfold panchottariBalanceMilliYears
+  omega
+
+/-- Panchottari balances are milli-years, hence nonnegative. -/
+theorem panchottariBalanceMilliYears_nonneg (moonMilli : Nat) :
+    0 <= panchottariBalanceMilliYears moonMilli :=
+  Nat.zero_le _
+
+/-- Chathuraaseethi Sama lord-cycle position: seed star 15, seed lord
+Sun (position 0), forward walk: `((nak + 13) % 27) % 7`. Cycle
+Sun..Saturn (planet ids 0..6), seven 12-year lords, 84-year total. -/
+def chathuraaseethiLordPos (nak : Nat) : Nat := ((nak + 13) % 27) % 7
+
+theorem chathuraaseethiLordPos_lt_7 (nak : Nat) : chathuraaseethiLordPos nak < 7 := by
+  unfold chathuraaseethiLordPos
+  omega
+
+/-- Chathuraaseethi planet id by cycle position: identity 0..6. -/
+def chathuraaseethiLordId (lordPos : Nat) : Nat :=
+  match lordPos % 7 with
+  | 0 => 0
+  | 1 => 1
+  | 2 => 2
+  | 3 => 3
+  | 4 => 4
+  | 5 => 5
+  | _ => 6
+
+theorem chathuraaseethiLordId_lt_7 (lordPos : Nat) :
+    chathuraaseethiLordId lordPos < 7 := by
+  have h : lordPos % 7 = 0 ∨ lordPos % 7 = 1 ∨ lordPos % 7 = 2 ∨ lordPos % 7 = 3 ∨
+      lordPos % 7 = 4 ∨ lordPos % 7 = 5 ∨ lordPos % 7 = 6 := by
+    omega
+  unfold chathuraaseethiLordId
+  rcases h with h | h | h | h | h | h | h <;> simp [h]
+
+/-- Chathuraaseethi period in milli-years by cycle position: all 12 years. -/
+def chathuraaseethiMdYearsMilli (lordPos : Nat) : Nat :=
+  match lordPos % 7 with
+  | 0 => 12000
+  | 1 => 12000
+  | 2 => 12000
+  | 3 => 12000
+  | 4 => 12000
+  | 5 => 12000
+  | _ => 12000
+
+theorem chathuraaseethiMdYearsMilli_le_12000 (lordPos : Nat) :
+    chathuraaseethiMdYearsMilli lordPos <= 12000 := by
+  have h : lordPos % 7 = 0 ∨ lordPos % 7 = 1 ∨ lordPos % 7 = 2 ∨ lordPos % 7 = 3 ∨
+      lordPos % 7 = 4 ∨ lordPos % 7 = 5 ∨ lordPos % 7 = 6 := by
+    omega
+  unfold chathuraaseethiMdYearsMilli
+  rcases h with h | h | h | h | h | h | h <;> simp [h]
+
+/-- The seven Chathuraaseethi periods sum to 84 years. -/
+theorem chathuraaseethiMdYearsMilli_cycle_sum :
+    chathuraaseethiMdYearsMilli 0 + chathuraaseethiMdYearsMilli 1 +
+      chathuraaseethiMdYearsMilli 2 + chathuraaseethiMdYearsMilli 3 +
+      chathuraaseethiMdYearsMilli 4 + chathuraaseethiMdYearsMilli 5 +
+      chathuraaseethiMdYearsMilli 6 = 84000 := by
+  decide
+
+/-- Next Chathuraaseethi lord-cycle position. -/
+def chathuraaseethiNextLordPos (lordPos : Nat) : Nat := (lordPos + 1) % 7
+
+theorem chathuraaseethiNextLordPos_lt_7 (lordPos : Nat) :
+    chathuraaseethiNextLordPos lordPos < 7 := by
+  unfold chathuraaseethiNextLordPos
+  omega
+
+/-- Chathuraaseethi remaining balance in floored milli-years. -/
+def chathuraaseethiBalanceMilliYears (moonMilli : Nat) : Nat :=
+  ((remainingMilli moonMilli * 27) *
+    chathuraaseethiMdYearsMilli (chathuraaseethiLordPos (nakIdx moonMilli))) / 360000
+
+/-- The Chathuraaseethi balance never exceeds the seed lord period. -/
+theorem chathuraaseethiBalanceMilliYears_le {moonMilli : Nat} (hm : moonMilli < 360000) :
+    chathuraaseethiBalanceMilliYears moonMilli <=
+      chathuraaseethiMdYearsMilli (chathuraaseethiLordPos (nakIdx moonMilli)) := by
+  have hrem := remainingMilli_mul27_le hm
+  have hmul : (remainingMilli moonMilli * 27) *
+        chathuraaseethiMdYearsMilli (chathuraaseethiLordPos (nakIdx moonMilli)) <=
+      360000 * chathuraaseethiMdYearsMilli (chathuraaseethiLordPos (nakIdx moonMilli)) :=
+    Nat.mul_le_mul hrem (Nat.le_refl _)
+  unfold chathuraaseethiBalanceMilliYears
+  omega
+
+/-- Chathuraaseethi balances are milli-years, hence nonnegative. -/
+theorem chathuraaseethiBalanceMilliYears_nonneg (moonMilli : Nat) :
+    0 <= chathuraaseethiBalanceMilliYears moonMilli :=
+  Nat.zero_le _
+
+/-- Shastihayani lord-cycle position: BLOCK mapping (not a walk):
+star counts 3,4,3,4,3,4,3,4 over cycle [Jupiter,Sun,Mars,Moon,
+Mercury,Venus,Saturn,Rahu] from star 1, giving 0-based nakshatra
+thresholds 3,7,10,14,17,21,24. (Python generates the same effective
+1..27 mapping with a `% 28` walk whose final entry star 0 is never
+matched by a real star; the Rust block loop and these thresholds
+agree on all 27 stars, verified against the oracle.) -/
+def shastihayaniLordPos (nak : Nat) : Nat :=
+  if nak % 27 < 3 then 0
+  else if nak % 27 < 7 then 1
+  else if nak % 27 < 10 then 2
+  else if nak % 27 < 14 then 3
+  else if nak % 27 < 17 then 4
+  else if nak % 27 < 21 then 5
+  else if nak % 27 < 24 then 6
+  else 7
+
+theorem shastihayaniLordPos_lt_8 (nak : Nat) : shastihayaniLordPos nak < 8 := by
+  unfold shastihayaniLordPos
+  by_cases h1 : nak % 27 < 3
+  · rw [ite_eq_left h1]; omega
+  · by_cases h2 : nak % 27 < 7
+    · rw [ite_eq_right h1, ite_eq_left h2]; omega
+    · by_cases h3 : nak % 27 < 10
+      · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_left h3]; omega
+      · by_cases h4 : nak % 27 < 14
+        · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_left h4]; omega
+        · by_cases h5 : nak % 27 < 17
+          · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_right h4,
+              ite_eq_left h5]; omega
+          · by_cases h6 : nak % 27 < 21
+            · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_right h4,
+                ite_eq_right h5, ite_eq_left h6]; omega
+            · by_cases h7 : nak % 27 < 24
+              · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_right h4,
+                  ite_eq_right h5, ite_eq_right h6, ite_eq_left h7]; omega
+              · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_right h4,
+                  ite_eq_right h5, ite_eq_right h6, ite_eq_right h7]; omega
+
+/-- Shastihayani planet id by cycle position: [4,0,2,1,3,5,6,7]. -/
+def shastihayaniLordId (lordPos : Nat) : Nat :=
+  match lordPos % 8 with
+  | 0 => 4
+  | 1 => 0
+  | 2 => 2
+  | 3 => 1
+  | 4 => 3
+  | 5 => 5
+  | 6 => 6
+  | _ => 7
+
+theorem shastihayaniLordId_lt_8 (lordPos : Nat) : shastihayaniLordId lordPos < 8 := by
+  have h : lordPos % 8 = 0 ∨ lordPos % 8 = 1 ∨ lordPos % 8 = 2 ∨ lordPos % 8 = 3 ∨
+      lordPos % 8 = 4 ∨ lordPos % 8 = 5 ∨ lordPos % 8 = 6 ∨ lordPos % 8 = 7 := by
+    omega
+  unfold shastihayaniLordId
+  rcases h with h | h | h | h | h | h | h | h <;> simp [h]
+
+/-- Shastihayani period in milli-years by cycle position:
+10,10,10,6,6,6,6,6 years (60-year cycle, emitted twice in rows). -/
+def shastihayaniMdYearsMilli (lordPos : Nat) : Nat :=
+  match lordPos % 8 with
+  | 0 => 10000
+  | 1 => 10000
+  | 2 => 10000
+  | 3 => 6000
+  | 4 => 6000
+  | 5 => 6000
+  | 6 => 6000
+  | _ => 6000
+
+theorem shastihayaniMdYearsMilli_le_10000 (lordPos : Nat) :
+    shastihayaniMdYearsMilli lordPos <= 10000 := by
+  have h : lordPos % 8 = 0 ∨ lordPos % 8 = 1 ∨ lordPos % 8 = 2 ∨ lordPos % 8 = 3 ∨
+      lordPos % 8 = 4 ∨ lordPos % 8 = 5 ∨ lordPos % 8 = 6 ∨ lordPos % 8 = 7 := by
+    omega
+  unfold shastihayaniMdYearsMilli
+  rcases h with h | h | h | h | h | h | h | h <;> simp [h]
+
+/-- The eight Shastihayani periods sum to 60 years. -/
+theorem shastihayaniMdYearsMilli_cycle_sum :
+    shastihayaniMdYearsMilli 0 + shastihayaniMdYearsMilli 1 + shastihayaniMdYearsMilli 2 +
+      shastihayaniMdYearsMilli 3 + shastihayaniMdYearsMilli 4 + shastihayaniMdYearsMilli 5 +
+      shastihayaniMdYearsMilli 6 + shastihayaniMdYearsMilli 7 = 60000 := by
+  decide
+
+/-- Next Shastihayani lord-cycle position. -/
+def shastihayaniNextLordPos (lordPos : Nat) : Nat := (lordPos + 1) % 8
+
+theorem shastihayaniNextLordPos_lt_8 (lordPos : Nat) :
+    shastihayaniNextLordPos lordPos < 8 := by
+  unfold shastihayaniNextLordPos
+  omega
+
+/-- Shastihayani remaining balance in floored milli-years. -/
+def shastihayaniBalanceMilliYears (moonMilli : Nat) : Nat :=
+  ((remainingMilli moonMilli * 27) *
+    shastihayaniMdYearsMilli (shastihayaniLordPos (nakIdx moonMilli))) / 360000
+
+/-- The Shastihayani balance never exceeds the seed lord period. -/
+theorem shastihayaniBalanceMilliYears_le {moonMilli : Nat} (hm : moonMilli < 360000) :
+    shastihayaniBalanceMilliYears moonMilli <=
+      shastihayaniMdYearsMilli (shastihayaniLordPos (nakIdx moonMilli)) := by
+  have hrem := remainingMilli_mul27_le hm
+  have hmul : (remainingMilli moonMilli * 27) *
+        shastihayaniMdYearsMilli (shastihayaniLordPos (nakIdx moonMilli)) <=
+      360000 * shastihayaniMdYearsMilli (shastihayaniLordPos (nakIdx moonMilli)) :=
+    Nat.mul_le_mul hrem (Nat.le_refl _)
+  unfold shastihayaniBalanceMilliYears
+  omega
+
+/-- Shastihayani balances are milli-years, hence nonnegative. -/
+theorem shastihayaniBalanceMilliYears_nonneg (moonMilli : Nat) :
+    0 <= shastihayaniBalanceMilliYears moonMilli :=
+  Nat.zero_le _
+
+/-! Concrete checks cross-verified against the Python oracle fraction
+replication (py -3.11): Delhi Moon 306782 milli-degrees (nakshatra 23)
+for all five systems, plus one additional oracle-matched longitude
+per system in nakshatra 7 (chosen to avoid milli-year-integer f64
+balances where the floored-span Nat value differs by 1; see the
+section floor-class note). -/
+
+example : shodasottariLordPos 23 = 0 := by decide
+example : shodasottariLordId 0 = 0 := by decide
+example : shodasottariMdYearsMilli 0 = 11000 := by decide
+example : shodasottariBalanceMilliYears 306782 = 10904 := by decide
+example : shodasottariLordPos 7 = 0 := by decide
+example : shodasottariBalanceMilliYears 94489 = 10046 := by decide
+
+example : dwadasottariLordPos 23 = 3 := by decide
+example : dwadasottariLordId 3 = 3 := by decide
+example : dwadasottariMdYearsMilli 3 = 13000 := by decide
+example : dwadasottariBalanceMilliYears 306782 = 12887 := by decide
+example : dwadasottariLordPos 7 = 3 := by decide
+example : dwadasottariBalanceMilliYears 94878 = 11493 := by decide
+
+example : panchottariLordPos 23 = 0 := by decide
+example : panchottariLordId 0 = 0 := by decide
+example : panchottariMdYearsMilli 0 = 12000 := by decide
+example : panchottariBalanceMilliYears 306782 = 11896 := by decide
+example : panchottariLordPos 7 = 4 := by decide
+example : panchottariLordId 4 = 5 := by decide
+example : panchottariBalanceMilliYears 95656 = 13212 := by decide
+
+example : chathuraaseethiLordPos 23 = 2 := by decide
+example : chathuraaseethiLordId 2 = 2 := by decide
+example : chathuraaseethiMdYearsMilli 2 = 12000 := by decide
+example : chathuraaseethiBalanceMilliYears 306782 = 11896 := by decide
+example : chathuraaseethiLordPos 7 = 6 := by decide
+example : chathuraaseethiBalanceMilliYears 94489 = 10959 := by decide
+
+example : shastihayaniLordPos 23 = 6 := by decide
+example : shastihayaniLordId 6 = 6 := by decide
+example : shastihayaniMdYearsMilli 6 = 6000 := by decide
+example : shastihayaniBalanceMilliYears 306782 = 5948 := by decide
+example : shastihayaniLordPos 7 = 2 := by decide
+example : shastihayaniLordId 2 = 2 := by decide
+example : shastihayaniBalanceMilliYears 94878 = 8841 := by decide
+
+#eval (shodasottariBalanceMilliYears 306782, dwadasottariBalanceMilliYears 306782,
+  panchottariBalanceMilliYears 306782, chathuraaseethiBalanceMilliYears 306782,
+  shastihayaniBalanceMilliYears 306782)
+#eval (shodasottariBalanceMilliYears 94489, dwadasottariBalanceMilliYears 94878,
+  panchottariBalanceMilliYears 95656, chathuraaseethiBalanceMilliYears 94489,
+  shastihayaniBalanceMilliYears 94878)
+
+/-! ## Deferred generated clones (Sataatbika, Dwisatpathi, Shattrimsa Sama)
+
+The three remaining `clone_from_generated` families from the Rust
+graha engine, same pattern as round 5: generated seed-lord mapping
+(closed form verified against the Python `_get_dhasa_dict` walks for
+all 27 stars by the oracle), within-nakshatra seed fraction
+(`moon_nak`), balances via round-2 `remainingMilli` scaling. Emitted
+cycle counts (Sataatbika 1, Dwisatpathi 2, Shattrimsa 3) are
+row-emission multiplicity, not part of the seed balance. Floor class
+as in rounds 4-5: extra-longitude decides use oracle-matched inputs
+avoiding milli-year-integer f64 boundaries. -/
+
+/-- Sataatbika lord-cycle position: seed star 27, seed lord Sun
+(position 0), forward walk: walk steps `(nak + 1) % 27`, position
+`((nak + 1) % 27) % 7`. Cycle [Sun,Moon,Venus,Mercury,Jupiter,Mars,
+Saturn], years 5,5,10,10,20,20,30 (100-year total). -/
+def sataatbikaLordPos (nak : Nat) : Nat := ((nak + 1) % 27) % 7
+
+theorem sataatbikaLordPos_lt_7 (nak : Nat) : sataatbikaLordPos nak < 7 := by
+  unfold sataatbikaLordPos
+  omega
+
+/-- Sataatbika planet id by cycle position: [0,1,5,3,4,2,6]. -/
+def sataatbikaLordId (lordPos : Nat) : Nat :=
+  match lordPos % 7 with
+  | 0 => 0
+  | 1 => 1
+  | 2 => 5
+  | 3 => 3
+  | 4 => 4
+  | 5 => 2
+  | _ => 6
+
+theorem sataatbikaLordId_lt_7 (lordPos : Nat) : sataatbikaLordId lordPos < 7 := by
+  have h : lordPos % 7 = 0 ∨ lordPos % 7 = 1 ∨ lordPos % 7 = 2 ∨ lordPos % 7 = 3 ∨
+      lordPos % 7 = 4 ∨ lordPos % 7 = 5 ∨ lordPos % 7 = 6 := by
+    omega
+  unfold sataatbikaLordId
+  rcases h with h | h | h | h | h | h | h <;> simp [h]
+
+/-- Sataatbika period in milli-years by cycle position:
+5,5,10,10,20,20,30 years. -/
+def sataatbikaMdYearsMilli (lordPos : Nat) : Nat :=
+  match lordPos % 7 with
+  | 0 => 5000
+  | 1 => 5000
+  | 2 => 10000
+  | 3 => 10000
+  | 4 => 20000
+  | 5 => 20000
+  | _ => 30000
+
+theorem sataatbikaMdYearsMilli_le_30000 (lordPos : Nat) :
+    sataatbikaMdYearsMilli lordPos <= 30000 := by
+  have h : lordPos % 7 = 0 ∨ lordPos % 7 = 1 ∨ lordPos % 7 = 2 ∨ lordPos % 7 = 3 ∨
+      lordPos % 7 = 4 ∨ lordPos % 7 = 5 ∨ lordPos % 7 = 6 := by
+    omega
+  unfold sataatbikaMdYearsMilli
+  rcases h with h | h | h | h | h | h | h <;> simp [h]
+
+/-- The seven Sataatbika periods sum to 100 years. -/
+theorem sataatbikaMdYearsMilli_cycle_sum :
+    sataatbikaMdYearsMilli 0 + sataatbikaMdYearsMilli 1 + sataatbikaMdYearsMilli 2 +
+      sataatbikaMdYearsMilli 3 + sataatbikaMdYearsMilli 4 + sataatbikaMdYearsMilli 5 +
+      sataatbikaMdYearsMilli 6 = 100000 := by
+  decide
+
+/-- Next Sataatbika lord-cycle position. -/
+def sataatbikaNextLordPos (lordPos : Nat) : Nat := (lordPos + 1) % 7
+
+theorem sataatbikaNextLordPos_lt_7 (lordPos : Nat) :
+    sataatbikaNextLordPos lordPos < 7 := by
+  unfold sataatbikaNextLordPos
+  omega
+
+/-- Sataatbika remaining balance in floored milli-years. -/
+def sataatbikaBalanceMilliYears (moonMilli : Nat) : Nat :=
+  ((remainingMilli moonMilli * 27) *
+    sataatbikaMdYearsMilli (sataatbikaLordPos (nakIdx moonMilli))) / 360000
+
+/-- The Sataatbika balance never exceeds the seed lord period. -/
+theorem sataatbikaBalanceMilliYears_le {moonMilli : Nat} (hm : moonMilli < 360000) :
+    sataatbikaBalanceMilliYears moonMilli <=
+      sataatbikaMdYearsMilli (sataatbikaLordPos (nakIdx moonMilli)) := by
+  have hrem := remainingMilli_mul27_le hm
+  have hmul : (remainingMilli moonMilli * 27) *
+        sataatbikaMdYearsMilli (sataatbikaLordPos (nakIdx moonMilli)) <=
+      360000 * sataatbikaMdYearsMilli (sataatbikaLordPos (nakIdx moonMilli)) :=
+    Nat.mul_le_mul hrem (Nat.le_refl _)
+  unfold sataatbikaBalanceMilliYears
+  omega
+
+/-- Sataatbika balances are milli-years, hence nonnegative. -/
+theorem sataatbikaBalanceMilliYears_nonneg (moonMilli : Nat) :
+    0 <= sataatbikaBalanceMilliYears moonMilli :=
+  Nat.zero_le _
+
+/-- Dwisatpathi lord-cycle position: seed star 19, seed lord Sun
+(position 0), forward walk: `((nak + 9) % 27) % 8`. Cycle
+Sun..Rahu (planet ids 0..7), eight 9-year lords, 72-year total. -/
+def dwisatpathiLordPos (nak : Nat) : Nat := ((nak + 9) % 27) % 8
+
+theorem dwisatpathiLordPos_lt_8 (nak : Nat) : dwisatpathiLordPos nak < 8 := by
+  unfold dwisatpathiLordPos
+  omega
+
+/-- Dwisatpathi planet id by cycle position: identity 0..7. -/
+def dwisatpathiLordId (lordPos : Nat) : Nat :=
+  match lordPos % 8 with
+  | 0 => 0
+  | 1 => 1
+  | 2 => 2
+  | 3 => 3
+  | 4 => 4
+  | 5 => 5
+  | 6 => 6
+  | _ => 7
+
+theorem dwisatpathiLordId_lt_8 (lordPos : Nat) : dwisatpathiLordId lordPos < 8 := by
+  have h : lordPos % 8 = 0 ∨ lordPos % 8 = 1 ∨ lordPos % 8 = 2 ∨ lordPos % 8 = 3 ∨
+      lordPos % 8 = 4 ∨ lordPos % 8 = 5 ∨ lordPos % 8 = 6 ∨ lordPos % 8 = 7 := by
+    omega
+  unfold dwisatpathiLordId
+  rcases h with h | h | h | h | h | h | h | h <;> simp [h]
+
+/-- Dwisatpathi period in milli-years by cycle position: all 9 years. -/
+def dwisatpathiMdYearsMilli (lordPos : Nat) : Nat :=
+  match lordPos % 8 with
+  | 0 => 9000
+  | 1 => 9000
+  | 2 => 9000
+  | 3 => 9000
+  | 4 => 9000
+  | 5 => 9000
+  | 6 => 9000
+  | _ => 9000
+
+theorem dwisatpathiMdYearsMilli_le_9000 (lordPos : Nat) :
+    dwisatpathiMdYearsMilli lordPos <= 9000 := by
+  have h : lordPos % 8 = 0 ∨ lordPos % 8 = 1 ∨ lordPos % 8 = 2 ∨ lordPos % 8 = 3 ∨
+      lordPos % 8 = 4 ∨ lordPos % 8 = 5 ∨ lordPos % 8 = 6 ∨ lordPos % 8 = 7 := by
+    omega
+  unfold dwisatpathiMdYearsMilli
+  rcases h with h | h | h | h | h | h | h | h <;> simp [h]
+
+/-- The eight Dwisatpathi periods sum to 72 years. -/
+theorem dwisatpathiMdYearsMilli_cycle_sum :
+    dwisatpathiMdYearsMilli 0 + dwisatpathiMdYearsMilli 1 + dwisatpathiMdYearsMilli 2 +
+      dwisatpathiMdYearsMilli 3 + dwisatpathiMdYearsMilli 4 + dwisatpathiMdYearsMilli 5 +
+      dwisatpathiMdYearsMilli 6 + dwisatpathiMdYearsMilli 7 = 72000 := by
+  decide
+
+/-- Next Dwisatpathi lord-cycle position. -/
+def dwisatpathiNextLordPos (lordPos : Nat) : Nat := (lordPos + 1) % 8
+
+theorem dwisatpathiNextLordPos_lt_8 (lordPos : Nat) :
+    dwisatpathiNextLordPos lordPos < 8 := by
+  unfold dwisatpathiNextLordPos
+  omega
+
+/-- Dwisatpathi remaining balance in floored milli-years. -/
+def dwisatpathiBalanceMilliYears (moonMilli : Nat) : Nat :=
+  ((remainingMilli moonMilli * 27) *
+    dwisatpathiMdYearsMilli (dwisatpathiLordPos (nakIdx moonMilli))) / 360000
+
+/-- The Dwisatpathi balance never exceeds the seed lord period. -/
+theorem dwisatpathiBalanceMilliYears_le {moonMilli : Nat} (hm : moonMilli < 360000) :
+    dwisatpathiBalanceMilliYears moonMilli <=
+      dwisatpathiMdYearsMilli (dwisatpathiLordPos (nakIdx moonMilli)) := by
+  have hrem := remainingMilli_mul27_le hm
+  have hmul : (remainingMilli moonMilli * 27) *
+        dwisatpathiMdYearsMilli (dwisatpathiLordPos (nakIdx moonMilli)) <=
+      360000 * dwisatpathiMdYearsMilli (dwisatpathiLordPos (nakIdx moonMilli)) :=
+    Nat.mul_le_mul hrem (Nat.le_refl _)
+  unfold dwisatpathiBalanceMilliYears
+  omega
+
+/-- Dwisatpathi balances are milli-years, hence nonnegative. -/
+theorem dwisatpathiBalanceMilliYears_nonneg (moonMilli : Nat) :
+    0 <= dwisatpathiBalanceMilliYears moonMilli :=
+  Nat.zero_le _
+
+/-- Shattrimsa Sama lord-cycle position: Yogini cycle and years, but
+GENERATED mapping (not the Yogini star lists): seed star 22, seed
+lord Moon (planet id 1, cycle position 0 in the Yogini cycle),
+forward walk: `((nak + 6) % 27) % 8`. The non-Sun seed handling is
+exactly Rust `generated_seed_lord` with seed_pos = position of Moon
+in the cycle (= 0), so position = walk steps % 8. (At Delhi nak 23
+this coincides with the Yogini star-list lord, but the mappings
+differ in general, e.g. nak 0: Shattrimsa Venus vs Yogini Mars.) -/
+def shattrimsaLordPos (nak : Nat) : Nat := ((nak + 6) % 27) % 8
+
+theorem shattrimsaLordPos_lt_8 (nak : Nat) : shattrimsaLordPos nak < 8 := by
+  unfold shattrimsaLordPos
+  omega
+
+/-- Shattrimsa planet id by cycle position (Yogini cycle order):
+[Moon1, Sun0, Jupiter4, Mars2, Mercury3, Saturn6, Venus5, Rahu7]. -/
+def shattrimsaLordId (lordPos : Nat) : Nat :=
+  match lordPos % 8 with
+  | 0 => 1
+  | 1 => 0
+  | 2 => 4
+  | 3 => 2
+  | 4 => 3
+  | 5 => 6
+  | 6 => 5
+  | _ => 7
+
+theorem shattrimsaLordId_lt_8 (lordPos : Nat) : shattrimsaLordId lordPos < 8 := by
+  have h : lordPos % 8 = 0 ∨ lordPos % 8 = 1 ∨ lordPos % 8 = 2 ∨ lordPos % 8 = 3 ∨
+      lordPos % 8 = 4 ∨ lordPos % 8 = 5 ∨ lordPos % 8 = 6 ∨ lordPos % 8 = 7 := by
+    omega
+  unfold shattrimsaLordId
+  rcases h with h | h | h | h | h | h | h | h <;> simp [h]
+
+/-- Shattrimsa period in milli-years by cycle position (Yogini
+periods 1..8 years). -/
+def shattrimsaMdYearsMilli (lordPos : Nat) : Nat :=
+  match lordPos % 8 with
+  | 0 => 1000
+  | 1 => 2000
+  | 2 => 3000
+  | 3 => 4000
+  | 4 => 5000
+  | 5 => 6000
+  | 6 => 7000
+  | _ => 8000
+
+theorem shattrimsaMdYearsMilli_le_8000 (lordPos : Nat) :
+    shattrimsaMdYearsMilli lordPos <= 8000 := by
+  have h : lordPos % 8 = 0 ∨ lordPos % 8 = 1 ∨ lordPos % 8 = 2 ∨ lordPos % 8 = 3 ∨
+      lordPos % 8 = 4 ∨ lordPos % 8 = 5 ∨ lordPos % 8 = 6 ∨ lordPos % 8 = 7 := by
+    omega
+  unfold shattrimsaMdYearsMilli
+  rcases h with h | h | h | h | h | h | h | h <;> simp [h]
+
+/-- The eight Shattrimsa periods sum to 36 years. -/
+theorem shattrimsaMdYearsMilli_cycle_sum :
+    shattrimsaMdYearsMilli 0 + shattrimsaMdYearsMilli 1 + shattrimsaMdYearsMilli 2 +
+      shattrimsaMdYearsMilli 3 + shattrimsaMdYearsMilli 4 + shattrimsaMdYearsMilli 5 +
+      shattrimsaMdYearsMilli 6 + shattrimsaMdYearsMilli 7 = 36000 := by
+  decide
+
+/-- Next Shattrimsa lord-cycle position. -/
+def shattrimsaNextLordPos (lordPos : Nat) : Nat := (lordPos + 1) % 8
+
+theorem shattrimsaNextLordPos_lt_8 (lordPos : Nat) :
+    shattrimsaNextLordPos lordPos < 8 := by
+  unfold shattrimsaNextLordPos
+  omega
+
+/-- Shattrimsa remaining balance in floored milli-years. -/
+def shattrimsaBalanceMilliYears (moonMilli : Nat) : Nat :=
+  ((remainingMilli moonMilli * 27) *
+    shattrimsaMdYearsMilli (shattrimsaLordPos (nakIdx moonMilli))) / 360000
+
+/-- The Shattrimsa balance never exceeds the seed lord period. -/
+theorem shattrimsaBalanceMilliYears_le {moonMilli : Nat} (hm : moonMilli < 360000) :
+    shattrimsaBalanceMilliYears moonMilli <=
+      shattrimsaMdYearsMilli (shattrimsaLordPos (nakIdx moonMilli)) := by
+  have hrem := remainingMilli_mul27_le hm
+  have hmul : (remainingMilli moonMilli * 27) *
+        shattrimsaMdYearsMilli (shattrimsaLordPos (nakIdx moonMilli)) <=
+      360000 * shattrimsaMdYearsMilli (shattrimsaLordPos (nakIdx moonMilli)) :=
+    Nat.mul_le_mul hrem (Nat.le_refl _)
+  unfold shattrimsaBalanceMilliYears
+  omega
+
+/-- Shattrimsa balances are milli-years, hence nonnegative. -/
+theorem shattrimsaBalanceMilliYears_nonneg (moonMilli : Nat) :
+    0 <= shattrimsaBalanceMilliYears moonMilli :=
+  Nat.zero_le _
+
+/-! Concrete checks cross-verified against the Python oracle fraction
+replication (py -3.11): Delhi Moon 306782 milli-degrees (nakshatra 23)
+for all three systems, plus one additional oracle-matched longitude
+per system in nakshatra 7 (floor-boundary-safe choices, as in rounds
+4-5). -/
+
+example : sataatbikaLordPos 23 = 3 := by decide
+example : sataatbikaLordId 3 = 3 := by decide
+example : sataatbikaMdYearsMilli 3 = 10000 := by decide
+example : sataatbikaBalanceMilliYears 306782 = 9913 := by decide
+example : sataatbikaLordPos 7 = 1 := by decide
+example : sataatbikaLordId 1 = 1 := by decide
+example : sataatbikaBalanceMilliYears 94100 = 4712 := by decide
+
+example : dwisatpathiLordPos 23 = 5 := by decide
+example : dwisatpathiLordId 5 = 5 := by decide
+example : dwisatpathiMdYearsMilli 5 = 9000 := by decide
+example : dwisatpathiBalanceMilliYears 306782 = 8922 := by decide
+example : dwisatpathiLordPos 7 = 0 := by decide
+example : dwisatpathiBalanceMilliYears 94100 = 8482 := by decide
+
+example : shattrimsaLordPos 23 = 2 := by decide
+example : shattrimsaLordId 2 = 4 := by decide
+example : shattrimsaMdYearsMilli 2 = 3000 := by decide
+example : shattrimsaBalanceMilliYears 306782 = 2974 := by decide
+example : shattrimsaLordPos 7 = 5 := by decide
+example : shattrimsaLordId 5 = 6 := by decide
+example : shattrimsaBalanceMilliYears 94489 = 5479 := by decide
+
+#eval (sataatbikaBalanceMilliYears 306782, dwisatpathiBalanceMilliYears 306782,
+  shattrimsaBalanceMilliYears 306782)
+#eval (sataatbikaBalanceMilliYears 94100, dwisatpathiBalanceMilliYears 94100,
+  shattrimsaBalanceMilliYears 94489)
+
+/-! ## Generalized seed_star rotations (clone families + Ashtottari)
+
+Python exposes a per-system `seed_star` (validated 1..27); Rust
+hardcodes each system's default. This section mirrors the Python
+generalized semantics exactly, with default-agreement theorems
+against the round 4-6 default defs.
+
+Generated clones (direction +1): the Python walk starts at 0-based
+star `seed_star - 1` with the seed lord, stepping star and lord
+forward together; Rust `generated_seed_lord` closed form: walk
+steps `i = (nak1 - seed_star) mod 27` (euclidean, nak1 = nak + 1),
+position `(seedPos + i) % cycleLen`. The Nat form below computes the
+same euclidean step count for all inputs:
+`((nak + 1) % 27 + 27 - seedStar % 27) % 27`. Dwadasottari is the
+direction -1 mirror (steps `(seed_star - nak1) mod 27`).
+Yogini also fits the affine form: its star lists are the walk
+starting at star 1 (Mars, cycle position 3), so generalized Yogini
+position is `(3 + steps) % 8` with `steps` from the rotated star;
+agreement with the round-4 list-based `yoginiLordPos` is stated for
+`nak < 27` (the list form `(nak + 3) % 8` has no mod-27 wrap, so
+agreement outside the nakshatra domain does not hold).
+
+Ashtottari and Shastihayani rotations are NOT clean mod-27
+rotations in Python: `_get_dhasa_dict` builds rotated segments in
+mod-28 label arithmetic (Ashtottari: segment diffs incl. Rahu -24
+mod 28, lengths summing to 28 labels; Shastihayani: block counts
+3,4,3,4,3,4,3,4 stepping mod 28 from the seed star). A clean mod-27
+rotation disagrees with the Python walk (oracle-verified: Ashtottari
+seed 27 differs on 6 of 27 stars, Shastihayani seed 27 on 7 of 27).
+The defs below therefore mirror Python exactly with cyclic
+mod-28 segment intervals: segment i covers labels
+`start_i = (seedStar + cumStart_i) % 28` through
+`end_i = (seedStar + cumEnd_i) % 28` cyclically, membership by
+cyclic distance `((nak1 + 28 - start) % 28) <= ((end + 28 - start) % 28)`.
+Verified against the Python walks for all 27 stars at seeds
+{1,2,6,8,15,20,27} (Ashtottari) and {1,2,5,14,27} (Shastihayani).
+At the defaults (Ashtottari seed 6, Shastihayani seed 1) these
+reproduce the round 4-5 default defs on the nakshatra domain
+`nak < 27` (agreement theorems below; outside that domain the
+mod-28 and mod-27 forms genuinely differ). -/
+
+/-- Generic forward generated-seed lord position: walk steps are the
+euclidean `(nak + 1 - seedStar) mod 27`, position
+`(seedPos + steps) % cycleLen`. -/
+def lordPosOfNakSeedGen (cycleLen seedStar seedPos nak : Nat) : Nat :=
+  (seedPos + ((nak + 1) % 27 + 27 - seedStar % 27) % 27) % cycleLen
+
+/-- Generic reverse generated-seed lord position (direction -1):
+walk steps are the euclidean `(seedStar - (nak + 1)) mod 27`. -/
+def lordPosOfNakSeedGenRev (cycleLen seedStar seedPos nak : Nat) : Nat :=
+  (seedPos + (seedStar % 27 + 27 - (nak + 1) % 27) % 27) % cycleLen
+
+theorem lordPosOfNakSeedGen_lt {cycleLen : Nat} (h : 0 < cycleLen)
+    (seedStar seedPos nak : Nat) :
+    lordPosOfNakSeedGen cycleLen seedStar seedPos nak < cycleLen := by
+  unfold lordPosOfNakSeedGen
+  exact Nat.mod_lt _ h
+
+theorem lordPosOfNakSeedGenRev_lt {cycleLen : Nat} (h : 0 < cycleLen)
+    (seedStar seedPos nak : Nat) :
+    lordPosOfNakSeedGenRev cycleLen seedStar seedPos nak < cycleLen := by
+  unfold lordPosOfNakSeedGenRev
+  exact Nat.mod_lt _ h
+
+/-- Shodasottari default agreement (seedStar 8, seedPos 0). -/
+theorem lordPosOfNakSeedGen_shodasottari (nak : Nat) :
+    lordPosOfNakSeedGen 8 8 0 nak = shodasottariLordPos nak := by
+  unfold lordPosOfNakSeedGen shodasottariLordPos
+  omega
+
+/-- Dwadasottari default agreement (seedStar 27, seedPos 0, reverse). -/
+theorem lordPosOfNakSeedGenRev_dwadasottari (nak : Nat) :
+    lordPosOfNakSeedGenRev 8 27 0 nak = dwadasottariLordPos nak := by
+  unfold lordPosOfNakSeedGenRev dwadasottariLordPos
+  omega
+
+/-- Panchottari default agreement (seedStar 17, seedPos 0). -/
+theorem lordPosOfNakSeedGen_panchottari (nak : Nat) :
+    lordPosOfNakSeedGen 7 17 0 nak = panchottariLordPos nak := by
+  unfold lordPosOfNakSeedGen panchottariLordPos
+  omega
+
+/-- Chathuraaseethi default agreement (seedStar 15, seedPos 0). -/
+theorem lordPosOfNakSeedGen_chathuraaseethi (nak : Nat) :
+    lordPosOfNakSeedGen 7 15 0 nak = chathuraaseethiLordPos nak := by
+  unfold lordPosOfNakSeedGen chathuraaseethiLordPos
+  omega
+
+/-- Sataatbika default agreement (seedStar 27, seedPos 0). -/
+theorem lordPosOfNakSeedGen_sataatbika (nak : Nat) :
+    lordPosOfNakSeedGen 7 27 0 nak = sataatbikaLordPos nak := by
+  unfold lordPosOfNakSeedGen sataatbikaLordPos
+  omega
+
+/-- Dwisatpathi default agreement (seedStar 19, seedPos 0). -/
+theorem lordPosOfNakSeedGen_dwisatpathi (nak : Nat) :
+    lordPosOfNakSeedGen 8 19 0 nak = dwisatpathiLordPos nak := by
+  unfold lordPosOfNakSeedGen dwisatpathiLordPos
+  omega
+
+/-- Shattrimsa default agreement (seedStar 22, seedPos 0 = Moon). -/
+theorem lordPosOfNakSeedGen_shattrimsa (nak : Nat) :
+    lordPosOfNakSeedGen 8 22 0 nak = shattrimsaLordPos nak := by
+  unfold lordPosOfNakSeedGen shattrimsaLordPos
+  omega
+
+/-- Yogini default agreement (seedStar 1, seedPos 3 = Mars at star 1)
+on the nakshatra domain `nak < 27`. -/
+theorem lordPosOfNakSeedGen_yogini {nak : Nat} (h : nak < 27) :
+    lordPosOfNakSeedGen 8 1 3 nak = yoginiLordPos nak := by
+  unfold lordPosOfNakSeedGen yoginiLordPos
+  omega
+
+/-- Ashtottari rotated segment start label (mod 28) by cycle
+position: cumulative starts 0,4,7,11,14,17,20,25 (Python
+`_get_dhasa_dict` chain in mod-28 label arithmetic). -/
+def ashtottariSegStart28 (seedStar lordPos : Nat) : Nat :=
+  (seedStar + (match lordPos % 8 with
+    | 0 => 0
+    | 1 => 4
+    | 2 => 7
+    | 3 => 11
+    | 4 => 14
+    | 5 => 17
+    | 6 => 20
+    | _ => 25)) % 28
+
+/-- Ashtottari rotated segment end label (mod 28) by cycle
+position: cumulative ends 3,6,10,13,16,19,24,27 (Rahu end offset
+24 = start 20 + 4, the mod-28 image of Python's -24 diff). -/
+def ashtottariSegEnd28 (seedStar lordPos : Nat) : Nat :=
+  (seedStar + (match lordPos % 8 with
+    | 0 => 3
+    | 1 => 6
+    | 2 => 10
+    | 3 => 13
+    | 4 => 16
+    | 5 => 19
+    | 6 => 24
+    | _ => 27)) % 28
+
+/-- Ashtottari lord-cycle position under a generalized seed star,
+mirroring Python `_get_dhasa_dict(seedStar)` + `ashtottari_adhipathi`
+lookup exactly: first segment (cycle order) whose cyclic mod-28
+label interval contains the birth star label `nak + 1`. -/
+def ashtottariLordPosSeed (seedStar nak : Nat) : Nat :=
+  if ((nak + 1 + 28 - ashtottariSegStart28 seedStar 0) % 28) <=
+      ((ashtottariSegEnd28 seedStar 0 + 28 - ashtottariSegStart28 seedStar 0) % 28) then 0
+  else if ((nak + 1 + 28 - ashtottariSegStart28 seedStar 1) % 28) <=
+      ((ashtottariSegEnd28 seedStar 1 + 28 - ashtottariSegStart28 seedStar 1) % 28) then 1
+  else if ((nak + 1 + 28 - ashtottariSegStart28 seedStar 2) % 28) <=
+      ((ashtottariSegEnd28 seedStar 2 + 28 - ashtottariSegStart28 seedStar 2) % 28) then 2
+  else if ((nak + 1 + 28 - ashtottariSegStart28 seedStar 3) % 28) <=
+      ((ashtottariSegEnd28 seedStar 3 + 28 - ashtottariSegStart28 seedStar 3) % 28) then 3
+  else if ((nak + 1 + 28 - ashtottariSegStart28 seedStar 4) % 28) <=
+      ((ashtottariSegEnd28 seedStar 4 + 28 - ashtottariSegStart28 seedStar 4) % 28) then 4
+  else if ((nak + 1 + 28 - ashtottariSegStart28 seedStar 5) % 28) <=
+      ((ashtottariSegEnd28 seedStar 5 + 28 - ashtottariSegStart28 seedStar 5) % 28) then 5
+  else if ((nak + 1 + 28 - ashtottariSegStart28 seedStar 6) % 28) <=
+      ((ashtottariSegEnd28 seedStar 6 + 28 - ashtottariSegStart28 seedStar 6) % 28) then 6
+  else 7
+
+theorem ashtottariLordPosSeed_lt_8 (seedStar nak : Nat) :
+    ashtottariLordPosSeed seedStar nak < 8 := by
+  unfold ashtottariLordPosSeed
+  by_cases h0 : ((nak + 1 + 28 - ashtottariSegStart28 seedStar 0) % 28) <=
+      ((ashtottariSegEnd28 seedStar 0 + 28 - ashtottariSegStart28 seedStar 0) % 28)
+  · rw [ite_eq_left h0]; omega
+  · by_cases h1 : ((nak + 1 + 28 - ashtottariSegStart28 seedStar 1) % 28) <=
+        ((ashtottariSegEnd28 seedStar 1 + 28 - ashtottariSegStart28 seedStar 1) % 28)
+    · rw [ite_eq_right h0, ite_eq_left h1]; omega
+    · by_cases h2 : ((nak + 1 + 28 - ashtottariSegStart28 seedStar 2) % 28) <=
+          ((ashtottariSegEnd28 seedStar 2 + 28 - ashtottariSegStart28 seedStar 2) % 28)
+      · rw [ite_eq_right h0, ite_eq_right h1, ite_eq_left h2]; omega
+      · by_cases h3 : ((nak + 1 + 28 - ashtottariSegStart28 seedStar 3) % 28) <=
+            ((ashtottariSegEnd28 seedStar 3 + 28 - ashtottariSegStart28 seedStar 3) % 28)
+        · rw [ite_eq_right h0, ite_eq_right h1, ite_eq_right h2, ite_eq_left h3]; omega
+        · by_cases h4 : ((nak + 1 + 28 - ashtottariSegStart28 seedStar 4) % 28) <=
+              ((ashtottariSegEnd28 seedStar 4 + 28 - ashtottariSegStart28 seedStar 4) % 28)
+          · rw [ite_eq_right h0, ite_eq_right h1, ite_eq_right h2, ite_eq_right h3,
+              ite_eq_left h4]; omega
+          · by_cases h5 : ((nak + 1 + 28 - ashtottariSegStart28 seedStar 5) % 28) <=
+                ((ashtottariSegEnd28 seedStar 5 + 28 - ashtottariSegStart28 seedStar 5) % 28)
+            · rw [ite_eq_right h0, ite_eq_right h1, ite_eq_right h2, ite_eq_right h3,
+                ite_eq_right h4, ite_eq_left h5]; omega
+            · by_cases h6 : ((nak + 1 + 28 - ashtottariSegStart28 seedStar 6) % 28) <=
+                  ((ashtottariSegEnd28 seedStar 6 + 28 - ashtottariSegStart28 seedStar 6) % 28)
+              · rw [ite_eq_right h0, ite_eq_right h1, ite_eq_right h2, ite_eq_right h3,
+                  ite_eq_right h4, ite_eq_right h5, ite_eq_left h6]; omega
+              · rw [ite_eq_right h0, ite_eq_right h1, ite_eq_right h2, ite_eq_right h3,
+                  ite_eq_right h4, ite_eq_right h5, ite_eq_right h6]; omega
+
+/-- Ashtottari default-seed agreement (seedStar = 6 is the Rust and
+Python default) on the nakshatra domain `nak < 27`. -/
+theorem ashtottariLordPosSeed_default {nak : Nat} (h : nak < 27) :
+    ashtottariLordPosSeed 6 nak = ashtottariLordPos nak := by
+  have hk : nak = 0 ∨ nak = 1 ∨ nak = 2 ∨ nak = 3 ∨ nak = 4 ∨ nak = 5 ∨ nak = 6 ∨
+      nak = 7 ∨ nak = 8 ∨ nak = 9 ∨ nak = 10 ∨ nak = 11 ∨ nak = 12 ∨ nak = 13 ∨
+      nak = 14 ∨ nak = 15 ∨ nak = 16 ∨ nak = 17 ∨ nak = 18 ∨ nak = 19 ∨ nak = 20 ∨
+      nak = 21 ∨ nak = 22 ∨ nak = 23 ∨ nak = 24 ∨ nak = 25 ∨ nak = 26 := by
+    omega
+  rcases hk with hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk |
+    hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk <;>
+    rw [hk] <;> decide
+
+/-- Shastihayani rotated segment start label (mod 28) by cycle
+position: cumulative block starts 0,3,7,10,14,17,21,24 (Python
+block walk from the seed star in mod-28 label arithmetic). -/
+def shastihayaniSegStart28 (seedStar lordPos : Nat) : Nat :=
+  (seedStar + (match lordPos % 8 with
+    | 0 => 0
+    | 1 => 3
+    | 2 => 7
+    | 3 => 10
+    | 4 => 14
+    | 5 => 17
+    | 6 => 21
+    | _ => 24)) % 28
+
+/-- Shastihayani rotated segment end label (mod 28) by cycle
+position: cumulative block ends 2,6,9,13,16,20,23,27. -/
+def shastihayaniSegEnd28 (seedStar lordPos : Nat) : Nat :=
+  (seedStar + (match lordPos % 8 with
+    | 0 => 2
+    | 1 => 6
+    | 2 => 9
+    | 3 => 13
+    | 4 => 16
+    | 5 => 20
+    | 6 => 23
+    | _ => 27)) % 28
+
+/-- Shastihayani lord-cycle position under a generalized seed star,
+mirroring the Python mod-28 block walk from `seedStar` exactly:
+first block (cycle order) whose cyclic mod-28 label interval
+contains the birth star label `nak + 1`. -/
+def shastihayaniLordPosSeed (seedStar nak : Nat) : Nat :=
+  if ((nak + 1 + 28 - shastihayaniSegStart28 seedStar 0) % 28) <=
+      ((shastihayaniSegEnd28 seedStar 0 + 28 - shastihayaniSegStart28 seedStar 0) % 28) then 0
+  else if ((nak + 1 + 28 - shastihayaniSegStart28 seedStar 1) % 28) <=
+      ((shastihayaniSegEnd28 seedStar 1 + 28 - shastihayaniSegStart28 seedStar 1) % 28) then 1
+  else if ((nak + 1 + 28 - shastihayaniSegStart28 seedStar 2) % 28) <=
+      ((shastihayaniSegEnd28 seedStar 2 + 28 - shastihayaniSegStart28 seedStar 2) % 28) then 2
+  else if ((nak + 1 + 28 - shastihayaniSegStart28 seedStar 3) % 28) <=
+      ((shastihayaniSegEnd28 seedStar 3 + 28 - shastihayaniSegStart28 seedStar 3) % 28) then 3
+  else if ((nak + 1 + 28 - shastihayaniSegStart28 seedStar 4) % 28) <=
+      ((shastihayaniSegEnd28 seedStar 4 + 28 - shastihayaniSegStart28 seedStar 4) % 28) then 4
+  else if ((nak + 1 + 28 - shastihayaniSegStart28 seedStar 5) % 28) <=
+      ((shastihayaniSegEnd28 seedStar 5 + 28 - shastihayaniSegStart28 seedStar 5) % 28) then 5
+  else if ((nak + 1 + 28 - shastihayaniSegStart28 seedStar 6) % 28) <=
+      ((shastihayaniSegEnd28 seedStar 6 + 28 - shastihayaniSegStart28 seedStar 6) % 28) then 6
+  else 7
+
+theorem shastihayaniLordPosSeed_lt_8 (seedStar nak : Nat) :
+    shastihayaniLordPosSeed seedStar nak < 8 := by
+  unfold shastihayaniLordPosSeed
+  by_cases h0 : ((nak + 1 + 28 - shastihayaniSegStart28 seedStar 0) % 28) <=
+      ((shastihayaniSegEnd28 seedStar 0 + 28 - shastihayaniSegStart28 seedStar 0) % 28)
+  · rw [ite_eq_left h0]; omega
+  · by_cases h1 : ((nak + 1 + 28 - shastihayaniSegStart28 seedStar 1) % 28) <=
+        ((shastihayaniSegEnd28 seedStar 1 + 28 - shastihayaniSegStart28 seedStar 1) % 28)
+    · rw [ite_eq_right h0, ite_eq_left h1]; omega
+    · by_cases h2 : ((nak + 1 + 28 - shastihayaniSegStart28 seedStar 2) % 28) <=
+          ((shastihayaniSegEnd28 seedStar 2 + 28 - shastihayaniSegStart28 seedStar 2) % 28)
+      · rw [ite_eq_right h0, ite_eq_right h1, ite_eq_left h2]; omega
+      · by_cases h3 : ((nak + 1 + 28 - shastihayaniSegStart28 seedStar 3) % 28) <=
+            ((shastihayaniSegEnd28 seedStar 3 + 28 - shastihayaniSegStart28 seedStar 3) % 28)
+        · rw [ite_eq_right h0, ite_eq_right h1, ite_eq_right h2, ite_eq_left h3]; omega
+        · by_cases h4 : ((nak + 1 + 28 - shastihayaniSegStart28 seedStar 4) % 28) <=
+              ((shastihayaniSegEnd28 seedStar 4 + 28 - shastihayaniSegStart28 seedStar 4) % 28)
+          · rw [ite_eq_right h0, ite_eq_right h1, ite_eq_right h2, ite_eq_right h3,
+              ite_eq_left h4]; omega
+          · by_cases h5 : ((nak + 1 + 28 - shastihayaniSegStart28 seedStar 5) % 28) <=
+                ((shastihayaniSegEnd28 seedStar 5 + 28 - shastihayaniSegStart28 seedStar 5) % 28)
+            · rw [ite_eq_right h0, ite_eq_right h1, ite_eq_right h2, ite_eq_right h3,
+                ite_eq_right h4, ite_eq_left h5]; omega
+            · by_cases h6 : ((nak + 1 + 28 - shastihayaniSegStart28 seedStar 6) % 28) <=
+                  ((shastihayaniSegEnd28 seedStar 6 + 28 - shastihayaniSegStart28 seedStar 6) % 28)
+              · rw [ite_eq_right h0, ite_eq_right h1, ite_eq_right h2, ite_eq_right h3,
+                  ite_eq_right h4, ite_eq_right h5, ite_eq_left h6]; omega
+              · rw [ite_eq_right h0, ite_eq_right h1, ite_eq_right h2, ite_eq_right h3,
+                  ite_eq_right h4, ite_eq_right h5, ite_eq_right h6]; omega
+
+/-- Shastihayani default-seed agreement (seedStar = 1 is the Rust
+and Python default) on the nakshatra domain `nak < 27`. -/
+theorem shastihayaniLordPosSeed_default {nak : Nat} (h : nak < 27) :
+    shastihayaniLordPosSeed 1 nak = shastihayaniLordPos nak := by
+  have hk : nak = 0 ∨ nak = 1 ∨ nak = 2 ∨ nak = 3 ∨ nak = 4 ∨ nak = 5 ∨ nak = 6 ∨
+      nak = 7 ∨ nak = 8 ∨ nak = 9 ∨ nak = 10 ∨ nak = 11 ∨ nak = 12 ∨ nak = 13 ∨
+      nak = 14 ∨ nak = 15 ∨ nak = 16 ∨ nak = 17 ∨ nak = 18 ∨ nak = 19 ∨ nak = 20 ∨
+      nak = 21 ∨ nak = 22 ∨ nak = 23 ∨ nak = 24 ∨ nak = 25 ∨ nak = 26 := by
+    omega
+  rcases hk with hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk |
+    hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk <;>
+    rw [hk] <;> decide
+
+/-! Concrete generalized-seed checks cross-verified against the
+Python oracle walks (py -3.11): Dwadasottari reverse seed 1, Shattrimsa
+seed 1 at Delhi nakshatra, Yogini affine seed 2, and the mod-28
+segment rotations (Ashtottari seed 1 star 25 lands in Rahu under the
+Python %28 quirk, where a clean mod-27 rotation would give Venus). -/
+
+example : dwadasottariLordId (lordPosOfNakSeedGenRev 8 1 0 0) = 0 := by decide
+example : shattrimsaLordId (lordPosOfNakSeedGen 8 1 0 23) = 7 := by decide
+example : lordPosOfNakSeedGen 8 2 3 0 = 5 := by decide
+example : ashtottariLordPosSeed 1 0 = 0 := by decide
+example : ashtottariLordPosSeed 1 24 = 6 := by decide
+example : ashtottariLordPosSeed 27 0 = 0 := by decide
+example : ashtottariLordPosSeed 6 23 = 5 := by decide
+example : shastihayaniLordPosSeed 5 0 = 7 := by decide
+example : shastihayaniLordPosSeed 1 23 = 6 := by decide
+
+#eval (lordPosOfNakSeedGenRev 8 1 0 0, lordPosOfNakSeedGen 8 1 0 23,
+  lordPosOfNakSeedGen 8 2 3 0, ashtottariLordPosSeed 1 24, shastihayaniLordPosSeed 5 0)
+
+end LeanSpec

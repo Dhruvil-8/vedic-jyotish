@@ -1,0 +1,1130 @@
+{
+  "generated_by": "gen_ashtakavarga_vectors.py",
+  "oracle": "D:\\Astrology\\PyJHora-HF-Space\\app\\service.py (_ashtakavarga_block via chart_core/_positions_list, Lahiri/Mean)",
+  "profile": {
+    "ayanamsa": "Lahiri",
+    "node_type": "Mean"
+  },
+  "samples": [
+    {
+      "label": "Delhi-1990",
+      "birth": {
+        "date": "01/01/1990",
+        "time": "12:34:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "house_list": [
+        "",
+        "",
+        "4",
+        "8",
+        "",
+        "",
+        "",
+        "2",
+        "06",
+        "357",
+        "1",
+        "L"
+      ],
+      "lagna_sign": "Pi",
+      "ashtakavarga": {
+        "bav": {
+          "Sun": {
+            "Ar": 2,
+            "Ta": 3,
+            "Ge": 6,
+            "Cn": 5,
+            "Le": 4,
+            "Vi": 4,
+            "Li": 4,
+            "Sc": 4,
+            "Sg": 7,
+            "Cp": 3,
+            "Aq": 3,
+            "Pi": 3
+          },
+          "Moon": {
+            "Ar": 6,
+            "Ta": 5,
+            "Ge": 2,
+            "Cn": 5,
+            "Le": 4,
+            "Vi": 4,
+            "Li": 5,
+            "Sc": 3,
+            "Sg": 4,
+            "Cp": 4,
+            "Aq": 3,
+            "Pi": 4
+          },
+          "Mars": {
+            "Ar": 3,
+            "Ta": 5,
+            "Ge": 4,
+            "Cn": 2,
+            "Le": 4,
+            "Vi": 3,
+            "Li": 2,
+            "Sc": 4,
+            "Sg": 5,
+            "Cp": 1,
+            "Aq": 2,
+            "Pi": 4
+          },
+          "Mercury": {
+            "Ar": 4,
+            "Ta": 6,
+            "Ge": 4,
+            "Cn": 3,
+            "Le": 5,
+            "Vi": 5,
+            "Li": 4,
+            "Sc": 6,
+            "Sg": 5,
+            "Cp": 5,
+            "Aq": 2,
+            "Pi": 5
+          },
+          "Jupiter": {
+            "Ar": 4,
+            "Ta": 4,
+            "Ge": 7,
+            "Cn": 3,
+            "Le": 5,
+            "Vi": 6,
+            "Li": 4,
+            "Sc": 5,
+            "Sg": 5,
+            "Cp": 4,
+            "Aq": 5,
+            "Pi": 4
+          },
+          "Venus": {
+            "Ar": 6,
+            "Ta": 4,
+            "Ge": 3,
+            "Cn": 4,
+            "Le": 2,
+            "Vi": 5,
+            "Li": 7,
+            "Sc": 4,
+            "Sg": 1,
+            "Cp": 5,
+            "Aq": 5,
+            "Pi": 6
+          },
+          "Saturn": {
+            "Ar": 4,
+            "Ta": 3,
+            "Ge": 4,
+            "Cn": 2,
+            "Le": 3,
+            "Vi": 3,
+            "Li": 5,
+            "Sc": 3,
+            "Sg": 5,
+            "Cp": 3,
+            "Aq": 1,
+            "Pi": 3
+          }
+        },
+        "sav": {
+          "Ar": 29,
+          "Ta": 30,
+          "Ge": 30,
+          "Cn": 24,
+          "Le": 27,
+          "Vi": 30,
+          "Li": 31,
+          "Sc": 29,
+          "Sg": 32,
+          "Cp": 25,
+          "Aq": 21,
+          "Pi": 29
+        },
+        "sav_total": 337,
+        "sodhana_pindas": {
+          "Sun": {
+            "rasi_pinda": 112,
+            "graha_pinda": 88,
+            "sodhya_pinda": 200
+          },
+          "Moon": {
+            "rasi_pinda": 62,
+            "graha_pinda": 5,
+            "sodhya_pinda": 67
+          },
+          "Mars": {
+            "rasi_pinda": 124,
+            "graha_pinda": 56,
+            "sodhya_pinda": 180
+          },
+          "Mercury": {
+            "rasi_pinda": 100,
+            "graha_pinda": 54,
+            "sodhya_pinda": 154
+          },
+          "Jupiter": {
+            "rasi_pinda": 82,
+            "graha_pinda": 61,
+            "sodhya_pinda": 143
+          },
+          "Venus": {
+            "rasi_pinda": 129,
+            "graha_pinda": 22,
+            "sodhya_pinda": 151
+          },
+          "Saturn": {
+            "rasi_pinda": 90,
+            "graha_pinda": 58,
+            "sodhya_pinda": 148
+          }
+        },
+        "sodhita_bav": {
+          "Sun": {
+            "Ar": 0,
+            "Ta": 0,
+            "Ge": 3,
+            "Cn": 2,
+            "Le": 2,
+            "Vi": 0,
+            "Li": 1,
+            "Sc": 1,
+            "Sg": 5,
+            "Cp": 0,
+            "Aq": 0,
+            "Pi": 0
+          },
+          "Moon": {
+            "Ar": 2,
+            "Ta": 1,
+            "Ge": 0,
+            "Cn": 2,
+            "Le": 0,
+            "Vi": 0,
+            "Li": 1,
+            "Sc": 0,
+            "Sg": 0,
+            "Cp": 0,
+            "Aq": 1,
+            "Pi": 1
+          },
+          "Mars": {
+            "Ar": 0,
+            "Ta": 4,
+            "Ge": 2,
+            "Cn": 0,
+            "Le": 1,
+            "Vi": 0,
+            "Li": 0,
+            "Sc": 2,
+            "Sg": 2,
+            "Cp": 0,
+            "Aq": 0,
+            "Pi": 2
+          },
+          "Mercury": {
+            "Ar": 0,
+            "Ta": 1,
+            "Ge": 2,
+            "Cn": 0,
+            "Le": 1,
+            "Vi": 0,
+            "Li": 1,
+            "Sc": 3,
+            "Sg": 1,
+            "Cp": 0,
+            "Aq": 0,
+            "Pi": 2
+          },
+          "Jupiter": {
+            "Ar": 0,
+            "Ta": 0,
+            "Ge": 3,
+            "Cn": 0,
+            "Le": 1,
+            "Vi": 0,
+            "Li": 0,
+            "Sc": 2,
+            "Sg": 1,
+            "Cp": 0,
+            "Aq": 1,
+            "Pi": 1
+          },
+          "Venus": {
+            "Ar": 5,
+            "Ta": 0,
+            "Ge": 0,
+            "Cn": 0,
+            "Le": 1,
+            "Vi": 1,
+            "Li": 4,
+            "Sc": 0,
+            "Sg": 0,
+            "Cp": 1,
+            "Aq": 2,
+            "Pi": 2
+          },
+          "Saturn": {
+            "Ar": 0,
+            "Ta": 0,
+            "Ge": 3,
+            "Cn": 0,
+            "Le": 0,
+            "Vi": 0,
+            "Li": 4,
+            "Sc": 1,
+            "Sg": 2,
+            "Cp": 0,
+            "Aq": 0,
+            "Pi": 1
+          }
+        }
+      }
+    },
+    {
+      "label": "Mumbai-2000",
+      "birth": {
+        "date": "29/02/2000",
+        "time": "23:59:00",
+        "lat": 19.076,
+        "lon": 72.8777,
+        "timezone_offset_hours": 5.5,
+        "city": "Mumbai"
+      },
+      "house_list": [
+        "46",
+        "",
+        "",
+        "7",
+        "",
+        "",
+        "",
+        "L",
+        "1",
+        "58",
+        "03",
+        "2"
+      ],
+      "lagna_sign": "Sc",
+      "ashtakavarga": {
+        "bav": {
+          "Sun": {
+            "Ar": 4,
+            "Ta": 3,
+            "Ge": 3,
+            "Cn": 3,
+            "Le": 3,
+            "Vi": 5,
+            "Li": 6,
+            "Sc": 4,
+            "Sg": 6,
+            "Cp": 4,
+            "Aq": 5,
+            "Pi": 2
+          },
+          "Moon": {
+            "Ar": 6,
+            "Ta": 5,
+            "Ge": 3,
+            "Cn": 4,
+            "Le": 6,
+            "Vi": 6,
+            "Li": 3,
+            "Sc": 4,
+            "Sg": 4,
+            "Cp": 3,
+            "Aq": 4,
+            "Pi": 1
+          },
+          "Mars": {
+            "Ar": 5,
+            "Ta": 1,
+            "Ge": 4,
+            "Cn": 3,
+            "Le": 2,
+            "Vi": 3,
+            "Li": 3,
+            "Sc": 4,
+            "Sg": 5,
+            "Cp": 4,
+            "Aq": 3,
+            "Pi": 2
+          },
+          "Mercury": {
+            "Ar": 5,
+            "Ta": 3,
+            "Ge": 4,
+            "Cn": 4,
+            "Le": 2,
+            "Vi": 5,
+            "Li": 5,
+            "Sc": 6,
+            "Sg": 5,
+            "Cp": 6,
+            "Aq": 5,
+            "Pi": 4
+          },
+          "Jupiter": {
+            "Ar": 5,
+            "Ta": 5,
+            "Ge": 6,
+            "Cn": 3,
+            "Le": 4,
+            "Vi": 5,
+            "Li": 6,
+            "Sc": 5,
+            "Sg": 4,
+            "Cp": 3,
+            "Aq": 5,
+            "Pi": 5
+          },
+          "Venus": {
+            "Ar": 3,
+            "Ta": 2,
+            "Ge": 4,
+            "Cn": 4,
+            "Le": 5,
+            "Vi": 3,
+            "Li": 3,
+            "Sc": 6,
+            "Sg": 6,
+            "Cp": 7,
+            "Aq": 6,
+            "Pi": 3
+          },
+          "Saturn": {
+            "Ar": 1,
+            "Ta": 3,
+            "Ge": 2,
+            "Cn": 2,
+            "Le": 5,
+            "Vi": 5,
+            "Li": 2,
+            "Sc": 4,
+            "Sg": 4,
+            "Cp": 3,
+            "Aq": 6,
+            "Pi": 2
+          }
+        },
+        "sav": {
+          "Ar": 29,
+          "Ta": 22,
+          "Ge": 26,
+          "Cn": 23,
+          "Le": 27,
+          "Vi": 32,
+          "Li": 28,
+          "Sc": 33,
+          "Sg": 34,
+          "Cp": 30,
+          "Aq": 34,
+          "Pi": 19
+        },
+        "sav_total": 337,
+        "sodhana_pindas": {
+          "Sun": {
+            "rasi_pinda": 112,
+            "graha_pinda": 57,
+            "sodhya_pinda": 169
+          },
+          "Moon": {
+            "rasi_pinda": 116,
+            "graha_pinda": 40,
+            "sodhya_pinda": 156
+          },
+          "Mars": {
+            "rasi_pinda": 96,
+            "graha_pinda": 81,
+            "sodhya_pinda": 177
+          },
+          "Mercury": {
+            "rasi_pinda": 107,
+            "graha_pinda": 91,
+            "sodhya_pinda": 198
+          },
+          "Jupiter": {
+            "rasi_pinda": 77,
+            "graha_pinda": 31,
+            "sodhya_pinda": 108
+          },
+          "Venus": {
+            "rasi_pinda": 133,
+            "graha_pinda": 80,
+            "sodhya_pinda": 213
+          },
+          "Saturn": {
+            "rasi_pinda": 137,
+            "graha_pinda": 55,
+            "sodhya_pinda": 192
+          }
+        },
+        "sodhita_bav": {
+          "Sun": {
+            "Ar": 1,
+            "Ta": 0,
+            "Ge": 0,
+            "Cn": 1,
+            "Le": 0,
+            "Vi": 2,
+            "Li": 3,
+            "Sc": 2,
+            "Sg": 3,
+            "Cp": 1,
+            "Aq": 2,
+            "Pi": 0
+          },
+          "Moon": {
+            "Ar": 2,
+            "Ta": 2,
+            "Ge": 0,
+            "Cn": 3,
+            "Le": 2,
+            "Vi": 3,
+            "Li": 0,
+            "Sc": 3,
+            "Sg": 0,
+            "Cp": 0,
+            "Aq": 1,
+            "Pi": 0
+          },
+          "Mars": {
+            "Ar": 3,
+            "Ta": 0,
+            "Ge": 1,
+            "Cn": 1,
+            "Le": 0,
+            "Vi": 1,
+            "Li": 0,
+            "Sc": 2,
+            "Sg": 3,
+            "Cp": 3,
+            "Aq": 0,
+            "Pi": 0
+          },
+          "Mercury": {
+            "Ar": 3,
+            "Ta": 0,
+            "Ge": 0,
+            "Cn": 0,
+            "Le": 0,
+            "Vi": 2,
+            "Li": 1,
+            "Sc": 2,
+            "Sg": 3,
+            "Cp": 3,
+            "Aq": 1,
+            "Pi": 0
+          },
+          "Jupiter": {
+            "Ar": 1,
+            "Ta": 1,
+            "Ge": 1,
+            "Cn": 0,
+            "Le": 0,
+            "Vi": 1,
+            "Li": 1,
+            "Sc": 2,
+            "Sg": 0,
+            "Cp": 0,
+            "Aq": 0,
+            "Pi": 2
+          },
+          "Venus": {
+            "Ar": 0,
+            "Ta": 0,
+            "Ge": 0,
+            "Cn": 1,
+            "Le": 2,
+            "Vi": 0,
+            "Li": 0,
+            "Sc": 3,
+            "Sg": 3,
+            "Cp": 5,
+            "Aq": 3,
+            "Pi": 0
+          },
+          "Saturn": {
+            "Ar": 0,
+            "Ta": 0,
+            "Ge": 0,
+            "Cn": 0,
+            "Le": 4,
+            "Vi": 2,
+            "Li": 0,
+            "Sc": 2,
+            "Sg": 3,
+            "Cp": 0,
+            "Aq": 4,
+            "Pi": 0
+          }
+        }
+      }
+    },
+    {
+      "label": "Sydney-2025",
+      "birth": {
+        "date": "31/12/2025",
+        "time": "18:45:00",
+        "lat": -33.8688,
+        "lon": 151.2093,
+        "timezone_offset_hours": 11,
+        "city": "Sydney"
+      },
+      "house_list": [
+        "",
+        "1L",
+        "4",
+        "",
+        "8",
+        "",
+        "",
+        "",
+        "0235",
+        "",
+        "7",
+        "6"
+      ],
+      "lagna_sign": "Ta",
+      "ashtakavarga": {
+        "bav": {
+          "Sun": {
+            "Ar": 4,
+            "Ta": 2,
+            "Ge": 4,
+            "Cn": 4,
+            "Le": 4,
+            "Vi": 4,
+            "Li": 7,
+            "Sc": 4,
+            "Sg": 3,
+            "Cp": 3,
+            "Aq": 4,
+            "Pi": 5
+          },
+          "Moon": {
+            "Ar": 4,
+            "Ta": 4,
+            "Ge": 4,
+            "Cn": 6,
+            "Le": 2,
+            "Vi": 5,
+            "Li": 6,
+            "Sc": 1,
+            "Sg": 2,
+            "Cp": 4,
+            "Aq": 6,
+            "Pi": 5
+          },
+          "Mars": {
+            "Ar": 3,
+            "Ta": 5,
+            "Ge": 2,
+            "Cn": 4,
+            "Le": 0,
+            "Vi": 3,
+            "Li": 7,
+            "Sc": 3,
+            "Sg": 2,
+            "Cp": 2,
+            "Aq": 3,
+            "Pi": 5
+          },
+          "Mercury": {
+            "Ar": 5,
+            "Ta": 4,
+            "Ge": 4,
+            "Cn": 2,
+            "Le": 6,
+            "Vi": 3,
+            "Li": 7,
+            "Sc": 4,
+            "Sg": 6,
+            "Cp": 4,
+            "Aq": 4,
+            "Pi": 5
+          },
+          "Jupiter": {
+            "Ar": 3,
+            "Ta": 4,
+            "Ge": 5,
+            "Cn": 4,
+            "Le": 6,
+            "Vi": 7,
+            "Li": 5,
+            "Sc": 2,
+            "Sg": 4,
+            "Cp": 7,
+            "Aq": 3,
+            "Pi": 6
+          },
+          "Venus": {
+            "Ar": 4,
+            "Ta": 5,
+            "Ge": 3,
+            "Cn": 5,
+            "Le": 5,
+            "Vi": 3,
+            "Li": 6,
+            "Sc": 3,
+            "Sg": 4,
+            "Cp": 5,
+            "Aq": 4,
+            "Pi": 5
+          },
+          "Saturn": {
+            "Ar": 2,
+            "Ta": 6,
+            "Ge": 1,
+            "Cn": 5,
+            "Le": 3,
+            "Vi": 3,
+            "Li": 7,
+            "Sc": 4,
+            "Sg": 1,
+            "Cp": 2,
+            "Aq": 2,
+            "Pi": 3
+          }
+        },
+        "sav": {
+          "Ar": 25,
+          "Ta": 30,
+          "Ge": 23,
+          "Cn": 30,
+          "Le": 26,
+          "Vi": 28,
+          "Li": 45,
+          "Sc": 21,
+          "Sg": 22,
+          "Cp": 27,
+          "Aq": 26,
+          "Pi": 34
+        },
+        "sav_total": 337,
+        "sodhana_pindas": {
+          "Sun": {
+            "rasi_pinda": 65,
+            "graha_pinda": 5,
+            "sodhya_pinda": 70
+          },
+          "Moon": {
+            "rasi_pinda": 123,
+            "graha_pinda": 20,
+            "sodhya_pinda": 143
+          },
+          "Mars": {
+            "rasi_pinda": 134,
+            "graha_pinda": 75,
+            "sodhya_pinda": 209
+          },
+          "Mercury": {
+            "rasi_pinda": 93,
+            "graha_pinda": 45,
+            "sodhya_pinda": 138
+          },
+          "Jupiter": {
+            "rasi_pinda": 150,
+            "graha_pinda": 65,
+            "sodhya_pinda": 215
+          },
+          "Venus": {
+            "rasi_pinda": 92,
+            "graha_pinda": 20,
+            "sodhya_pinda": 112
+          },
+          "Saturn": {
+            "rasi_pinda": 112,
+            "graha_pinda": 20,
+            "sodhya_pinda": 132
+          }
+        },
+        "sodhita_bav": {
+          "Sun": {
+            "Ar": 1,
+            "Ta": 0,
+            "Ge": 0,
+            "Cn": 0,
+            "Le": 1,
+            "Vi": 2,
+            "Li": 3,
+            "Sc": 0,
+            "Sg": 0,
+            "Cp": 1,
+            "Aq": 0,
+            "Pi": 1
+          },
+          "Moon": {
+            "Ar": 2,
+            "Ta": 0,
+            "Ge": 0,
+            "Cn": 5,
+            "Le": 0,
+            "Vi": 1,
+            "Li": 2,
+            "Sc": 0,
+            "Sg": 0,
+            "Cp": 0,
+            "Aq": 2,
+            "Pi": 4
+          },
+          "Mars": {
+            "Ar": 3,
+            "Ta": 3,
+            "Ge": 0,
+            "Cn": 1,
+            "Le": 0,
+            "Vi": 1,
+            "Li": 3,
+            "Sc": 0,
+            "Sg": 2,
+            "Cp": 0,
+            "Aq": 1,
+            "Pi": 2
+          },
+          "Mercury": {
+            "Ar": 0,
+            "Ta": 1,
+            "Ge": 0,
+            "Cn": 0,
+            "Le": 1,
+            "Vi": 0,
+            "Li": 1,
+            "Sc": 2,
+            "Sg": 1,
+            "Cp": 1,
+            "Aq": 0,
+            "Pi": 3
+          },
+          "Jupiter": {
+            "Ar": 0,
+            "Ta": 0,
+            "Ge": 2,
+            "Cn": 2,
+            "Le": 3,
+            "Vi": 2,
+            "Li": 2,
+            "Sc": 0,
+            "Sg": 1,
+            "Cp": 3,
+            "Aq": 0,
+            "Pi": 4
+          },
+          "Venus": {
+            "Ar": 0,
+            "Ta": 2,
+            "Ge": 0,
+            "Cn": 2,
+            "Le": 1,
+            "Vi": 0,
+            "Li": 2,
+            "Sc": 0,
+            "Sg": 0,
+            "Cp": 1,
+            "Aq": 1,
+            "Pi": 2
+          },
+          "Saturn": {
+            "Ar": 0,
+            "Ta": 4,
+            "Ge": 0,
+            "Cn": 2,
+            "Le": 2,
+            "Vi": 1,
+            "Li": 4,
+            "Sc": 0,
+            "Sg": 0,
+            "Cp": 0,
+            "Aq": 1,
+            "Pi": 0
+          }
+        }
+      }
+    },
+    {
+      "label": "Tokyo-1980",
+      "birth": {
+        "date": "15/11/1980",
+        "time": "08:20:00",
+        "lat": 35.6762,
+        "lon": 139.6503,
+        "timezone_offset_hours": 9,
+        "city": "Tokyo"
+      },
+      "house_list": [
+        "",
+        "",
+        "",
+        "7",
+        "",
+        "456",
+        "03",
+        "L",
+        "2",
+        "18",
+        "",
+        ""
+      ],
+      "lagna_sign": "Sc",
+      "ashtakavarga": {
+        "bav": {
+          "Sun": {
+            "Ar": 3,
+            "Ta": 3,
+            "Ge": 5,
+            "Cn": 5,
+            "Le": 5,
+            "Vi": 4,
+            "Li": 5,
+            "Sc": 2,
+            "Sg": 3,
+            "Cp": 4,
+            "Aq": 4,
+            "Pi": 5
+          },
+          "Moon": {
+            "Ar": 5,
+            "Ta": 4,
+            "Ge": 3,
+            "Cn": 6,
+            "Le": 3,
+            "Vi": 4,
+            "Li": 4,
+            "Sc": 3,
+            "Sg": 4,
+            "Cp": 6,
+            "Aq": 3,
+            "Pi": 4
+          },
+          "Mars": {
+            "Ar": 3,
+            "Ta": 1,
+            "Ge": 4,
+            "Cn": 5,
+            "Le": 5,
+            "Vi": 3,
+            "Li": 1,
+            "Sc": 2,
+            "Sg": 4,
+            "Cp": 2,
+            "Aq": 4,
+            "Pi": 5
+          },
+          "Mercury": {
+            "Ar": 5,
+            "Ta": 2,
+            "Ge": 6,
+            "Cn": 5,
+            "Le": 6,
+            "Vi": 6,
+            "Li": 5,
+            "Sc": 3,
+            "Sg": 5,
+            "Cp": 2,
+            "Aq": 5,
+            "Pi": 4
+          },
+          "Jupiter": {
+            "Ar": 3,
+            "Ta": 4,
+            "Ge": 5,
+            "Cn": 7,
+            "Le": 4,
+            "Vi": 4,
+            "Li": 5,
+            "Sc": 6,
+            "Sg": 4,
+            "Cp": 5,
+            "Aq": 5,
+            "Pi": 4
+          },
+          "Venus": {
+            "Ar": 4,
+            "Ta": 6,
+            "Ge": 5,
+            "Cn": 4,
+            "Le": 4,
+            "Vi": 4,
+            "Li": 2,
+            "Sc": 5,
+            "Sg": 5,
+            "Cp": 5,
+            "Aq": 4,
+            "Pi": 4
+          },
+          "Saturn": {
+            "Ar": 3,
+            "Ta": 3,
+            "Ge": 2,
+            "Cn": 5,
+            "Le": 5,
+            "Vi": 3,
+            "Li": 2,
+            "Sc": 5,
+            "Sg": 0,
+            "Cp": 4,
+            "Aq": 5,
+            "Pi": 2
+          }
+        },
+        "sav": {
+          "Ar": 26,
+          "Ta": 23,
+          "Ge": 30,
+          "Cn": 37,
+          "Le": 32,
+          "Vi": 28,
+          "Li": 24,
+          "Sc": 26,
+          "Sg": 25,
+          "Cp": 28,
+          "Aq": 30,
+          "Pi": 28
+        },
+        "sav_total": 337,
+        "sodhana_pindas": {
+          "Sun": {
+            "rasi_pinda": 85,
+            "graha_pinda": 37,
+            "sodhya_pinda": 122
+          },
+          "Moon": {
+            "rasi_pinda": 52,
+            "graha_pinda": 28,
+            "sodhya_pinda": 80
+          },
+          "Mars": {
+            "rasi_pinda": 95,
+            "graha_pinda": 57,
+            "sodhya_pinda": 152
+          },
+          "Mercury": {
+            "rasi_pinda": 50,
+            "graha_pinda": 88,
+            "sodhya_pinda": 138
+          },
+          "Jupiter": {
+            "rasi_pinda": 52,
+            "graha_pinda": 13,
+            "sodhya_pinda": 65
+          },
+          "Venus": {
+            "rasi_pinda": 77,
+            "graha_pinda": 13,
+            "sodhya_pinda": 90
+          },
+          "Saturn": {
+            "rasi_pinda": 102,
+            "graha_pinda": 5,
+            "sodhya_pinda": 107
+          }
+        },
+        "sodhita_bav": {
+          "Sun": {
+            "Ar": 0,
+            "Ta": 0,
+            "Ge": 0,
+            "Cn": 3,
+            "Le": 2,
+            "Vi": 1,
+            "Li": 1,
+            "Sc": 0,
+            "Sg": 0,
+            "Cp": 1,
+            "Aq": 0,
+            "Pi": 3
+          },
+          "Moon": {
+            "Ar": 2,
+            "Ta": 0,
+            "Ge": 0,
+            "Cn": 3,
+            "Le": 0,
+            "Vi": 0,
+            "Li": 1,
+            "Sc": 0,
+            "Sg": 1,
+            "Cp": 2,
+            "Aq": 0,
+            "Pi": 0
+          },
+          "Mars": {
+            "Ar": 0,
+            "Ta": 0,
+            "Ge": 2,
+            "Cn": 3,
+            "Le": 2,
+            "Vi": 2,
+            "Li": 0,
+            "Sc": 0,
+            "Sg": 1,
+            "Cp": 1,
+            "Aq": 1,
+            "Pi": 1
+          },
+          "Mercury": {
+            "Ar": 0,
+            "Ta": 0,
+            "Ge": 0,
+            "Cn": 2,
+            "Le": 1,
+            "Vi": 4,
+            "Li": 0,
+            "Sc": 0,
+            "Sg": 0,
+            "Cp": 0,
+            "Aq": 0,
+            "Pi": 1
+          },
+          "Jupiter": {
+            "Ar": 0,
+            "Ta": 0,
+            "Ge": 0,
+            "Cn": 3,
+            "Le": 1,
+            "Vi": 0,
+            "Li": 0,
+            "Sc": 2,
+            "Sg": 1,
+            "Cp": 1,
+            "Aq": 0,
+            "Pi": 0
+          },
+          "Venus": {
+            "Ar": 0,
+            "Ta": 2,
+            "Ge": 3,
+            "Cn": 0,
+            "Le": 0,
+            "Vi": 0,
+            "Li": 0,
+            "Sc": 1,
+            "Sg": 1,
+            "Cp": 1,
+            "Aq": 1,
+            "Pi": 0
+          },
+          "Saturn": {
+            "Ar": 0,
+            "Ta": 0,
+            "Ge": 0,
+            "Cn": 3,
+            "Le": 5,
+            "Vi": 0,
+            "Li": 0,
+            "Sc": 3,
+            "Sg": 0,
+            "Cp": 1,
+            "Aq": 1,
+            "Pi": 0
+          }
+        }
+      }
+    }
+  ]
+}

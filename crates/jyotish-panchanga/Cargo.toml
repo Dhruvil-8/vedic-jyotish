@@ -1,0 +1,17 @@
+[package]
+name = "jyotish-panchanga"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Panchanga elements (tithi, yoga, karana, nakshatra, sunrise/sunset, vaara) from PyJHora drik"
+keywords = ["jyotish", "vedic-astrology", "panchanga", "tithi", "ephemeris"]
+categories = ["science"]
+include = ["src/**/*", "Cargo.toml"]
+# repository / homepage: intentionally unset. The project has no public
+# repository URL yet (owner to supply). Do not invent a URL.
+# rust-version: intentionally unset until MSRV is verified with an
+# older toolchain.
+
+[dependencies]
+jyotish-core = { version = "0.1.0", path = "../jyotish-core" }
+jyotish-ephem = { version = "0.1.0", path = "../jyotish-ephem" }

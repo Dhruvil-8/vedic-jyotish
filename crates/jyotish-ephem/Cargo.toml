@@ -1,0 +1,16 @@
+[package]
+name = "jyotish-ephem"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Ephemeris backend trait + Swiss Ephemeris implementation (sweph-sys FFI)"
+keywords = ["jyotish", "vedic-astrology", "ephemeris", "swiss-ephemeris", "astrology"]
+categories = ["science"]
+include = ["src/**/*", "Cargo.toml"]
+# repository / homepage: intentionally unset. The project has no public
+# repository URL yet (owner to supply). Do not invent a URL.
+# rust-version: intentionally unset until MSRV is verified with an
+# older toolchain.
+
+[dependencies]
+sweph-sys = "0.3.0"

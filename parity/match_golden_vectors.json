@@ -1,0 +1,1554 @@
+{
+  "generated_by": "parity/gen_match_golden_vectors.py",
+  "source_module": "jhora/horoscope/match/compatibility.py:178 Ashtakoota (direct-module oracle; service shaping app/service.py:1081-1107 replicated, no app.service import)",
+  "source_refs": [
+    "jhora/horoscope/match/compatibility.py:21-23 (imports: os, csv, jhora.const, jhora.utils \u2014 no app.service needed)",
+    "jhora/horoscope/match/compatibility.py:178-197 (class Ashtakoota, __init__: boy/girl nakshatra+pada, raasi numbers, count_from_girl/boy)",
+    "jhora/horoscope/match/compatibility.py:198-209 (varna_porutham; South str-method tuple quirk at :207-209)",
+    "jhora/horoscope/match/compatibility.py:247-250 (vasiya_porutham_south)",
+    "jhora/horoscope/match/compatibility.py:251-295 (vasiya_porutham, North)",
+    "jhora/horoscope/match/compatibility.py:302-333 (dina_porutham_south; main count list :320, exception_dict :321-323, same-nakshatra branch :324-328, exception_22_list :331-332)",
+    "jhora/horoscope/match/compatibility.py:334-359 (nakshathra_porutham = North tara)",
+    "jhora/horoscope/match/compatibility.py:360-379 (gana porutham, South + North)",
+    "jhora/horoscope/match/compatibility.py:389-399 (yoni porutham, South + North)",
+    "jhora/horoscope/match/compatibility.py:403-416 (raasi adhipathi / graha_maitri, South + North)",
+    "jhora/horoscope/match/compatibility.py:420-429 (raasi_porutham_south + raasi_porutham = bhakoot)",
+    "jhora/horoscope/match/compatibility.py:430-439 (naadi_porutham; South str-method tuple quirk at :437-439)",
+    "jhora/horoscope/match/compatibility.py:440-510 (mahendra/vedha/rajju/sthree_dheerga, North + South variants)",
+    "jhora/horoscope/match/compatibility.py:531-579 (compatibility_score, North total + flags)",
+    "jhora/horoscope/match/compatibility.py:580-590 (_raasi_from_nakshatra_pada)",
+    "app/service.py:1081-1107 (compatibility() shaping replicated here: North score mapping :1101-1107, South bool(fn()) poruthams/flags/count :1086-1100)"
+  ],
+  "pairs": [
+    {
+      "label": "existing_ashwini1_rohini2_oracle",
+      "boy": {
+        "nak": 1,
+        "pada": 1
+      },
+      "girl": {
+        "nak": 4,
+        "pada": 2
+      },
+      "north": {
+        "method": "North",
+        "varna": {
+          "score": 1.0,
+          "max": 1.0
+        },
+        "vashya": {
+          "score": 2.0,
+          "max": 2.0
+        },
+        "gana": {
+          "score": 5.0,
+          "max": 6.0
+        },
+        "tara": {
+          "score": 1.5,
+          "max": 3.0
+        },
+        "yoni": {
+          "score": 3.0,
+          "max": 4.0
+        },
+        "graha_maitri": {
+          "score": 3.0,
+          "max": 5.0
+        },
+        "bhakoot": {
+          "score": 0.0,
+          "max": 7.0
+        },
+        "nadi": {
+          "score": 8.0,
+          "max": 8.0
+        },
+        "total_score": 23.5,
+        "max_score": 36.0,
+        "flags": {
+          "mahendra": true,
+          "vedha": true,
+          "rajju": true,
+          "sthree_dheerga": true
+        }
+      },
+      "south": {
+        "method": "South",
+        "poruthams": {
+          "varna": {
+            "matched": true
+          },
+          "vashya": {
+            "matched": false
+          },
+          "gana": {
+            "matched": true
+          },
+          "tara": {
+            "matched": true
+          },
+          "yoni": {
+            "matched": true
+          },
+          "graha_maitri": {
+            "matched": true
+          },
+          "bhakoot": {
+            "matched": true
+          },
+          "nadi": {
+            "matched": true
+          }
+        },
+        "flags": {
+          "mahendra": true,
+          "vedha": true,
+          "rajju": true,
+          "sthree_dheerga": true
+        },
+        "matched_count": 7
+      }
+    },
+    {
+      "label": "existing_shatabhisha1_ashwini1_delhi_moon_oracle",
+      "boy": {
+        "nak": 24,
+        "pada": 1
+      },
+      "girl": {
+        "nak": 1,
+        "pada": 1
+      },
+      "north": {
+        "method": "North",
+        "varna": {
+          "score": 0.0,
+          "max": 1.0
+        },
+        "vashya": {
+          "score": 0.5,
+          "max": 2.0
+        },
+        "gana": {
+          "score": 0.0,
+          "max": 6.0
+        },
+        "tara": {
+          "score": 1.5,
+          "max": 3.0
+        },
+        "yoni": {
+          "score": 4.0,
+          "max": 4.0
+        },
+        "graha_maitri": {
+          "score": 0.5,
+          "max": 5.0
+        },
+        "bhakoot": {
+          "score": 7.0,
+          "max": 7.0
+        },
+        "nadi": {
+          "score": 0.0,
+          "max": 8.0
+        },
+        "total_score": 13.5,
+        "max_score": 36.0,
+        "flags": {
+          "mahendra": false,
+          "vedha": true,
+          "rajju": true,
+          "sthree_dheerga": true
+        }
+      },
+      "south": {
+        "method": "South",
+        "poruthams": {
+          "varna": {
+            "matched": true
+          },
+          "vashya": {
+            "matched": false
+          },
+          "gana": {
+            "matched": false
+          },
+          "tara": {
+            "matched": false
+          },
+          "yoni": {
+            "matched": true
+          },
+          "graha_maitri": {
+            "matched": false
+          },
+          "bhakoot": {
+            "matched": true
+          },
+          "nadi": {
+            "matched": true
+          }
+        },
+        "flags": {
+          "mahendra": false,
+          "vedha": true,
+          "rajju": true,
+          "sthree_dheerga": true
+        },
+        "matched_count": 4
+      }
+    },
+    {
+      "label": "existing_mrigashira2_hasta3_oracle",
+      "boy": {
+        "nak": 5,
+        "pada": 2
+      },
+      "girl": {
+        "nak": 13,
+        "pada": 3
+      },
+      "north": {
+        "method": "North",
+        "varna": {
+          "score": 1.0,
+          "max": 1.0
+        },
+        "vashya": {
+          "score": 0.5,
+          "max": 2.0
+        },
+        "gana": {
+          "score": 6.0,
+          "max": 6.0
+        },
+        "tara": {
+          "score": 0.0,
+          "max": 3.0
+        },
+        "yoni": {
+          "score": 1.0,
+          "max": 4.0
+        },
+        "graha_maitri": {
+          "score": 5.0,
+          "max": 5.0
+        },
+        "bhakoot": {
+          "score": 0.0,
+          "max": 7.0
+        },
+        "nadi": {
+          "score": 8.0,
+          "max": 8.0
+        },
+        "total_score": 21.5,
+        "max_score": 36.0,
+        "flags": {
+          "mahendra": false,
+          "vedha": true,
+          "rajju": true,
+          "sthree_dheerga": true
+        }
+      },
+      "south": {
+        "method": "South",
+        "poruthams": {
+          "varna": {
+            "matched": true
+          },
+          "vashya": {
+            "matched": false
+          },
+          "gana": {
+            "matched": true
+          },
+          "tara": {
+            "matched": true
+          },
+          "yoni": {
+            "matched": true
+          },
+          "graha_maitri": {
+            "matched": true
+          },
+          "bhakoot": {
+            "matched": true
+          },
+          "nadi": {
+            "matched": true
+          }
+        },
+        "flags": {
+          "mahendra": false,
+          "vedha": true,
+          "rajju": true,
+          "sthree_dheerga": true
+        },
+        "matched_count": 7
+      }
+    },
+    {
+      "label": "existing_south_rajju_neck_aaroga_413_typo_oracle",
+      "boy": {
+        "nak": 4,
+        "pada": 1
+      },
+      "girl": {
+        "nak": 6,
+        "pada": 1
+      },
+      "north": {
+        "method": "North",
+        "varna": {
+          "score": 0.0,
+          "max": 1.0
+        },
+        "vashya": {
+          "score": 0.5,
+          "max": 2.0
+        },
+        "gana": {
+          "score": 6.0,
+          "max": 6.0
+        },
+        "tara": {
+          "score": 1.5,
+          "max": 3.0
+        },
+        "yoni": {
+          "score": 2.0,
+          "max": 4.0
+        },
+        "graha_maitri": {
+          "score": 5.0,
+          "max": 5.0
+        },
+        "bhakoot": {
+          "score": 0.0,
+          "max": 7.0
+        },
+        "nadi": {
+          "score": 8.0,
+          "max": 8.0
+        },
+        "total_score": 23.0,
+        "max_score": 36.0,
+        "flags": {
+          "mahendra": false,
+          "vedha": true,
+          "rajju": false,
+          "sthree_dheerga": true
+        }
+      },
+      "south": {
+        "method": "South",
+        "poruthams": {
+          "varna": {
+            "matched": true
+          },
+          "vashya": {
+            "matched": false
+          },
+          "gana": {
+            "matched": true
+          },
+          "tara": {
+            "matched": false
+          },
+          "yoni": {
+            "matched": true
+          },
+          "graha_maitri": {
+            "matched": true
+          },
+          "bhakoot": {
+            "matched": true
+          },
+          "nadi": {
+            "matched": true
+          }
+        },
+        "flags": {
+          "mahendra": false,
+          "vedha": true,
+          "rajju": false,
+          "sthree_dheerga": true
+        },
+        "matched_count": 6
+      }
+    },
+    {
+      "label": "pada_boundary_boy_pada4_revati_to_ashwini_pada1",
+      "boy": {
+        "nak": 27,
+        "pada": 4
+      },
+      "girl": {
+        "nak": 1,
+        "pada": 1
+      },
+      "north": {
+        "method": "North",
+        "varna": {
+          "score": 1.0,
+          "max": 1.0
+        },
+        "vashya": {
+          "score": 1.0,
+          "max": 2.0
+        },
+        "gana": {
+          "score": 6.0,
+          "max": 6.0
+        },
+        "tara": {
+          "score": 0.0,
+          "max": 3.0
+        },
+        "yoni": {
+          "score": 2.0,
+          "max": 4.0
+        },
+        "graha_maitri": {
+          "score": 5.0,
+          "max": 5.0
+        },
+        "bhakoot": {
+          "score": 0.0,
+          "max": 7.0
+        },
+        "nadi": {
+          "score": 8.0,
+          "max": 8.0
+        },
+        "total_score": 23.0,
+        "max_score": 36.0,
+        "flags": {
+          "mahendra": false,
+          "vedha": false,
+          "rajju": false,
+          "sthree_dheerga": true
+        }
+      },
+      "south": {
+        "method": "South",
+        "poruthams": {
+          "varna": {
+            "matched": true
+          },
+          "vashya": {
+            "matched": false
+          },
+          "gana": {
+            "matched": true
+          },
+          "tara": {
+            "matched": true
+          },
+          "yoni": {
+            "matched": true
+          },
+          "graha_maitri": {
+            "matched": false
+          },
+          "bhakoot": {
+            "matched": true
+          },
+          "nadi": {
+            "matched": true
+          }
+        },
+        "flags": {
+          "mahendra": false,
+          "vedha": false,
+          "rajju": true,
+          "sthree_dheerga": true
+        },
+        "matched_count": 6
+      }
+    },
+    {
+      "label": "pada_boundary_girl_pada4_revati_from_ashwini_pada1",
+      "boy": {
+        "nak": 1,
+        "pada": 1
+      },
+      "girl": {
+        "nak": 27,
+        "pada": 4
+      },
+      "north": {
+        "method": "North",
+        "varna": {
+          "score": 0.0,
+          "max": 1.0
+        },
+        "vashya": {
+          "score": 1.0,
+          "max": 2.0
+        },
+        "gana": {
+          "score": 6.0,
+          "max": 6.0
+        },
+        "tara": {
+          "score": 0.0,
+          "max": 3.0
+        },
+        "yoni": {
+          "score": 2.0,
+          "max": 4.0
+        },
+        "graha_maitri": {
+          "score": 5.0,
+          "max": 5.0
+        },
+        "bhakoot": {
+          "score": 0.0,
+          "max": 7.0
+        },
+        "nadi": {
+          "score": 8.0,
+          "max": 8.0
+        },
+        "total_score": 22.0,
+        "max_score": 36.0,
+        "flags": {
+          "mahendra": false,
+          "vedha": false,
+          "rajju": false,
+          "sthree_dheerga": false
+        }
+      },
+      "south": {
+        "method": "South",
+        "poruthams": {
+          "varna": {
+            "matched": true
+          },
+          "vashya": {
+            "matched": false
+          },
+          "gana": {
+            "matched": true
+          },
+          "tara": {
+            "matched": false
+          },
+          "yoni": {
+            "matched": true
+          },
+          "graha_maitri": {
+            "matched": false
+          },
+          "bhakoot": {
+            "matched": false
+          },
+          "nadi": {
+            "matched": true
+          }
+        },
+        "flags": {
+          "mahendra": false,
+          "vedha": false,
+          "rajju": true,
+          "sthree_dheerga": false
+        },
+        "matched_count": 4
+      }
+    },
+    {
+      "label": "same_nak_raasi_transition_krittika_pada1_to_pada2",
+      "boy": {
+        "nak": 3,
+        "pada": 1
+      },
+      "girl": {
+        "nak": 3,
+        "pada": 2
+      },
+      "north": {
+        "method": "North",
+        "varna": {
+          "score": 1.0,
+          "max": 1.0
+        },
+        "vashya": {
+          "score": 2.0,
+          "max": 2.0
+        },
+        "gana": {
+          "score": 6.0,
+          "max": 6.0
+        },
+        "tara": {
+          "score": 0.0,
+          "max": 3.0
+        },
+        "yoni": {
+          "score": 4.0,
+          "max": 4.0
+        },
+        "graha_maitri": {
+          "score": 3.0,
+          "max": 5.0
+        },
+        "bhakoot": {
+          "score": 0.0,
+          "max": 7.0
+        },
+        "nadi": {
+          "score": 0.0,
+          "max": 8.0
+        },
+        "total_score": 16.0,
+        "max_score": 36.0,
+        "flags": {
+          "mahendra": false,
+          "vedha": true,
+          "rajju": false,
+          "sthree_dheerga": false
+        }
+      },
+      "south": {
+        "method": "South",
+        "poruthams": {
+          "varna": {
+            "matched": true
+          },
+          "vashya": {
+            "matched": false
+          },
+          "gana": {
+            "matched": false
+          },
+          "tara": {
+            "matched": true
+          },
+          "yoni": {
+            "matched": true
+          },
+          "graha_maitri": {
+            "matched": true
+          },
+          "bhakoot": {
+            "matched": true
+          },
+          "nadi": {
+            "matched": true
+          }
+        },
+        "flags": {
+          "mahendra": false,
+          "vedha": true,
+          "rajju": false,
+          "sthree_dheerga": false
+        },
+        "matched_count": 6
+      }
+    },
+    {
+      "label": "same_nakshatra_janma_dina_same_star_branch",
+      "boy": {
+        "nak": 20,
+        "pada": 4
+      },
+      "girl": {
+        "nak": 20,
+        "pada": 1
+      },
+      "north": {
+        "method": "North",
+        "varna": {
+          "score": 1.0,
+          "max": 1.0
+        },
+        "vashya": {
+          "score": 0.5,
+          "max": 2.0
+        },
+        "gana": {
+          "score": 6.0,
+          "max": 6.0
+        },
+        "tara": {
+          "score": 0.0,
+          "max": 3.0
+        },
+        "yoni": {
+          "score": 4.0,
+          "max": 4.0
+        },
+        "graha_maitri": {
+          "score": 5.0,
+          "max": 5.0
+        },
+        "bhakoot": {
+          "score": 7.0,
+          "max": 7.0
+        },
+        "nadi": {
+          "score": 0.0,
+          "max": 8.0
+        },
+        "total_score": 23.5,
+        "max_score": 36.0,
+        "flags": {
+          "mahendra": false,
+          "vedha": true,
+          "rajju": false,
+          "sthree_dheerga": false
+        }
+      },
+      "south": {
+        "method": "South",
+        "poruthams": {
+          "varna": {
+            "matched": true
+          },
+          "vashya": {
+            "matched": false
+          },
+          "gana": {
+            "matched": true
+          },
+          "tara": {
+            "matched": true
+          },
+          "yoni": {
+            "matched": true
+          },
+          "graha_maitri": {
+            "matched": false
+          },
+          "bhakoot": {
+            "matched": false
+          },
+          "nadi": {
+            "matched": true
+          }
+        },
+        "flags": {
+          "mahendra": false,
+          "vedha": true,
+          "rajju": false,
+          "sthree_dheerga": false
+        },
+        "matched_count": 5
+      }
+    },
+    {
+      "label": "same_nakshatra_identical_janma",
+      "boy": {
+        "nak": 13,
+        "pada": 2
+      },
+      "girl": {
+        "nak": 13,
+        "pada": 2
+      },
+      "north": {
+        "method": "North",
+        "varna": {
+          "score": 1.0,
+          "max": 1.0
+        },
+        "vashya": {
+          "score": 2.0,
+          "max": 2.0
+        },
+        "gana": {
+          "score": 6.0,
+          "max": 6.0
+        },
+        "tara": {
+          "score": 0.0,
+          "max": 3.0
+        },
+        "yoni": {
+          "score": 4.0,
+          "max": 4.0
+        },
+        "graha_maitri": {
+          "score": 5.0,
+          "max": 5.0
+        },
+        "bhakoot": {
+          "score": 7.0,
+          "max": 7.0
+        },
+        "nadi": {
+          "score": 0.0,
+          "max": 8.0
+        },
+        "total_score": 25.0,
+        "max_score": 36.0,
+        "flags": {
+          "mahendra": false,
+          "vedha": true,
+          "rajju": false,
+          "sthree_dheerga": false
+        }
+      },
+      "south": {
+        "method": "South",
+        "poruthams": {
+          "varna": {
+            "matched": true
+          },
+          "vashya": {
+            "matched": false
+          },
+          "gana": {
+            "matched": true
+          },
+          "tara": {
+            "matched": false
+          },
+          "yoni": {
+            "matched": true
+          },
+          "graha_maitri": {
+            "matched": false
+          },
+          "bhakoot": {
+            "matched": false
+          },
+          "nadi": {
+            "matched": true
+          }
+        },
+        "flags": {
+          "mahendra": false,
+          "vedha": true,
+          "rajju": false,
+          "sthree_dheerga": false
+        },
+        "matched_count": 4
+      }
+    },
+    {
+      "label": "opposite_nakshatra_plus13_ashwini_hasta",
+      "boy": {
+        "nak": 1,
+        "pada": 1
+      },
+      "girl": {
+        "nak": 14,
+        "pada": 1
+      },
+      "north": {
+        "method": "North",
+        "varna": {
+          "score": 1.0,
+          "max": 1.0
+        },
+        "vashya": {
+          "score": 0.5,
+          "max": 2.0
+        },
+        "gana": {
+          "score": 1.0,
+          "max": 6.0
+        },
+        "tara": {
+          "score": 1.5,
+          "max": 3.0
+        },
+        "yoni": {
+          "score": 1.0,
+          "max": 4.0
+        },
+        "graha_maitri": {
+          "score": 0.5,
+          "max": 5.0
+        },
+        "bhakoot": {
+          "score": 0.0,
+          "max": 7.0
+        },
+        "nadi": {
+          "score": 8.0,
+          "max": 8.0
+        },
+        "total_score": 13.5,
+        "max_score": 36.0,
+        "flags": {
+          "mahendra": false,
+          "vedha": true,
+          "rajju": true,
+          "sthree_dheerga": true
+        }
+      },
+      "south": {
+        "method": "South",
+        "poruthams": {
+          "varna": {
+            "matched": true
+          },
+          "vashya": {
+            "matched": false
+          },
+          "gana": {
+            "matched": false
+          },
+          "tara": {
+            "matched": true
+          },
+          "yoni": {
+            "matched": true
+          },
+          "graha_maitri": {
+            "matched": true
+          },
+          "bhakoot": {
+            "matched": true
+          },
+          "nadi": {
+            "matched": true
+          }
+        },
+        "flags": {
+          "mahendra": false,
+          "vedha": true,
+          "rajju": true,
+          "sthree_dheerga": true
+        },
+        "matched_count": 6
+      }
+    },
+    {
+      "label": "opposite_nakshatra_plus13_wrap_chitra_revati",
+      "boy": {
+        "nak": 14,
+        "pada": 1
+      },
+      "girl": {
+        "nak": 27,
+        "pada": 1
+      },
+      "north": {
+        "method": "North",
+        "varna": {
+          "score": 0.0,
+          "max": 1.0
+        },
+        "vashya": {
+          "score": 0.0,
+          "max": 2.0
+        },
+        "gana": {
+          "score": 0.0,
+          "max": 6.0
+        },
+        "tara": {
+          "score": 1.5,
+          "max": 3.0
+        },
+        "yoni": {
+          "score": 1.0,
+          "max": 4.0
+        },
+        "graha_maitri": {
+          "score": 0.5,
+          "max": 5.0
+        },
+        "bhakoot": {
+          "score": 7.0,
+          "max": 7.0
+        },
+        "nadi": {
+          "score": 8.0,
+          "max": 8.0
+        },
+        "total_score": 18.0,
+        "max_score": 36.0,
+        "flags": {
+          "mahendra": false,
+          "vedha": true,
+          "rajju": true,
+          "sthree_dheerga": true
+        }
+      },
+      "south": {
+        "method": "South",
+        "poruthams": {
+          "varna": {
+            "matched": true
+          },
+          "vashya": {
+            "matched": false
+          },
+          "gana": {
+            "matched": false
+          },
+          "tara": {
+            "matched": false
+          },
+          "yoni": {
+            "matched": true
+          },
+          "graha_maitri": {
+            "matched": true
+          },
+          "bhakoot": {
+            "matched": true
+          },
+          "nadi": {
+            "matched": true
+          }
+        },
+        "flags": {
+          "mahendra": false,
+          "vedha": true,
+          "rajju": true,
+          "sthree_dheerga": true
+        },
+        "matched_count": 5
+      }
+    },
+    {
+      "label": "dina_south_exception_dict_girl12_pada3",
+      "boy": {
+        "nak": 10,
+        "pada": 1
+      },
+      "girl": {
+        "nak": 12,
+        "pada": 3
+      },
+      "north": {
+        "method": "North",
+        "varna": {
+          "score": 1.0,
+          "max": 1.0
+        },
+        "vashya": {
+          "score": 0.0,
+          "max": 2.0
+        },
+        "gana": {
+          "score": 0.0,
+          "max": 6.0
+        },
+        "tara": {
+          "score": 1.5,
+          "max": 3.0
+        },
+        "yoni": {
+          "score": 2.0,
+          "max": 4.0
+        },
+        "graha_maitri": {
+          "score": 4.0,
+          "max": 5.0
+        },
+        "bhakoot": {
+          "score": 0.0,
+          "max": 7.0
+        },
+        "nadi": {
+          "score": 8.0,
+          "max": 8.0
+        },
+        "total_score": 16.5,
+        "max_score": 36.0,
+        "flags": {
+          "mahendra": false,
+          "vedha": true,
+          "rajju": true,
+          "sthree_dheerga": true
+        }
+      },
+      "south": {
+        "method": "South",
+        "poruthams": {
+          "varna": {
+            "matched": true
+          },
+          "vashya": {
+            "matched": false
+          },
+          "gana": {
+            "matched": false
+          },
+          "tara": {
+            "matched": true
+          },
+          "yoni": {
+            "matched": true
+          },
+          "graha_maitri": {
+            "matched": false
+          },
+          "bhakoot": {
+            "matched": true
+          },
+          "nadi": {
+            "matched": true
+          }
+        },
+        "flags": {
+          "mahendra": false,
+          "vedha": true,
+          "rajju": true,
+          "sthree_dheerga": true
+        },
+        "matched_count": 5
+      }
+    },
+    {
+      "label": "dina_south_exception_dict_girl14_pada2",
+      "boy": {
+        "nak": 12,
+        "pada": 1
+      },
+      "girl": {
+        "nak": 14,
+        "pada": 2
+      },
+      "north": {
+        "method": "North",
+        "varna": {
+          "score": 1.0,
+          "max": 1.0
+        },
+        "vashya": {
+          "score": 0.0,
+          "max": 2.0
+        },
+        "gana": {
+          "score": 0.0,
+          "max": 6.0
+        },
+        "tara": {
+          "score": 1.5,
+          "max": 3.0
+        },
+        "yoni": {
+          "score": 0.0,
+          "max": 4.0
+        },
+        "graha_maitri": {
+          "score": 4.0,
+          "max": 5.0
+        },
+        "bhakoot": {
+          "score": 0.0,
+          "max": 7.0
+        },
+        "nadi": {
+          "score": 8.0,
+          "max": 8.0
+        },
+        "total_score": 14.5,
+        "max_score": 36.0,
+        "flags": {
+          "mahendra": false,
+          "vedha": true,
+          "rajju": true,
+          "sthree_dheerga": true
+        }
+      },
+      "south": {
+        "method": "South",
+        "poruthams": {
+          "varna": {
+            "matched": true
+          },
+          "vashya": {
+            "matched": false
+          },
+          "gana": {
+            "matched": false
+          },
+          "tara": {
+            "matched": true
+          },
+          "yoni": {
+            "matched": false
+          },
+          "graha_maitri": {
+            "matched": false
+          },
+          "bhakoot": {
+            "matched": true
+          },
+          "nadi": {
+            "matched": true
+          }
+        },
+        "flags": {
+          "mahendra": false,
+          "vedha": true,
+          "rajju": true,
+          "sthree_dheerga": true
+        },
+        "matched_count": 4
+      }
+    },
+    {
+      "label": "dina_south_exception_dict_girl16_pada4",
+      "boy": {
+        "nak": 14,
+        "pada": 1
+      },
+      "girl": {
+        "nak": 16,
+        "pada": 4
+      },
+      "north": {
+        "method": "North",
+        "varna": {
+          "score": 0.0,
+          "max": 1.0
+        },
+        "vashya": {
+          "score": 0.0,
+          "max": 2.0
+        },
+        "gana": {
+          "score": 6.0,
+          "max": 6.0
+        },
+        "tara": {
+          "score": 1.5,
+          "max": 3.0
+        },
+        "yoni": {
+          "score": 4.0,
+          "max": 4.0
+        },
+        "graha_maitri": {
+          "score": 0.5,
+          "max": 5.0
+        },
+        "bhakoot": {
+          "score": 7.0,
+          "max": 7.0
+        },
+        "nadi": {
+          "score": 8.0,
+          "max": 8.0
+        },
+        "total_score": 27.0,
+        "max_score": 36.0,
+        "flags": {
+          "mahendra": false,
+          "vedha": true,
+          "rajju": true,
+          "sthree_dheerga": true
+        }
+      },
+      "south": {
+        "method": "South",
+        "poruthams": {
+          "varna": {
+            "matched": true
+          },
+          "vashya": {
+            "matched": false
+          },
+          "gana": {
+            "matched": true
+          },
+          "tara": {
+            "matched": true
+          },
+          "yoni": {
+            "matched": true
+          },
+          "graha_maitri": {
+            "matched": true
+          },
+          "bhakoot": {
+            "matched": true
+          },
+          "nadi": {
+            "matched": true
+          }
+        },
+        "flags": {
+          "mahendra": false,
+          "vedha": true,
+          "rajju": true,
+          "sthree_dheerga": true
+        },
+        "matched_count": 7
+      }
+    },
+    {
+      "label": "dina_south_exception_22_pair_boy4_girl25",
+      "boy": {
+        "nak": 4,
+        "pada": 1
+      },
+      "girl": {
+        "nak": 25,
+        "pada": 1
+      },
+      "north": {
+        "method": "North",
+        "varna": {
+          "score": 0.0,
+          "max": 1.0
+        },
+        "vashya": {
+          "score": 0.5,
+          "max": 2.0
+        },
+        "gana": {
+          "score": 6.0,
+          "max": 6.0
+        },
+        "tara": {
+          "score": 1.5,
+          "max": 3.0
+        },
+        "yoni": {
+          "score": 2.0,
+          "max": 4.0
+        },
+        "graha_maitri": {
+          "score": 5.0,
+          "max": 5.0
+        },
+        "bhakoot": {
+          "score": 7.0,
+          "max": 7.0
+        },
+        "nadi": {
+          "score": 8.0,
+          "max": 8.0
+        },
+        "total_score": 30.0,
+        "max_score": 36.0,
+        "flags": {
+          "mahendra": true,
+          "vedha": true,
+          "rajju": true,
+          "sthree_dheerga": false
+        }
+      },
+      "south": {
+        "method": "South",
+        "poruthams": {
+          "varna": {
+            "matched": true
+          },
+          "vashya": {
+            "matched": false
+          },
+          "gana": {
+            "matched": true
+          },
+          "tara": {
+            "matched": true
+          },
+          "yoni": {
+            "matched": true
+          },
+          "graha_maitri": {
+            "matched": true
+          },
+          "bhakoot": {
+            "matched": false
+          },
+          "nadi": {
+            "matched": true
+          }
+        },
+        "flags": {
+          "mahendra": true,
+          "vedha": true,
+          "rajju": true,
+          "sthree_dheerga": false
+        },
+        "matched_count": 6
+      }
+    },
+    {
+      "label": "high_score_exhaustive_max_north_34_5",
+      "boy": {
+        "nak": 14,
+        "pada": 3
+      },
+      "girl": {
+        "nak": 16,
+        "pada": 1
+      },
+      "north": {
+        "method": "North",
+        "varna": {
+          "score": 1.0,
+          "max": 1.0
+        },
+        "vashya": {
+          "score": 2.0,
+          "max": 2.0
+        },
+        "gana": {
+          "score": 6.0,
+          "max": 6.0
+        },
+        "tara": {
+          "score": 1.5,
+          "max": 3.0
+        },
+        "yoni": {
+          "score": 4.0,
+          "max": 4.0
+        },
+        "graha_maitri": {
+          "score": 5.0,
+          "max": 5.0
+        },
+        "bhakoot": {
+          "score": 7.0,
+          "max": 7.0
+        },
+        "nadi": {
+          "score": 8.0,
+          "max": 8.0
+        },
+        "total_score": 34.5,
+        "max_score": 36.0,
+        "flags": {
+          "mahendra": false,
+          "vedha": true,
+          "rajju": true,
+          "sthree_dheerga": true
+        }
+      },
+      "south": {
+        "method": "South",
+        "poruthams": {
+          "varna": {
+            "matched": true
+          },
+          "vashya": {
+            "matched": false
+          },
+          "gana": {
+            "matched": true
+          },
+          "tara": {
+            "matched": true
+          },
+          "yoni": {
+            "matched": true
+          },
+          "graha_maitri": {
+            "matched": false
+          },
+          "bhakoot": {
+            "matched": false
+          },
+          "nadi": {
+            "matched": true
+          }
+        },
+        "flags": {
+          "mahendra": false,
+          "vedha": true,
+          "rajju": true,
+          "sthree_dheerga": true
+        },
+        "matched_count": 5
+      }
+    },
+    {
+      "label": "low_score_exhaustive_min_north_2_0",
+      "boy": {
+        "nak": 6,
+        "pada": 1
+      },
+      "girl": {
+        "nak": 18,
+        "pada": 1
+      },
+      "north": {
+        "method": "North",
+        "varna": {
+          "score": 0.0,
+          "max": 1.0
+        },
+        "vashya": {
+          "score": 0.0,
+          "max": 2.0
+        },
+        "gana": {
+          "score": 0.0,
+          "max": 6.0
+        },
+        "tara": {
+          "score": 1.5,
+          "max": 3.0
+        },
+        "yoni": {
+          "score": 0.0,
+          "max": 4.0
+        },
+        "graha_maitri": {
+          "score": 0.5,
+          "max": 5.0
+        },
+        "bhakoot": {
+          "score": 0.0,
+          "max": 7.0
+        },
+        "nadi": {
+          "score": 0.0,
+          "max": 8.0
+        },
+        "total_score": 2.0,
+        "max_score": 36.0,
+        "flags": {
+          "mahendra": true,
+          "vedha": true,
+          "rajju": true,
+          "sthree_dheerga": true
+        }
+      },
+      "south": {
+        "method": "South",
+        "poruthams": {
+          "varna": {
+            "matched": true
+          },
+          "vashya": {
+            "matched": false
+          },
+          "gana": {
+            "matched": false
+          },
+          "tara": {
+            "matched": true
+          },
+          "yoni": {
+            "matched": false
+          },
+          "graha_maitri": {
+            "matched": true
+          },
+          "bhakoot": {
+            "matched": true
+          },
+          "nadi": {
+            "matched": true
+          }
+        },
+        "flags": {
+          "mahendra": true,
+          "vedha": true,
+          "rajju": true,
+          "sthree_dheerga": true
+        },
+        "matched_count": 5
+      }
+    }
+  ]
+}

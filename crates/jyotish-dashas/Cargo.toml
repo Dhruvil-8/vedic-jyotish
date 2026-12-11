@@ -1,0 +1,18 @@
+[package]
+name = "jyotish-dashas"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Graha dashas (Vimshottari and other graha families) ported from PyJHora dasha modules"
+keywords = ["jyotish", "vedic-astrology", "dashas", "vimshottari", "horoscope"]
+categories = ["science"]
+include = ["src/**/*", "Cargo.toml"]
+# repository / homepage: intentionally unset. The project has no public
+# repository URL yet (owner to supply). Do not invent a URL.
+# rust-version: intentionally unset until MSRV is verified with an
+# older toolchain.
+
+[dependencies]
+jyotish-chart = { version = "0.1.0", path = "../jyotish-chart" }
+jyotish-core = { version = "0.1.0", path = "../jyotish-core" }
+jyotish-ephem = { version = "0.1.0", path = "../jyotish-ephem" }

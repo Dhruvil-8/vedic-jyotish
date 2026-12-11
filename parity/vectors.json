@@ -1,0 +1,1748 @@
+{
+  "generated_by": "D:\\Astrology\\pyjhora-rust\\parity\\gen_vectors.py",
+  "oracle": "D:\\Astrology\\PyJHora-HF-Space\\app\\serializers.py",
+  "varga": [
+    {
+      "longitude": 0.0,
+      "factor": 2,
+      "sign": "Le",
+      "sign_index": 4,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 0.0,
+      "factor": 3,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 0.0,
+      "factor": 4,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 0.0,
+      "factor": 5,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 0.0,
+      "factor": 6,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 0.0,
+      "factor": 7,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 0.0,
+      "factor": 8,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 0.0,
+      "factor": 9,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 0.0,
+      "factor": 10,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 0.0,
+      "factor": 11,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 0.0,
+      "factor": 12,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 0.0,
+      "factor": 16,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 0.0,
+      "factor": 20,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 0.0,
+      "factor": 24,
+      "sign": "Le",
+      "sign_index": 4,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 0.0,
+      "factor": 27,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 0.0,
+      "factor": 30,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 0.0,
+      "factor": 40,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 0.0,
+      "factor": 45,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 0.0,
+      "factor": 60,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 0.001,
+      "factor": 2,
+      "sign": "Le",
+      "sign_index": 4,
+      "degree_in_part": 0.002
+    },
+    {
+      "longitude": 0.001,
+      "factor": 3,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.003
+    },
+    {
+      "longitude": 0.001,
+      "factor": 4,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.004
+    },
+    {
+      "longitude": 0.001,
+      "factor": 5,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.005
+    },
+    {
+      "longitude": 0.001,
+      "factor": 6,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.006
+    },
+    {
+      "longitude": 0.001,
+      "factor": 7,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.007
+    },
+    {
+      "longitude": 0.001,
+      "factor": 8,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.008
+    },
+    {
+      "longitude": 0.001,
+      "factor": 9,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.009
+    },
+    {
+      "longitude": 0.001,
+      "factor": 10,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.01
+    },
+    {
+      "longitude": 0.001,
+      "factor": 11,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.011
+    },
+    {
+      "longitude": 0.001,
+      "factor": 12,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.012
+    },
+    {
+      "longitude": 0.001,
+      "factor": 16,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.016
+    },
+    {
+      "longitude": 0.001,
+      "factor": 20,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.02
+    },
+    {
+      "longitude": 0.001,
+      "factor": 24,
+      "sign": "Le",
+      "sign_index": 4,
+      "degree_in_part": 0.024
+    },
+    {
+      "longitude": 0.001,
+      "factor": 27,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.027
+    },
+    {
+      "longitude": 0.001,
+      "factor": 30,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.03
+    },
+    {
+      "longitude": 0.001,
+      "factor": 40,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.04
+    },
+    {
+      "longitude": 0.001,
+      "factor": 45,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.045
+    },
+    {
+      "longitude": 0.001,
+      "factor": 60,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.06
+    },
+    {
+      "longitude": 13.3333,
+      "factor": 2,
+      "sign": "Le",
+      "sign_index": 4,
+      "degree_in_part": 26.6666
+    },
+    {
+      "longitude": 13.3333,
+      "factor": 3,
+      "sign": "Le",
+      "sign_index": 4,
+      "degree_in_part": 9.9999
+    },
+    {
+      "longitude": 13.3333,
+      "factor": 4,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 23.3332
+    },
+    {
+      "longitude": 13.3333,
+      "factor": 5,
+      "sign": "Sg",
+      "sign_index": 8,
+      "degree_in_part": 6.6665
+    },
+    {
+      "longitude": 13.3333,
+      "factor": 6,
+      "sign": "Ge",
+      "sign_index": 2,
+      "degree_in_part": 19.9998
+    },
+    {
+      "longitude": 13.3333,
+      "factor": 7,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 3.3331
+    },
+    {
+      "longitude": 13.3333,
+      "factor": 8,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 16.6664
+    },
+    {
+      "longitude": 13.3333,
+      "factor": 9,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 29.9997
+    },
+    {
+      "longitude": 13.3333,
+      "factor": 10,
+      "sign": "Le",
+      "sign_index": 4,
+      "degree_in_part": 13.333
+    },
+    {
+      "longitude": 13.3333,
+      "factor": 11,
+      "sign": "Le",
+      "sign_index": 4,
+      "degree_in_part": 26.6663
+    },
+    {
+      "longitude": 13.3333,
+      "factor": 12,
+      "sign": "Vi",
+      "sign_index": 5,
+      "degree_in_part": 9.9996
+    },
+    {
+      "longitude": 13.3333,
+      "factor": 16,
+      "sign": "Sc",
+      "sign_index": 7,
+      "degree_in_part": 3.3328
+    },
+    {
+      "longitude": 13.3333,
+      "factor": 20,
+      "sign": "Sg",
+      "sign_index": 8,
+      "degree_in_part": 26.666
+    },
+    {
+      "longitude": 13.3333,
+      "factor": 24,
+      "sign": "Ge",
+      "sign_index": 2,
+      "degree_in_part": 19.9992
+    },
+    {
+      "longitude": 13.3333,
+      "factor": 27,
+      "sign": "Pi",
+      "sign_index": 11,
+      "degree_in_part": 29.9991
+    },
+    {
+      "longitude": 13.3333,
+      "factor": 30,
+      "sign": "Sg",
+      "sign_index": 8,
+      "degree_in_part": 9.999
+    },
+    {
+      "longitude": 13.3333,
+      "factor": 40,
+      "sign": "Vi",
+      "sign_index": 5,
+      "degree_in_part": 23.332
+    },
+    {
+      "longitude": 13.3333,
+      "factor": 45,
+      "sign": "Sc",
+      "sign_index": 7,
+      "degree_in_part": 29.9985
+    },
+    {
+      "longitude": 13.3333,
+      "factor": 60,
+      "sign": "Ge",
+      "sign_index": 2,
+      "degree_in_part": 19.998
+    },
+    {
+      "longitude": 29.9999,
+      "factor": 2,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 29.9998
+    },
+    {
+      "longitude": 29.9999,
+      "factor": 3,
+      "sign": "Sg",
+      "sign_index": 8,
+      "degree_in_part": 29.9997
+    },
+    {
+      "longitude": 29.9999,
+      "factor": 4,
+      "sign": "Cp",
+      "sign_index": 9,
+      "degree_in_part": 29.9996
+    },
+    {
+      "longitude": 29.9999,
+      "factor": 5,
+      "sign": "Li",
+      "sign_index": 6,
+      "degree_in_part": 29.9995
+    },
+    {
+      "longitude": 29.9999,
+      "factor": 6,
+      "sign": "Vi",
+      "sign_index": 5,
+      "degree_in_part": 29.9994
+    },
+    {
+      "longitude": 29.9999,
+      "factor": 7,
+      "sign": "Li",
+      "sign_index": 6,
+      "degree_in_part": 29.9993
+    },
+    {
+      "longitude": 29.9999,
+      "factor": 8,
+      "sign": "Sc",
+      "sign_index": 7,
+      "degree_in_part": 29.9992
+    },
+    {
+      "longitude": 29.9999,
+      "factor": 9,
+      "sign": "Sg",
+      "sign_index": 8,
+      "degree_in_part": 29.9991
+    },
+    {
+      "longitude": 29.9999,
+      "factor": 10,
+      "sign": "Cp",
+      "sign_index": 9,
+      "degree_in_part": 29.999
+    },
+    {
+      "longitude": 29.9999,
+      "factor": 11,
+      "sign": "Aq",
+      "sign_index": 10,
+      "degree_in_part": 29.9989
+    },
+    {
+      "longitude": 29.9999,
+      "factor": 12,
+      "sign": "Pi",
+      "sign_index": 11,
+      "degree_in_part": 29.9988
+    },
+    {
+      "longitude": 29.9999,
+      "factor": 16,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 29.9984
+    },
+    {
+      "longitude": 29.9999,
+      "factor": 20,
+      "sign": "Sc",
+      "sign_index": 7,
+      "degree_in_part": 29.998
+    },
+    {
+      "longitude": 29.9999,
+      "factor": 24,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 29.9976
+    },
+    {
+      "longitude": 29.9999,
+      "factor": 27,
+      "sign": "Ge",
+      "sign_index": 2,
+      "degree_in_part": 29.9973
+    },
+    {
+      "longitude": 29.9999,
+      "factor": 30,
+      "sign": "Li",
+      "sign_index": 6,
+      "degree_in_part": 29.997
+    },
+    {
+      "longitude": 29.9999,
+      "factor": 40,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 29.996
+    },
+    {
+      "longitude": 29.9999,
+      "factor": 45,
+      "sign": "Sg",
+      "sign_index": 8,
+      "degree_in_part": 29.9955
+    },
+    {
+      "longitude": 29.9999,
+      "factor": 60,
+      "sign": "Pi",
+      "sign_index": 11,
+      "degree_in_part": 29.994
+    },
+    {
+      "longitude": 30.0,
+      "factor": 2,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 30.0,
+      "factor": 3,
+      "sign": "Ta",
+      "sign_index": 1,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 30.0,
+      "factor": 4,
+      "sign": "Ta",
+      "sign_index": 1,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 30.0,
+      "factor": 5,
+      "sign": "Ta",
+      "sign_index": 1,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 30.0,
+      "factor": 6,
+      "sign": "Li",
+      "sign_index": 6,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 30.0,
+      "factor": 7,
+      "sign": "Sc",
+      "sign_index": 7,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 30.0,
+      "factor": 8,
+      "sign": "Sg",
+      "sign_index": 8,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 30.0,
+      "factor": 9,
+      "sign": "Cp",
+      "sign_index": 9,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 30.0,
+      "factor": 10,
+      "sign": "Cp",
+      "sign_index": 9,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 30.0,
+      "factor": 11,
+      "sign": "Pi",
+      "sign_index": 11,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 30.0,
+      "factor": 12,
+      "sign": "Ta",
+      "sign_index": 1,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 30.0,
+      "factor": 16,
+      "sign": "Le",
+      "sign_index": 4,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 30.0,
+      "factor": 20,
+      "sign": "Sg",
+      "sign_index": 8,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 30.0,
+      "factor": 24,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 30.0,
+      "factor": 27,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 30.0,
+      "factor": 30,
+      "sign": "Ta",
+      "sign_index": 1,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 30.0,
+      "factor": 40,
+      "sign": "Li",
+      "sign_index": 6,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 30.0,
+      "factor": 45,
+      "sign": "Le",
+      "sign_index": 4,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 30.0,
+      "factor": 60,
+      "sign": "Ta",
+      "sign_index": 1,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 59.9999,
+      "factor": 2,
+      "sign": "Le",
+      "sign_index": 4,
+      "degree_in_part": 29.9998
+    },
+    {
+      "longitude": 59.9999,
+      "factor": 3,
+      "sign": "Cp",
+      "sign_index": 9,
+      "degree_in_part": 29.9997
+    },
+    {
+      "longitude": 59.9999,
+      "factor": 4,
+      "sign": "Aq",
+      "sign_index": 10,
+      "degree_in_part": 29.9996
+    },
+    {
+      "longitude": 59.9999,
+      "factor": 5,
+      "sign": "Sc",
+      "sign_index": 7,
+      "degree_in_part": 29.9995
+    },
+    {
+      "longitude": 59.9999,
+      "factor": 6,
+      "sign": "Pi",
+      "sign_index": 11,
+      "degree_in_part": 29.9994
+    },
+    {
+      "longitude": 59.9999,
+      "factor": 7,
+      "sign": "Ta",
+      "sign_index": 1,
+      "degree_in_part": 29.9993
+    },
+    {
+      "longitude": 59.9999,
+      "factor": 8,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 29.9992
+    },
+    {
+      "longitude": 59.9999,
+      "factor": 9,
+      "sign": "Vi",
+      "sign_index": 5,
+      "degree_in_part": 29.9991
+    },
+    {
+      "longitude": 59.9999,
+      "factor": 10,
+      "sign": "Li",
+      "sign_index": 6,
+      "degree_in_part": 29.999
+    },
+    {
+      "longitude": 59.9999,
+      "factor": 11,
+      "sign": "Cp",
+      "sign_index": 9,
+      "degree_in_part": 29.9989
+    },
+    {
+      "longitude": 59.9999,
+      "factor": 12,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 29.9988
+    },
+    {
+      "longitude": 59.9999,
+      "factor": 16,
+      "sign": "Sc",
+      "sign_index": 7,
+      "degree_in_part": 29.9984
+    },
+    {
+      "longitude": 59.9999,
+      "factor": 20,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 29.998
+    },
+    {
+      "longitude": 59.9999,
+      "factor": 24,
+      "sign": "Ge",
+      "sign_index": 2,
+      "degree_in_part": 29.9976
+    },
+    {
+      "longitude": 59.9999,
+      "factor": 27,
+      "sign": "Vi",
+      "sign_index": 5,
+      "degree_in_part": 29.9973
+    },
+    {
+      "longitude": 59.9999,
+      "factor": 30,
+      "sign": "Sc",
+      "sign_index": 7,
+      "degree_in_part": 29.997
+    },
+    {
+      "longitude": 59.9999,
+      "factor": 40,
+      "sign": "Cp",
+      "sign_index": 9,
+      "degree_in_part": 29.996
+    },
+    {
+      "longitude": 59.9999,
+      "factor": 45,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 29.9955
+    },
+    {
+      "longitude": 59.9999,
+      "factor": 60,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 29.994
+    },
+    {
+      "longitude": 90.0,
+      "factor": 2,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 90.0,
+      "factor": 3,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 90.0,
+      "factor": 4,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 90.0,
+      "factor": 5,
+      "sign": "Ta",
+      "sign_index": 1,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 90.0,
+      "factor": 6,
+      "sign": "Li",
+      "sign_index": 6,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 90.0,
+      "factor": 7,
+      "sign": "Cp",
+      "sign_index": 9,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 90.0,
+      "factor": 8,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 90.0,
+      "factor": 9,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 90.0,
+      "factor": 10,
+      "sign": "Pi",
+      "sign_index": 11,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 90.0,
+      "factor": 11,
+      "sign": "Cp",
+      "sign_index": 9,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 90.0,
+      "factor": 12,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 90.0,
+      "factor": 16,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 90.0,
+      "factor": 20,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 90.0,
+      "factor": 24,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 90.0,
+      "factor": 27,
+      "sign": "Cp",
+      "sign_index": 9,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 90.0,
+      "factor": 30,
+      "sign": "Ta",
+      "sign_index": 1,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 90.0,
+      "factor": 40,
+      "sign": "Li",
+      "sign_index": 6,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 90.0,
+      "factor": 45,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 90.0,
+      "factor": 60,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 180.0,
+      "factor": 2,
+      "sign": "Le",
+      "sign_index": 4,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 180.0,
+      "factor": 3,
+      "sign": "Li",
+      "sign_index": 6,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 180.0,
+      "factor": 4,
+      "sign": "Li",
+      "sign_index": 6,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 180.0,
+      "factor": 5,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 180.0,
+      "factor": 6,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 180.0,
+      "factor": 7,
+      "sign": "Li",
+      "sign_index": 6,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 180.0,
+      "factor": 8,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 180.0,
+      "factor": 9,
+      "sign": "Li",
+      "sign_index": 6,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 180.0,
+      "factor": 10,
+      "sign": "Li",
+      "sign_index": 6,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 180.0,
+      "factor": 11,
+      "sign": "Li",
+      "sign_index": 6,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 180.0,
+      "factor": 12,
+      "sign": "Li",
+      "sign_index": 6,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 180.0,
+      "factor": 16,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 180.0,
+      "factor": 20,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 180.0,
+      "factor": 24,
+      "sign": "Le",
+      "sign_index": 4,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 180.0,
+      "factor": 27,
+      "sign": "Li",
+      "sign_index": 6,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 180.0,
+      "factor": 30,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 180.0,
+      "factor": 40,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 180.0,
+      "factor": 45,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 180.0,
+      "factor": 60,
+      "sign": "Li",
+      "sign_index": 6,
+      "degree_in_part": 0.0
+    },
+    {
+      "longitude": 256.889783,
+      "factor": 2,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 3.779566
+    },
+    {
+      "longitude": 256.889783,
+      "factor": 3,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 20.669349
+    },
+    {
+      "longitude": 256.889783,
+      "factor": 4,
+      "sign": "Ge",
+      "sign_index": 2,
+      "degree_in_part": 7.559132
+    },
+    {
+      "longitude": 256.889783,
+      "factor": 5,
+      "sign": "Sg",
+      "sign_index": 8,
+      "degree_in_part": 24.448915
+    },
+    {
+      "longitude": 256.889783,
+      "factor": 6,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 11.338698
+    },
+    {
+      "longitude": 256.889783,
+      "factor": 7,
+      "sign": "Pi",
+      "sign_index": 11,
+      "degree_in_part": 28.228481
+    },
+    {
+      "longitude": 256.889783,
+      "factor": 8,
+      "sign": "Sg",
+      "sign_index": 8,
+      "degree_in_part": 15.118264
+    },
+    {
+      "longitude": 256.889783,
+      "factor": 9,
+      "sign": "Vi",
+      "sign_index": 5,
+      "degree_in_part": 2.008047
+    },
+    {
+      "longitude": 256.889783,
+      "factor": 10,
+      "sign": "Ta",
+      "sign_index": 1,
+      "degree_in_part": 18.89783
+    },
+    {
+      "longitude": 256.889783,
+      "factor": 11,
+      "sign": "Aq",
+      "sign_index": 10,
+      "degree_in_part": 5.787613
+    },
+    {
+      "longitude": 256.889783,
+      "factor": 12,
+      "sign": "Ge",
+      "sign_index": 2,
+      "degree_in_part": 22.677396
+    },
+    {
+      "longitude": 256.889783,
+      "factor": 16,
+      "sign": "Vi",
+      "sign_index": 5,
+      "degree_in_part": 0.236528
+    },
+    {
+      "longitude": 256.889783,
+      "factor": 20,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 7.79566
+    },
+    {
+      "longitude": 256.889783,
+      "factor": 24,
+      "sign": "Vi",
+      "sign_index": 5,
+      "degree_in_part": 15.354792
+    },
+    {
+      "longitude": 256.889783,
+      "factor": 27,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 6.024141
+    },
+    {
+      "longitude": 256.889783,
+      "factor": 30,
+      "sign": "Sg",
+      "sign_index": 8,
+      "degree_in_part": 26.69349
+    },
+    {
+      "longitude": 256.889783,
+      "factor": 40,
+      "sign": "Aq",
+      "sign_index": 10,
+      "degree_in_part": 15.59132
+    },
+    {
+      "longitude": 256.889783,
+      "factor": 45,
+      "sign": "Cp",
+      "sign_index": 9,
+      "degree_in_part": 10.040235
+    },
+    {
+      "longitude": 256.889783,
+      "factor": 60,
+      "sign": "Vi",
+      "sign_index": 5,
+      "degree_in_part": 23.38698
+    },
+    {
+      "longitude": 306.782481,
+      "factor": 2,
+      "sign": "Le",
+      "sign_index": 4,
+      "degree_in_part": 13.564962
+    },
+    {
+      "longitude": 306.782481,
+      "factor": 3,
+      "sign": "Aq",
+      "sign_index": 10,
+      "degree_in_part": 20.347443
+    },
+    {
+      "longitude": 306.782481,
+      "factor": 4,
+      "sign": "Aq",
+      "sign_index": 10,
+      "degree_in_part": 27.129924
+    },
+    {
+      "longitude": 306.782481,
+      "factor": 5,
+      "sign": "Aq",
+      "sign_index": 10,
+      "degree_in_part": 3.912405
+    },
+    {
+      "longitude": 306.782481,
+      "factor": 6,
+      "sign": "Ta",
+      "sign_index": 1,
+      "degree_in_part": 10.694886
+    },
+    {
+      "longitude": 306.782481,
+      "factor": 7,
+      "sign": "Pi",
+      "sign_index": 11,
+      "degree_in_part": 17.477367
+    },
+    {
+      "longitude": 306.782481,
+      "factor": 8,
+      "sign": "Cp",
+      "sign_index": 9,
+      "degree_in_part": 24.259848
+    },
+    {
+      "longitude": 306.782481,
+      "factor": 9,
+      "sign": "Sg",
+      "sign_index": 8,
+      "degree_in_part": 1.042329
+    },
+    {
+      "longitude": 306.782481,
+      "factor": 10,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 7.82481
+    },
+    {
+      "longitude": 306.782481,
+      "factor": 11,
+      "sign": "Le",
+      "sign_index": 4,
+      "degree_in_part": 14.607291
+    },
+    {
+      "longitude": 306.782481,
+      "factor": 12,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 21.389772
+    },
+    {
+      "longitude": 306.782481,
+      "factor": 16,
+      "sign": "Sc",
+      "sign_index": 7,
+      "degree_in_part": 18.519696
+    },
+    {
+      "longitude": 306.782481,
+      "factor": 20,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 15.64962
+    },
+    {
+      "longitude": 306.782481,
+      "factor": 24,
+      "sign": "Cp",
+      "sign_index": 9,
+      "degree_in_part": 12.779544
+    },
+    {
+      "longitude": 306.782481,
+      "factor": 27,
+      "sign": "Ar",
+      "sign_index": 0,
+      "degree_in_part": 3.126987
+    },
+    {
+      "longitude": 306.782481,
+      "factor": 30,
+      "sign": "Aq",
+      "sign_index": 10,
+      "degree_in_part": 23.47443
+    },
+    {
+      "longitude": 306.782481,
+      "factor": 40,
+      "sign": "Cp",
+      "sign_index": 9,
+      "degree_in_part": 1.29924
+    },
+    {
+      "longitude": 306.782481,
+      "factor": 45,
+      "sign": "Ge",
+      "sign_index": 2,
+      "degree_in_part": 5.211645
+    },
+    {
+      "longitude": 306.782481,
+      "factor": 60,
+      "sign": "Pi",
+      "sign_index": 11,
+      "degree_in_part": 16.94886
+    },
+    {
+      "longitude": 355.888558,
+      "factor": 2,
+      "sign": "Le",
+      "sign_index": 4,
+      "degree_in_part": 21.777116
+    },
+    {
+      "longitude": 355.888558,
+      "factor": 3,
+      "sign": "Sc",
+      "sign_index": 7,
+      "degree_in_part": 17.665674
+    },
+    {
+      "longitude": 355.888558,
+      "factor": 4,
+      "sign": "Sg",
+      "sign_index": 8,
+      "degree_in_part": 13.554232
+    },
+    {
+      "longitude": 355.888558,
+      "factor": 5,
+      "sign": "Sc",
+      "sign_index": 7,
+      "degree_in_part": 9.44279
+    },
+    {
+      "longitude": 355.888558,
+      "factor": 6,
+      "sign": "Pi",
+      "sign_index": 11,
+      "degree_in_part": 5.331348
+    },
+    {
+      "longitude": 355.888558,
+      "factor": 7,
+      "sign": "Pi",
+      "sign_index": 11,
+      "degree_in_part": 1.219906
+    },
+    {
+      "longitude": 355.888558,
+      "factor": 8,
+      "sign": "Aq",
+      "sign_index": 10,
+      "degree_in_part": 27.108464
+    },
+    {
+      "longitude": 355.888558,
+      "factor": 9,
+      "sign": "Aq",
+      "sign_index": 10,
+      "degree_in_part": 22.997022
+    },
+    {
+      "longitude": 355.888558,
+      "factor": 10,
+      "sign": "Cn",
+      "sign_index": 3,
+      "degree_in_part": 18.88558
+    },
+    {
+      "longitude": 355.888558,
+      "factor": 11,
+      "sign": "Aq",
+      "sign_index": 10,
+      "degree_in_part": 14.774138
+    },
+    {
+      "longitude": 355.888558,
+      "factor": 12,
+      "sign": "Cp",
+      "sign_index": 9,
+      "degree_in_part": 10.662696
+    },
+    {
+      "longitude": 355.888558,
+      "factor": 16,
+      "sign": "Cp",
+      "sign_index": 9,
+      "degree_in_part": 24.216928
+    },
+    {
+      "longitude": 355.888558,
+      "factor": 20,
+      "sign": "Cp",
+      "sign_index": 9,
+      "degree_in_part": 7.77116
+    },
+    {
+      "longitude": 355.888558,
+      "factor": 24,
+      "sign": "Pi",
+      "sign_index": 11,
+      "degree_in_part": 21.325392
+    },
+    {
+      "longitude": 355.888558,
+      "factor": 27,
+      "sign": "Sg",
+      "sign_index": 8,
+      "degree_in_part": 8.991066
+    },
+    {
+      "longitude": 355.888558,
+      "factor": 30,
+      "sign": "Sc",
+      "sign_index": 7,
+      "degree_in_part": 26.65674
+    },
+    {
+      "longitude": 355.888558,
+      "factor": 40,
+      "sign": "Le",
+      "sign_index": 4,
+      "degree_in_part": 15.54232
+    },
+    {
+      "longitude": 355.888558,
+      "factor": 45,
+      "sign": "Aq",
+      "sign_index": 10,
+      "degree_in_part": 24.98511
+    },
+    {
+      "longitude": 355.888558,
+      "factor": 60,
+      "sign": "Ge",
+      "sign_index": 2,
+      "degree_in_part": 23.31348
+    },
+    {
+      "longitude": 359.9999,
+      "factor": 2,
+      "sign": "Le",
+      "sign_index": 4,
+      "degree_in_part": 29.9998
+    },
+    {
+      "longitude": 359.9999,
+      "factor": 3,
+      "sign": "Sc",
+      "sign_index": 7,
+      "degree_in_part": 29.9997
+    },
+    {
+      "longitude": 359.9999,
+      "factor": 4,
+      "sign": "Sg",
+      "sign_index": 8,
+      "degree_in_part": 29.9996
+    },
+    {
+      "longitude": 359.9999,
+      "factor": 5,
+      "sign": "Sc",
+      "sign_index": 7,
+      "degree_in_part": 29.9995
+    },
+    {
+      "longitude": 359.9999,
+      "factor": 6,
+      "sign": "Pi",
+      "sign_index": 11,
+      "degree_in_part": 29.9994
+    },
+    {
+      "longitude": 359.9999,
+      "factor": 7,
+      "sign": "Pi",
+      "sign_index": 11,
+      "degree_in_part": 29.9993
+    },
+    {
+      "longitude": 359.9999,
+      "factor": 8,
+      "sign": "Pi",
+      "sign_index": 11,
+      "degree_in_part": 29.9992
+    },
+    {
+      "longitude": 359.9999,
+      "factor": 9,
+      "sign": "Pi",
+      "sign_index": 11,
+      "degree_in_part": 29.9991
+    },
+    {
+      "longitude": 359.9999,
+      "factor": 10,
+      "sign": "Le",
+      "sign_index": 4,
+      "degree_in_part": 29.999
+    },
+    {
+      "longitude": 359.9999,
+      "factor": 11,
+      "sign": "Pi",
+      "sign_index": 11,
+      "degree_in_part": 29.9989
+    },
+    {
+      "longitude": 359.9999,
+      "factor": 12,
+      "sign": "Aq",
+      "sign_index": 10,
+      "degree_in_part": 29.9988
+    },
+    {
+      "longitude": 359.9999,
+      "factor": 16,
+      "sign": "Pi",
+      "sign_index": 11,
+      "degree_in_part": 29.9984
+    },
+    {
+      "longitude": 359.9999,
+      "factor": 20,
+      "sign": "Pi",
+      "sign_index": 11,
+      "degree_in_part": 29.998
+    },
+    {
+      "longitude": 359.9999,
+      "factor": 24,
+      "sign": "Ge",
+      "sign_index": 2,
+      "degree_in_part": 29.9976
+    },
+    {
+      "longitude": 359.9999,
+      "factor": 27,
+      "sign": "Pi",
+      "sign_index": 11,
+      "degree_in_part": 29.9973
+    },
+    {
+      "longitude": 359.9999,
+      "factor": 30,
+      "sign": "Sc",
+      "sign_index": 7,
+      "degree_in_part": 29.997
+    },
+    {
+      "longitude": 359.9999,
+      "factor": 40,
+      "sign": "Cp",
+      "sign_index": 9,
+      "degree_in_part": 29.996
+    },
+    {
+      "longitude": 359.9999,
+      "factor": 45,
+      "sign": "Le",
+      "sign_index": 4,
+      "degree_in_part": 29.9955
+    },
+    {
+      "longitude": 359.9999,
+      "factor": 60,
+      "sign": "Aq",
+      "sign_index": 10,
+      "degree_in_part": 29.994
+    }
+  ],
+  "nakshatra": [
+    {
+      "longitude": 0.0,
+      "nakshatra_index": 0,
+      "nakshatra": "Ashwini",
+      "pada": 1,
+      "sign_index": 0,
+      "milli": {
+        "nak_idx_milli": 0,
+        "pada_idx_milli": 0,
+        "pada_num": 1
+      }
+    },
+    {
+      "longitude": 0.001,
+      "nakshatra_index": 0,
+      "nakshatra": "Ashwini",
+      "pada": 1,
+      "sign_index": 0,
+      "milli": {
+        "nak_idx_milli": 0,
+        "pada_idx_milli": 0,
+        "pada_num": 1
+      }
+    },
+    {
+      "longitude": 13.3333,
+      "nakshatra_index": 0,
+      "nakshatra": "Ashwini",
+      "pada": 4,
+      "sign_index": 0,
+      "milli": {
+        "nak_idx_milli": 0,
+        "pada_idx_milli": 3,
+        "pada_num": 4
+      }
+    },
+    {
+      "longitude": 29.9999,
+      "nakshatra_index": 2,
+      "nakshatra": "Krittika",
+      "pada": 1,
+      "sign_index": 0,
+      "milli": {
+        "nak_idx_milli": 2,
+        "pada_idx_milli": 8,
+        "pada_num": 1
+      }
+    },
+    {
+      "longitude": 30.0,
+      "nakshatra_index": 2,
+      "nakshatra": "Krittika",
+      "pada": 1,
+      "sign_index": 1,
+      "milli": {
+        "nak_idx_milli": 2,
+        "pada_idx_milli": 9,
+        "pada_num": 2
+      }
+    },
+    {
+      "longitude": 59.9999,
+      "nakshatra_index": 4,
+      "nakshatra": "Mrigashira",
+      "pada": 2,
+      "sign_index": 1,
+      "milli": {
+        "nak_idx_milli": 4,
+        "pada_idx_milli": 17,
+        "pada_num": 2
+      }
+    },
+    {
+      "longitude": 90.0,
+      "nakshatra_index": 6,
+      "nakshatra": "Punarvasu",
+      "pada": 4,
+      "sign_index": 3,
+      "milli": {
+        "nak_idx_milli": 6,
+        "pada_idx_milli": 27,
+        "pada_num": 4
+      }
+    },
+    {
+      "longitude": 180.0,
+      "nakshatra_index": 13,
+      "nakshatra": "Chitra",
+      "pada": 2,
+      "sign_index": 6,
+      "milli": {
+        "nak_idx_milli": 13,
+        "pada_idx_milli": 54,
+        "pada_num": 3
+      }
+    },
+    {
+      "longitude": 256.889783,
+      "nakshatra_index": 19,
+      "nakshatra": "Purva Ashadha",
+      "pada": 2,
+      "sign_index": 8,
+      "milli": {
+        "nak_idx_milli": 19,
+        "pada_idx_milli": 77,
+        "pada_num": 2
+      }
+    },
+    {
+      "longitude": 306.782481,
+      "nakshatra_index": 23,
+      "nakshatra": "Shatabhisha",
+      "pada": 1,
+      "sign_index": 10,
+      "milli": {
+        "nak_idx_milli": 23,
+        "pada_idx_milli": 92,
+        "pada_num": 1
+      }
+    },
+    {
+      "longitude": 355.888558,
+      "nakshatra_index": 26,
+      "nakshatra": "Revati",
+      "pada": 3,
+      "sign_index": 11,
+      "milli": {
+        "nak_idx_milli": 26,
+        "pada_idx_milli": 106,
+        "pada_num": 3
+      }
+    },
+    {
+      "longitude": 359.9999,
+      "nakshatra_index": 26,
+      "nakshatra": "Revati",
+      "pada": 4,
+      "sign_index": 11,
+      "milli": {
+        "nak_idx_milli": 26,
+        "pada_idx_milli": 107,
+        "pada_num": 4
+      }
+    }
+  ]
+}

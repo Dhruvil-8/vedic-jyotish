@@ -1,0 +1,15 @@
+[package]
+name = "jyotish-match"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Ashtakoota and porutham marriage compatibility ported from PyJHora"
+keywords = ["jyotish", "vedic-astrology", "ashtakoota", "compatibility", "marriage"]
+categories = ["science"]
+include = ["src/**/*", "Cargo.toml"]
+# repository / homepage: intentionally unset. The project has no public
+# repository URL yet (owner to supply). Do not invent a URL.
+# rust-version: intentionally unset until MSRV is verified with an
+# older toolchain.
+
+[dependencies]

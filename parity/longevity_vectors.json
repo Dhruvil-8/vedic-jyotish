@@ -1,0 +1,418 @@
+{
+  "generated_by": "gen_longevity_vectors.py",
+  "oracle": "D:\\Astrology\\PyJHora-HF-Space\\jhora\\horoscope\\prediction\\longevity.py (life_span_range/_baladrishta_checks/_alpayu_checks/_madhyayu_checks) + app.service (setup_profile/_birth_context/chart_core, Lahiri/Mean) + jhora.panchanga.drik.hora_lagna",
+  "profile": {
+    "ayanamsa": "Lahiri",
+    "node_type": "Mean"
+  },
+  "samples": [
+    {
+      "label": "Delhi-1990",
+      "birth": {
+        "date": "01/01/1990",
+        "time": "12:34:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "jd_local": 2447893.023611,
+      "jd_ut": 2447892.794444,
+      "lagna_deg": 355.888558,
+      "hora_lagna_raw": [
+        1,
+        24.818682
+      ],
+      "positions": [
+        {
+          "planet": "Sun",
+          "sign_idx": 8,
+          "sign_degree": 16.889783,
+          "longitude_deg": 256.889783
+        },
+        {
+          "planet": "Moon",
+          "sign_idx": 10,
+          "sign_degree": 6.782481,
+          "longitude_deg": 306.782481
+        },
+        {
+          "planet": "Mars",
+          "sign_idx": 7,
+          "sign_degree": 16.144113,
+          "longitude_deg": 226.144113
+        },
+        {
+          "planet": "Mercury",
+          "sign_idx": 9,
+          "sign_degree": 2.007354,
+          "longitude_deg": 272.007354
+        },
+        {
+          "planet": "Jupiter",
+          "sign_idx": 2,
+          "sign_degree": 11.452499,
+          "longitude_deg": 71.452499
+        },
+        {
+          "planet": "Venus",
+          "sign_idx": 9,
+          "sign_degree": 12.52693,
+          "longitude_deg": 282.52693
+        },
+        {
+          "planet": "Saturn",
+          "sign_idx": 8,
+          "sign_degree": 21.919973,
+          "longitude_deg": 261.919973
+        },
+        {
+          "planet": "Rahu",
+          "sign_idx": 9,
+          "sign_degree": 24.725163,
+          "longitude_deg": 294.725163
+        },
+        {
+          "planet": "Ketu",
+          "sign_idx": 3,
+          "sign_degree": 24.725163,
+          "longitude_deg": 114.725163
+        }
+      ],
+      "life_span_code": 2,
+      "checks": {
+        "baladrishta": [
+          true,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "alpayu": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "madhyayu": [
+          true,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "label": "Mumbai-2000",
+      "birth": {
+        "date": "29/02/2000",
+        "time": "23:59:00",
+        "lat": 19.076,
+        "lon": 72.8777,
+        "timezone_offset_hours": 5.5,
+        "city": "Mumbai"
+      },
+      "jd_local": 2451604.499306,
+      "jd_ut": 2451604.270139,
+      "lagna_deg": 210.706787,
+      "hora_lagna_raw": [
+        3,
+        15.104723
+      ],
+      "positions": [
+        {
+          "planet": "Sun",
+          "sign_idx": 10,
+          "sign_degree": 16.627291,
+          "longitude_deg": 316.627291
+        },
+        {
+          "planet": "Moon",
+          "sign_idx": 8,
+          "sign_degree": 14.876156,
+          "longitude_deg": 254.876156
+        },
+        {
+          "planet": "Mars",
+          "sign_idx": 11,
+          "sign_degree": 19.578535,
+          "longitude_deg": 349.578535
+        },
+        {
+          "planet": "Mercury",
+          "sign_idx": 10,
+          "sign_degree": 18.373663,
+          "longitude_deg": 318.373663
+        },
+        {
+          "planet": "Jupiter",
+          "sign_idx": 0,
+          "sign_degree": 8.778791,
+          "longitude_deg": 8.778791
+        },
+        {
+          "planet": "Venus",
+          "sign_idx": 9,
+          "sign_degree": 20.4453,
+          "longitude_deg": 290.4453
+        },
+        {
+          "planet": "Saturn",
+          "sign_idx": 0,
+          "sign_degree": 18.536862,
+          "longitude_deg": 18.536862
+        },
+        {
+          "planet": "Rahu",
+          "sign_idx": 3,
+          "sign_degree": 8.04658,
+          "longitude_deg": 98.04658
+        },
+        {
+          "planet": "Ketu",
+          "sign_idx": 9,
+          "sign_degree": 8.04658,
+          "longitude_deg": 278.04658
+        }
+      ],
+      "life_span_code": 1,
+      "checks": {
+        "baladrishta": [
+          true,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "alpayu": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "madhyayu": [
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "label": "Sydney-2025",
+      "birth": {
+        "date": "31/12/2025",
+        "time": "18:45:00",
+        "lat": -33.8688,
+        "lon": 151.2093,
+        "timezone_offset_hours": 11,
+        "city": "Sydney"
+      },
+      "jd_local": 2461041.28125,
+      "jd_ut": 2461040.822917,
+      "lagna_deg": 57.292245,
+      "hora_lagna_raw": [
+        9,
+        12.49192
+      ],
+      "positions": [
+        {
+          "planet": "Sun",
+          "sign_idx": 8,
+          "sign_degree": 15.66276,
+          "longitude_deg": 255.66276
+        },
+        {
+          "planet": "Moon",
+          "sign_idx": 1,
+          "sign_degree": 2.387909,
+          "longitude_deg": 32.387909
+        },
+        {
+          "planet": "Mars",
+          "sign_idx": 8,
+          "sign_degree": 17.958305,
+          "longitude_deg": 257.958305
+        },
+        {
+          "planet": "Mercury",
+          "sign_idx": 8,
+          "sign_degree": 3.410451,
+          "longitude_deg": 243.410451
+        },
+        {
+          "planet": "Jupiter",
+          "sign_idx": 2,
+          "sign_degree": 27.220843,
+          "longitude_deg": 87.220843
+        },
+        {
+          "planet": "Venus",
+          "sign_idx": 8,
+          "sign_degree": 14.145192,
+          "longitude_deg": 254.145192
+        },
+        {
+          "planet": "Saturn",
+          "sign_idx": 11,
+          "sign_degree": 1.909565,
+          "longitude_deg": 331.909565
+        },
+        {
+          "planet": "Rahu",
+          "sign_idx": 10,
+          "sign_degree": 17.984787,
+          "longitude_deg": 317.984787
+        },
+        {
+          "planet": "Ketu",
+          "sign_idx": 4,
+          "sign_degree": 17.984787,
+          "longitude_deg": 137.984787
+        }
+      ],
+      "life_span_code": 1,
+      "checks": {
+        "baladrishta": [
+          true,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "alpayu": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "madhyayu": [
+          true,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "label": "London-1985",
+      "birth": {
+        "date": "21/03/1985",
+        "time": "06:00:00",
+        "lat": 51.5074,
+        "lon": -0.1278,
+        "timezone_offset_hours": 0,
+        "city": "London"
+      },
+      "jd_local": 2446145.75,
+      "jd_ut": 2446145.75,
+      "lagna_deg": 332.934435,
+      "hora_lagna_raw": [
+        11,
+        3.604397
+      ],
+      "positions": [
+        {
+          "planet": "Sun",
+          "sign_idx": 11,
+          "sign_degree": 6.928751,
+          "longitude_deg": 336.928751
+        },
+        {
+          "planet": "Moon",
+          "sign_idx": 11,
+          "sign_degree": 4.192714,
+          "longitude_deg": 334.192714
+        },
+        {
+          "planet": "Mars",
+          "sign_idx": 0,
+          "sign_degree": 10.738599,
+          "longitude_deg": 10.738599
+        },
+        {
+          "planet": "Mercury",
+          "sign_idx": 11,
+          "sign_degree": 24.188401,
+          "longitude_deg": 354.188401
+        },
+        {
+          "planet": "Jupiter",
+          "sign_idx": 9,
+          "sign_degree": 15.382696,
+          "longitude_deg": 285.382696
+        },
+        {
+          "planet": "Venus",
+          "sign_idx": 11,
+          "sign_degree": 27.498137,
+          "longitude_deg": 357.498137
+        },
+        {
+          "planet": "Saturn",
+          "sign_idx": 7,
+          "sign_degree": 4.319791,
+          "longitude_deg": 214.319791
+        },
+        {
+          "planet": "Rahu",
+          "sign_idx": 0,
+          "sign_degree": 27.304584,
+          "longitude_deg": 27.304584
+        },
+        {
+          "planet": "Ketu",
+          "sign_idx": 6,
+          "sign_degree": 27.304584,
+          "longitude_deg": 207.304584
+        }
+      ],
+      "life_span_code": 1,
+      "checks": {
+        "baladrishta": [
+          true,
+          false,
+          false,
+          true,
+          false,
+          false
+        ],
+        "alpayu": [
+          false,
+          false,
+          false,
+          false,
+          true,
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        "madhyayu": [
+          true,
+          false,
+          false
+        ]
+      }
+    }
+  ]
+}

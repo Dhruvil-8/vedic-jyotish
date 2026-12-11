@@ -1,0 +1,1470 @@
+{
+  "generated_by": "gen_strengths_vectors.py",
+  "oracle": "D:\\Astrology\\PyJHora-HF-Space\\app\\service.py (strength_block; chart_core for lagna_deg, Lahiri/Mean/WholeSign/Sidereal365.256363004)",
+  "profile": {
+    "ayanamsa": "Lahiri",
+    "node_type": "Mean",
+    "house_system": "WholeSign",
+    "dasha_year": "Sidereal365.256363004"
+  },
+  "samples": [
+    {
+      "label": "Delhi-1990",
+      "birth": {
+        "date": "01/01/1990",
+        "time": "12:34:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "lagna_deg": 355.888558,
+      "strength": {
+        "shadbala": {
+          "Sun": {
+            "sthana_bala": 194.8,
+            "kaala_bala": 163.68,
+            "dig_bala": 59.28,
+            "cheshta_bala": 0.0,
+            "naisargika_bala": 60.0,
+            "drik_bala": 14.22,
+            "total_shashtiamsa": 491.98,
+            "total_rupas": 8.2,
+            "strength_ratio_raw": 1.64
+          },
+          "Moon": {
+            "sthana_bala": 136.26,
+            "kaala_bala": 168.49,
+            "dig_bala": 15.91,
+            "cheshta_bala": 0.0,
+            "naisargika_bala": 51.43,
+            "drik_bala": -4.58,
+            "total_shashtiamsa": 367.51,
+            "total_rupas": 6.13,
+            "strength_ratio_raw": 1.02
+          },
+          "Mars": {
+            "sthana_bala": 186.05,
+            "kaala_bala": 46.11,
+            "dig_bala": 49.03,
+            "cheshta_bala": 12.01,
+            "naisargika_bala": 17.14,
+            "drik_bala": 4.93,
+            "total_shashtiamsa": 315.27,
+            "total_rupas": 5.25,
+            "strength_ratio_raw": 1.05
+          },
+          "Mercury": {
+            "sthana_bala": 136.83,
+            "kaala_bala": 133.52,
+            "dig_bala": 32.04,
+            "cheshta_bala": 69.65,
+            "naisargika_bala": 25.71,
+            "drik_bala": 10.45,
+            "total_shashtiamsa": 408.2,
+            "total_rupas": 6.8,
+            "strength_ratio_raw": 0.97
+          },
+          "Jupiter": {
+            "sthana_bala": 181.53,
+            "kaala_bala": 255.67,
+            "dig_bala": 34.81,
+            "cheshta_bala": 62.34,
+            "naisargika_bala": 34.29,
+            "drik_bala": -22.56,
+            "total_shashtiamsa": 546.08,
+            "total_rupas": 9.1,
+            "strength_ratio_raw": 1.4
+          },
+          "Venus": {
+            "sthana_bala": 173.93,
+            "kaala_bala": 81.88,
+            "dig_bala": 7.82,
+            "cheshta_bala": 66.5,
+            "naisargika_bala": 42.86,
+            "drik_bala": 7.82,
+            "total_shashtiamsa": 380.81,
+            "total_rupas": 6.35,
+            "strength_ratio_raw": 1.15
+          },
+          "Saturn": {
+            "sthana_bala": 211.86,
+            "kaala_bala": 103.01,
+            "dig_bala": 31.32,
+            "cheshta_bala": 1.63,
+            "naisargika_bala": 8.57,
+            "drik_bala": 12.97,
+            "total_shashtiamsa": 369.36,
+            "total_rupas": 6.16,
+            "strength_ratio_raw": 1.23
+          }
+        },
+        "bhava_bala": [
+          {
+            "house": 1,
+            "total_shashtiamsa": 574.82,
+            "rupas": 9.58,
+            "ratio_raw": 1.37
+          },
+          {
+            "house": 2,
+            "total_shashtiamsa": 345.35,
+            "rupas": 5.76,
+            "ratio_raw": 0.82
+          },
+          {
+            "house": 3,
+            "total_shashtiamsa": 385.81,
+            "rupas": 6.43,
+            "ratio_raw": 0.92
+          },
+          {
+            "house": 4,
+            "total_shashtiamsa": 448.65,
+            "rupas": 7.48,
+            "ratio_raw": 1.07
+          },
+          {
+            "house": 5,
+            "total_shashtiamsa": 435.61,
+            "rupas": 7.26,
+            "ratio_raw": 1.04
+          },
+          {
+            "house": 6,
+            "total_shashtiamsa": 516.77,
+            "rupas": 8.61,
+            "ratio_raw": 1.23
+          },
+          {
+            "house": 7,
+            "total_shashtiamsa": 408.2,
+            "rupas": 6.8,
+            "ratio_raw": 0.97
+          },
+          {
+            "house": 8,
+            "total_shashtiamsa": 391.51,
+            "rupas": 6.53,
+            "ratio_raw": 0.93
+          },
+          {
+            "house": 9,
+            "total_shashtiamsa": 362.33,
+            "rupas": 6.04,
+            "ratio_raw": 0.86
+          },
+          {
+            "house": 10,
+            "total_shashtiamsa": 606.08,
+            "rupas": 10.1,
+            "ratio_raw": 1.44
+          },
+          {
+            "house": 11,
+            "total_shashtiamsa": 390.25,
+            "rupas": 6.5,
+            "ratio_raw": 0.93
+          },
+          {
+            "house": 12,
+            "total_shashtiamsa": 419.36,
+            "rupas": 6.99,
+            "ratio_raw": 1.0
+          }
+        ],
+        "vimshopaka_shadvarga": {
+          "Sun": {
+            "amsa_name": "No Amsa",
+            "group": "D3",
+            "score": 13.85
+          },
+          "Moon": {
+            "amsa_name": "No Amsa",
+            "group": "",
+            "score": 12.2
+          },
+          "Mars": {
+            "amsa_name": "Kimsukaamsa",
+            "group": "D1/D9",
+            "score": 16.0
+          },
+          "Mercury": {
+            "amsa_name": "No Amsa",
+            "group": "",
+            "score": 13.75
+          },
+          "Jupiter": {
+            "amsa_name": "No Amsa",
+            "group": "D30",
+            "score": 6.75
+          },
+          "Venus": {
+            "amsa_name": "Kimsukaamsa",
+            "group": "D3/D30",
+            "score": 15.2
+          },
+          "Saturn": {
+            "amsa_name": "No Amsa",
+            "group": "D9",
+            "score": 10.8
+          },
+          "Rahu": {
+            "amsa_name": "No Amsa",
+            "group": "D3",
+            "score": 12.2
+          },
+          "Ketu": {
+            "amsa_name": "No Amsa",
+            "group": "D3",
+            "score": 8.6
+          }
+        },
+        "vimshopaka_saptavarga": {
+          "Sun": {
+            "amsa_name": "No Amsa",
+            "group": "D3",
+            "score": 13.45
+          },
+          "Moon": {
+            "amsa_name": "No Amsa",
+            "group": "",
+            "score": 12.8
+          },
+          "Mars": {
+            "amsa_name": "Kimsukaamsa",
+            "group": "D1/D9",
+            "score": 15.275
+          },
+          "Mercury": {
+            "amsa_name": "No Amsa",
+            "group": "",
+            "score": 13.25
+          },
+          "Jupiter": {
+            "amsa_name": "No Amsa",
+            "group": "D30",
+            "score": 7.5
+          },
+          "Venus": {
+            "amsa_name": "Kimsukaamsa",
+            "group": "D3/D30",
+            "score": 13.525
+          },
+          "Saturn": {
+            "amsa_name": "No Amsa",
+            "group": "D9",
+            "score": 10.375
+          },
+          "Rahu": {
+            "amsa_name": "No Amsa",
+            "group": "D3",
+            "score": 12.2
+          },
+          "Ketu": {
+            "amsa_name": "No Amsa",
+            "group": "D3",
+            "score": 8.475
+          }
+        },
+        "vimshopaka_dasavarga": {
+          "Sun": {
+            "amsa_name": "No Amsa",
+            "group": "D3",
+            "score": 13.35
+          },
+          "Moon": {
+            "amsa_name": "No Amsa",
+            "group": "",
+            "score": 10.6
+          },
+          "Mars": {
+            "amsa_name": "Uttamaamsa",
+            "group": "D1/D9/D16",
+            "score": 15.975
+          },
+          "Mercury": {
+            "amsa_name": "No Amsa",
+            "group": "D10",
+            "score": 12.25
+          },
+          "Jupiter": {
+            "amsa_name": "No Amsa",
+            "group": "D30",
+            "score": 8.275
+          },
+          "Venus": {
+            "amsa_name": "Uttamaamsa",
+            "group": "D3/D16/D30",
+            "score": 15.225
+          },
+          "Saturn": {
+            "amsa_name": "No Amsa",
+            "group": "D9",
+            "score": 10.825
+          },
+          "Rahu": {
+            "amsa_name": "Uttamaamsa",
+            "group": "D3/D10/D16",
+            "score": 13.35
+          },
+          "Ketu": {
+            "amsa_name": "Paarijaataamsa",
+            "group": "D3/D10",
+            "score": 8.35
+          }
+        },
+        "panchavargeeya_bala": {
+          "Sun": 10.26,
+          "Moon": 10.19,
+          "Mars": 18.45,
+          "Mercury": 11.33,
+          "Jupiter": 17.85,
+          "Venus": 15.04,
+          "Saturn": 13.78
+        },
+        "dwadasavargeeya_bala": {
+          "Sun": 5.0,
+          "Moon": 2.0,
+          "Mars": 8.0,
+          "Mercury": 3.0,
+          "Jupiter": 3.0,
+          "Venus": 6.0,
+          "Saturn": 6.0
+        },
+        "harsha_bala": {
+          "Sun": 10.0,
+          "Moon": 0.0,
+          "Mars": 10.0,
+          "Mercury": 0.0,
+          "Jupiter": 10.0,
+          "Venus": 0.0,
+          "Saturn": 0.0
+        },
+        "bhava_drishti_bala": [
+          {
+            "house": 1,
+            "value": -1.26
+          },
+          {
+            "house": 2,
+            "value": 10.08
+          },
+          {
+            "house": 3,
+            "value": -5.0
+          },
+          {
+            "house": 4,
+            "value": 10.45
+          },
+          {
+            "house": 5,
+            "value": 18.1
+          },
+          {
+            "house": 6,
+            "value": 4.79
+          },
+          {
+            "house": 7,
+            "value": 0.0
+          },
+          {
+            "house": 8,
+            "value": 0.7
+          },
+          {
+            "house": 9,
+            "value": 7.06
+          },
+          {
+            "house": 10,
+            "value": 0.0
+          },
+          {
+            "house": 11,
+            "value": 10.89
+          },
+          {
+            "house": 12,
+            "value": 0.0
+          }
+        ],
+        "aspect_relationship": {
+          "Sun": {
+            "Sun": 0.0,
+            "Moon": 9.95,
+            "Mars": 0.0,
+            "Mercury": 0.0,
+            "Jupiter": 49.12,
+            "Venus": 0.0,
+            "Saturn": 0.0,
+            "Rahu": 3.92,
+            "Ketu": 41.08
+          },
+          "Moon": {
+            "Sun": 0.0,
+            "Moon": 0.0,
+            "Mars": 10.32,
+            "Mercury": 0.0,
+            "Jupiter": 25.33,
+            "Venus": 0.0,
+            "Saturn": 0.0,
+            "Rahu": 0.0,
+            "Ketu": 35.88
+          },
+          "Mars": {
+            "Sun": 0.38,
+            "Moon": 35.64,
+            "Mars": 0.0,
+            "Mercury": 7.93,
+            "Jupiter": 47.34,
+            "Venus": 13.19,
+            "Saturn": 2.89,
+            "Rahu": 23.58,
+            "Ketu": 25.71
+          },
+          "Mercury": {
+            "Sun": 0.0,
+            "Moon": 2.39,
+            "Mars": 0.0,
+            "Mercury": 0.0,
+            "Jupiter": 18.9,
+            "Venus": 0.0,
+            "Saturn": 0.0,
+            "Rahu": 0.0,
+            "Ketu": 48.64
+          },
+          "Jupiter": {
+            "Sun": 57.28,
+            "Moon": 32.33,
+            "Mars": 9.38,
+            "Mercury": 49.72,
+            "Jupiter": 0.0,
+            "Venus": 44.47,
+            "Saturn": 54.77,
+            "Rahu": 38.36,
+            "Ketu": 6.64
+          },
+          "Venus": {
+            "Sun": 0.0,
+            "Moon": 0.0,
+            "Mars": 0.0,
+            "Mercury": 0.0,
+            "Jupiter": 1.07,
+            "Venus": 0.0,
+            "Saturn": 0.0,
+            "Rahu": 0.0,
+            "Ketu": 53.9
+          },
+          "Saturn": {
+            "Sun": 0.0,
+            "Moon": 7.43,
+            "Mars": 0.0,
+            "Mercury": 0.0,
+            "Jupiter": 39.06,
+            "Venus": 0.0,
+            "Saturn": 0.0,
+            "Rahu": 1.41,
+            "Ketu": 43.59
+          },
+          "Rahu": {
+            "Sun": 0.0,
+            "Moon": 0.0,
+            "Mars": 4.29,
+            "Mercury": 0.0,
+            "Jupiter": 13.27,
+            "Venus": 0.0,
+            "Saturn": 0.0,
+            "Rahu": 0.0,
+            "Ketu": 60.0
+          },
+          "Ketu": {
+            "Sun": 7.84,
+            "Moon": 53.97,
+            "Mars": 34.29,
+            "Mercury": 14.56,
+            "Jupiter": 0.0,
+            "Venus": 35.6,
+            "Saturn": 2.81,
+            "Rahu": 60.0,
+            "Ketu": 0.0
+          }
+        }
+      }
+    },
+    {
+      "label": "Mumbai-2000",
+      "birth": {
+        "date": "29/02/2000",
+        "time": "23:59:00",
+        "lat": 19.076,
+        "lon": 72.8777,
+        "timezone_offset_hours": 5.5,
+        "city": "Mumbai"
+      },
+      "lagna_deg": 210.706787,
+      "strength": {
+        "shadbala": {
+          "Sun": {
+            "sthana_bala": 233.46,
+            "kaala_bala": 84.25,
+            "dig_bala": 4.57,
+            "cheshta_bala": 0.0,
+            "naisargika_bala": 60.0,
+            "drik_bala": -15.68,
+            "total_shashtiamsa": 366.6,
+            "total_rupas": 6.11,
+            "strength_ratio_raw": 1.22
+          },
+          "Moon": {
+            "sthana_bala": 130.21,
+            "kaala_bala": 254.12,
+            "dig_bala": 43.98,
+            "cheshta_bala": 0.0,
+            "naisargika_bala": 51.43,
+            "drik_bala": 1.29,
+            "total_shashtiamsa": 481.03,
+            "total_rupas": 8.02,
+            "strength_ratio_raw": 1.34
+          },
+          "Mars": {
+            "sthana_bala": 230.31,
+            "kaala_bala": 163.32,
+            "dig_bala": 15.55,
+            "cheshta_bala": 13.19,
+            "naisargika_bala": 17.14,
+            "drik_bala": -7.54,
+            "total_shashtiamsa": 431.97,
+            "total_rupas": 7.2,
+            "strength_ratio_raw": 1.44
+          },
+          "Mercury": {
+            "sthana_bala": 256.38,
+            "kaala_bala": 153.32,
+            "dig_bala": 95.89,
+            "cheshta_bala": 64.19,
+            "naisargika_bala": 25.71,
+            "drik_bala": -15.89,
+            "total_shashtiamsa": 579.6,
+            "total_rupas": 9.66,
+            "strength_ratio_raw": 1.38
+          },
+          "Jupiter": {
+            "sthana_bala": 185.01,
+            "kaala_bala": 160.73,
+            "dig_bala": 7.31,
+            "cheshta_bala": 100.74,
+            "naisargika_bala": 34.29,
+            "drik_bala": -5.25,
+            "total_shashtiamsa": 482.83,
+            "total_rupas": 8.05,
+            "strength_ratio_raw": 1.24
+          },
+          "Venus": {
+            "sthana_bala": 217.82,
+            "kaala_bala": 93.77,
+            "dig_bala": 55.84,
+            "cheshta_bala": 15.37,
+            "naisargika_bala": 42.86,
+            "drik_bala": -13.17,
+            "total_shashtiamsa": 412.49,
+            "total_rupas": 6.87,
+            "strength_ratio_raw": 1.25
+          },
+          "Saturn": {
+            "sthana_bala": 122.37,
+            "kaala_bala": 105.21,
+            "dig_bala": 64.06,
+            "cheshta_bala": 97.6,
+            "naisargika_bala": 8.57,
+            "drik_bala": -3.83,
+            "total_shashtiamsa": 393.98,
+            "total_rupas": 6.57,
+            "strength_ratio_raw": 1.31
+          }
+        },
+        "bhava_bala": [
+          {
+            "house": 1,
+            "total_shashtiamsa": 409.09,
+            "rupas": 6.82,
+            "ratio_raw": 0.97
+          },
+          {
+            "house": 2,
+            "total_shashtiamsa": 481.97,
+            "rupas": 8.03,
+            "ratio_raw": 1.15
+          },
+          {
+            "house": 3,
+            "total_shashtiamsa": 491.33,
+            "rupas": 8.19,
+            "ratio_raw": 1.17
+          },
+          {
+            "house": 4,
+            "total_shashtiamsa": 424.54,
+            "rupas": 7.08,
+            "ratio_raw": 1.01
+          },
+          {
+            "house": 5,
+            "total_shashtiamsa": 443.98,
+            "rupas": 7.4,
+            "ratio_raw": 1.06
+          },
+          {
+            "house": 6,
+            "total_shashtiamsa": 504.65,
+            "rupas": 8.41,
+            "ratio_raw": 1.2
+          },
+          {
+            "house": 7,
+            "total_shashtiamsa": 461.62,
+            "rupas": 7.69,
+            "ratio_raw": 1.1
+          },
+          {
+            "house": 8,
+            "total_shashtiamsa": 433.57,
+            "rupas": 7.23,
+            "ratio_raw": 1.03
+          },
+          {
+            "house": 9,
+            "total_shashtiamsa": 604.53,
+            "rupas": 10.08,
+            "ratio_raw": 1.44
+          },
+          {
+            "house": 10,
+            "total_shashtiamsa": 543.28,
+            "rupas": 9.05,
+            "ratio_raw": 1.29
+          },
+          {
+            "house": 11,
+            "total_shashtiamsa": 427.93,
+            "rupas": 7.13,
+            "ratio_raw": 1.02
+          },
+          {
+            "house": 12,
+            "total_shashtiamsa": 629.6,
+            "rupas": 10.49,
+            "ratio_raw": 1.5
+          }
+        ],
+        "vimshopaka_shadvarga": {
+          "Sun": {
+            "amsa_name": "No Amsa",
+            "group": "D12",
+            "score": 10.8
+          },
+          "Moon": {
+            "amsa_name": "No Amsa",
+            "group": "D12",
+            "score": 13.25
+          },
+          "Mars": {
+            "amsa_name": "No Amsa",
+            "group": "",
+            "score": 16.6
+          },
+          "Mercury": {
+            "amsa_name": "Vyanjanaamsa",
+            "group": "D3/D12/D30",
+            "score": 16.75
+          },
+          "Jupiter": {
+            "amsa_name": "No Amsa",
+            "group": "D12",
+            "score": 14.8
+          },
+          "Venus": {
+            "amsa_name": "No Amsa",
+            "group": "D2",
+            "score": 16.2
+          },
+          "Saturn": {
+            "amsa_name": "No Amsa",
+            "group": "",
+            "score": 13.2
+          },
+          "Rahu": {
+            "amsa_name": "Kimsukaamsa",
+            "group": "D9/D30",
+            "score": 6.1
+          },
+          "Ketu": {
+            "amsa_name": "Kimsukaamsa",
+            "group": "D2/D9",
+            "score": 13.1
+          }
+        },
+        "vimshopaka_saptavarga": {
+          "Sun": {
+            "amsa_name": "No Amsa",
+            "group": "D12",
+            "score": 12.6
+          },
+          "Moon": {
+            "amsa_name": "No Amsa",
+            "group": "D12",
+            "score": 12.475
+          },
+          "Mars": {
+            "amsa_name": "No Amsa",
+            "group": "D7",
+            "score": 16.075
+          },
+          "Mercury": {
+            "amsa_name": "Chaamaraamsa",
+            "group": "D3/D7/D12/D30",
+            "score": 17.625
+          },
+          "Jupiter": {
+            "amsa_name": "No Amsa",
+            "group": "D12",
+            "score": 14.0
+          },
+          "Venus": {
+            "amsa_name": "No Amsa",
+            "group": "D2",
+            "score": 16.65
+          },
+          "Saturn": {
+            "amsa_name": "No Amsa",
+            "group": "",
+            "score": 12.6
+          },
+          "Rahu": {
+            "amsa_name": "Kimsukaamsa",
+            "group": "D9/D30",
+            "score": 7.225
+          },
+          "Ketu": {
+            "amsa_name": "Kimsukaamsa",
+            "group": "D2/D9",
+            "score": 14.125
+          }
+        },
+        "vimshopaka_dasavarga": {
+          "Sun": {
+            "amsa_name": "Paarijaataamsa",
+            "group": "D12/D16",
+            "score": 13.575
+          },
+          "Moon": {
+            "amsa_name": "Uttamaamsa",
+            "group": "D12/D16/D60",
+            "score": 13.425
+          },
+          "Mars": {
+            "amsa_name": "No Amsa",
+            "group": "D7",
+            "score": 14.275
+          },
+          "Mercury": {
+            "amsa_name": "Gopuraamsa",
+            "group": "D3/D7/D12/D30",
+            "score": 16.35
+          },
+          "Jupiter": {
+            "amsa_name": "No Amsa",
+            "group": "D12",
+            "score": 13.0
+          },
+          "Venus": {
+            "amsa_name": "Uttamaamsa",
+            "group": "D2/D10/D60",
+            "score": 16.4
+          },
+          "Saturn": {
+            "amsa_name": "Paarijaataamsa",
+            "group": "D10/D16",
+            "score": 15.15
+          },
+          "Rahu": {
+            "amsa_name": "Uttamaamsa",
+            "group": "D9/D10/D30",
+            "score": 7.525
+          },
+          "Ketu": {
+            "amsa_name": "Uttamaamsa",
+            "group": "D2/D9/D10",
+            "score": 12.5
+          }
+        },
+        "panchavargeeya_bala": {
+          "Sun": 14.3,
+          "Moon": 3.99,
+          "Mars": 19.2,
+          "Mercury": 3.72,
+          "Jupiter": 14.5,
+          "Venus": 19.45,
+          "Saturn": 5.0
+        },
+        "dwadasavargeeya_bala": {
+          "Sun": 5.0,
+          "Moon": 4.0,
+          "Mars": 7.0,
+          "Mercury": 6.0,
+          "Jupiter": 6.0,
+          "Venus": 6.0,
+          "Saturn": 6.0
+        },
+        "harsha_bala": {
+          "Sun": 5.0,
+          "Moon": 10.0,
+          "Mars": 5.0,
+          "Mercury": 5.0,
+          "Jupiter": 5.0,
+          "Venus": 10.0,
+          "Saturn": 5.0
+        },
+        "bhava_drishti_bala": [
+          {
+            "house": 1,
+            "value": -3.4
+          },
+          {
+            "house": 2,
+            "value": 0.0
+          },
+          {
+            "house": 3,
+            "value": -1.5
+          },
+          {
+            "house": 4,
+            "value": 0.56
+          },
+          {
+            "house": 5,
+            "value": 0.0
+          },
+          {
+            "house": 6,
+            "value": 1.82
+          },
+          {
+            "house": 7,
+            "value": -0.35
+          },
+          {
+            "house": 8,
+            "value": 11.08
+          },
+          {
+            "house": 9,
+            "value": 14.93
+          },
+          {
+            "house": 10,
+            "value": 2.25
+          },
+          {
+            "house": 11,
+            "value": 21.33
+          },
+          {
+            "house": 12,
+            "value": 0.0
+          }
+        ],
+        "aspect_relationship": {
+          "Sun": {
+            "Sun": 0.0,
+            "Moon": 0.88,
+            "Mars": 1.48,
+            "Mercury": 0.0,
+            "Jupiter": 11.07,
+            "Venus": 0.0,
+            "Saturn": 16.91,
+            "Rahu": 8.58,
+            "Ketu": 0.0
+          },
+          "Moon": {
+            "Sun": 16.75,
+            "Moon": 0.0,
+            "Mars": 42.65,
+            "Mercury": 18.5,
+            "Jupiter": 33.05,
+            "Venus": 2.79,
+            "Saturn": 26.34,
+            "Rahu": 48.42,
+            "Ketu": 0.0
+          },
+          "Mars": {
+            "Sun": 0.0,
+            "Moon": 17.35,
+            "Mars": 0.0,
+            "Mercury": 0.0,
+            "Jupiter": 0.0,
+            "Venus": 0.0,
+            "Saturn": 0.0,
+            "Rahu": 50.77,
+            "Ketu": 5.76
+          },
+          "Mercury": {
+            "Sun": 0.0,
+            "Moon": 1.75,
+            "Mars": 0.6,
+            "Mercury": 0.0,
+            "Jupiter": 10.2,
+            "Venus": 0.0,
+            "Saturn": 15.16,
+            "Rahu": 10.33,
+            "Ketu": 0.0
+          },
+          "Jupiter": {
+            "Sun": 0.0,
+            "Moon": 56.95,
+            "Mars": 0.0,
+            "Mercury": 0.0,
+            "Jupiter": 0.0,
+            "Venus": 9.16,
+            "Saturn": 0.0,
+            "Rahu": 44.27,
+            "Ketu": 45.37
+          },
+          "Venus": {
+            "Sun": 0.0,
+            "Moon": 0.0,
+            "Mars": 14.57,
+            "Mercury": 0.0,
+            "Jupiter": 33.33,
+            "Venus": 0.0,
+            "Saturn": 43.09,
+            "Rahu": 35.2,
+            "Ketu": 0.0
+          },
+          "Saturn": {
+            "Sun": 45.96,
+            "Moon": 31.83,
+            "Mars": 0.0,
+            "Mercury": 45.08,
+            "Jupiter": 0.0,
+            "Venus": 59.04,
+            "Saturn": 0.0,
+            "Rahu": 79.51,
+            "Ketu": 20.25
+          },
+          "Rahu": {
+            "Sun": 40.71,
+            "Moon": 13.66,
+            "Mars": 24.23,
+            "Mercury": 39.83,
+            "Jupiter": 14.63,
+            "Venus": 53.8,
+            "Saturn": 9.75,
+            "Rahu": 0.0,
+            "Ketu": 60.0
+          },
+          "Ketu": {
+            "Sun": 4.29,
+            "Moon": 0.0,
+            "Mars": 26.53,
+            "Mercury": 5.16,
+            "Jupiter": 44.63,
+            "Venus": 0.0,
+            "Saturn": 39.76,
+            "Rahu": 60.0,
+            "Ketu": 0.0
+          }
+        }
+      }
+    },
+    {
+      "label": "Sydney-2025",
+      "birth": {
+        "date": "31/12/2025",
+        "time": "18:45:00",
+        "lat": -33.8688,
+        "lon": 151.2093,
+        "timezone_offset_hours": 11,
+        "city": "Sydney"
+      },
+      "lagna_deg": 57.292245,
+      "strength": {
+        "shadbala": {
+          "Sun": {
+            "sthana_bala": 153.14,
+            "kaala_bala": 77.63,
+            "dig_bala": 30.59,
+            "cheshta_bala": 0.0,
+            "naisargika_bala": 60.0,
+            "drik_bala": 5.53,
+            "total_shashtiamsa": 326.89,
+            "total_rupas": 5.45,
+            "strength_ratio_raw": 1.09
+          },
+          "Moon": {
+            "sthana_bala": 254.8,
+            "kaala_bala": 182.95,
+            "dig_bala": 103.84,
+            "cheshta_bala": 0.0,
+            "naisargika_bala": 51.43,
+            "drik_bala": -19.64,
+            "total_shashtiamsa": 573.38,
+            "total_rupas": 9.56,
+            "strength_ratio_raw": 1.59
+          },
+          "Mars": {
+            "sthana_bala": 183.53,
+            "kaala_bala": 45.24,
+            "dig_bala": 31.35,
+            "cheshta_bala": 2.2,
+            "naisargika_bala": 17.14,
+            "drik_bala": 6.68,
+            "total_shashtiamsa": 286.14,
+            "total_rupas": 4.77,
+            "strength_ratio_raw": 0.95
+          },
+          "Mercury": {
+            "sthana_bala": 123.86,
+            "kaala_bala": 150.54,
+            "dig_bala": 2.04,
+            "cheshta_bala": 9.35,
+            "naisargika_bala": 25.71,
+            "drik_bala": -0.59,
+            "total_shashtiamsa": 310.91,
+            "total_rupas": 5.18,
+            "strength_ratio_raw": 0.74
+          },
+          "Jupiter": {
+            "sthana_bala": 198.03,
+            "kaala_bala": 238.31,
+            "dig_bala": 50.02,
+            "cheshta_bala": 57.23,
+            "naisargika_bala": 34.29,
+            "drik_bala": -31.04,
+            "total_shashtiamsa": 546.84,
+            "total_rupas": 9.11,
+            "strength_ratio_raw": 1.4
+          },
+          "Venus": {
+            "sthana_bala": 104.47,
+            "kaala_bala": 105.85,
+            "dig_bala": 29.92,
+            "cheshta_bala": 0.15,
+            "naisargika_bala": 42.86,
+            "drik_bala": 4.77,
+            "total_shashtiamsa": 288.02,
+            "total_rupas": 4.8,
+            "strength_ratio_raw": 0.87
+          },
+          "Saturn": {
+            "sthana_bala": 151.03,
+            "kaala_bala": 106.47,
+            "dig_bala": 91.54,
+            "cheshta_bala": 27.0,
+            "naisargika_bala": 8.57,
+            "drik_bala": -3.26,
+            "total_shashtiamsa": 381.35,
+            "total_rupas": 6.36,
+            "strength_ratio_raw": 1.27
+          }
+        },
+        "bhava_bala": [
+          {
+            "house": 1,
+            "total_shashtiamsa": 310.06,
+            "rupas": 5.17,
+            "ratio_raw": 0.74
+          },
+          {
+            "house": 2,
+            "total_shashtiamsa": 351.81,
+            "rupas": 5.86,
+            "ratio_raw": 0.84
+          },
+          {
+            "house": 3,
+            "total_shashtiamsa": 583.38,
+            "rupas": 9.72,
+            "ratio_raw": 1.39
+          },
+          {
+            "house": 4,
+            "total_shashtiamsa": 368.19,
+            "rupas": 6.14,
+            "ratio_raw": 0.88
+          },
+          {
+            "house": 5,
+            "total_shashtiamsa": 341.52,
+            "rupas": 5.69,
+            "ratio_raw": 0.81
+          },
+          {
+            "house": 6,
+            "total_shashtiamsa": 341.66,
+            "rupas": 5.69,
+            "ratio_raw": 0.81
+          },
+          {
+            "house": 7,
+            "total_shashtiamsa": 345.06,
+            "rupas": 5.75,
+            "ratio_raw": 0.82
+          },
+          {
+            "house": 8,
+            "total_shashtiamsa": 588.75,
+            "rupas": 9.81,
+            "ratio_raw": 1.4
+          },
+          {
+            "house": 9,
+            "total_shashtiamsa": 411.14,
+            "rupas": 6.85,
+            "ratio_raw": 0.98
+          },
+          {
+            "house": 10,
+            "total_shashtiamsa": 407.0,
+            "rupas": 6.78,
+            "ratio_raw": 0.97
+          },
+          {
+            "house": 11,
+            "total_shashtiamsa": 596.84,
+            "rupas": 9.95,
+            "ratio_raw": 1.42
+          },
+          {
+            "house": 12,
+            "total_shashtiamsa": 326.14,
+            "rupas": 5.44,
+            "ratio_raw": 0.78
+          }
+        ],
+        "vimshopaka_shadvarga": {
+          "Sun": {
+            "amsa_name": "Kimsukaamsa",
+            "group": "D3/D9",
+            "score": 11.9
+          },
+          "Moon": {
+            "amsa_name": "Chatraamsa",
+            "group": "D1/D2/D3/D12/D30",
+            "score": 10.3
+          },
+          "Mars": {
+            "amsa_name": "No Amsa",
+            "group": "D3",
+            "score": 10.25
+          },
+          "Mercury": {
+            "amsa_name": "No Amsa",
+            "group": "",
+            "score": 8.85
+          },
+          "Jupiter": {
+            "amsa_name": "No Amsa",
+            "group": "",
+            "score": 5.5
+          },
+          "Venus": {
+            "amsa_name": "No Amsa",
+            "group": "D12",
+            "score": 7.6
+          },
+          "Saturn": {
+            "amsa_name": "No Amsa",
+            "group": "",
+            "score": 13.9
+          },
+          "Rahu": {
+            "amsa_name": "Kimsukaamsa",
+            "group": "D3/D12",
+            "score": 13.8
+          },
+          "Ketu": {
+            "amsa_name": "Vyanjanaamsa",
+            "group": "D3/D12/D30",
+            "score": 10.5
+          }
+        },
+        "vimshopaka_saptavarga": {
+          "Sun": {
+            "amsa_name": "Kimsukaamsa",
+            "group": "D3/D9",
+            "score": 10.275
+          },
+          "Moon": {
+            "amsa_name": "Chatraamsa",
+            "group": "D1/D2/D3/D12/D30",
+            "score": 9.7
+          },
+          "Mars": {
+            "amsa_name": "Kimsukaamsa",
+            "group": "D3/D7",
+            "score": 10.875
+          },
+          "Mercury": {
+            "amsa_name": "No Amsa",
+            "group": "",
+            "score": 9.475
+          },
+          "Jupiter": {
+            "amsa_name": "No Amsa",
+            "group": "D7",
+            "score": 6.875
+          },
+          "Venus": {
+            "amsa_name": "Kimsukaamsa",
+            "group": "D7/D12",
+            "score": 9.475
+          },
+          "Saturn": {
+            "amsa_name": "No Amsa",
+            "group": "",
+            "score": 14.825
+          },
+          "Rahu": {
+            "amsa_name": "Vyanjanaamsa",
+            "group": "D3/D7/D12",
+            "score": 14.25
+          },
+          "Ketu": {
+            "amsa_name": "Chaamaraamsa",
+            "group": "D3/D7/D12/D30",
+            "score": 11.75
+          }
+        },
+        "vimshopaka_dasavarga": {
+          "Sun": {
+            "amsa_name": "Uttamaamsa",
+            "group": "D3/D9/D16",
+            "score": 10.675
+          },
+          "Moon": {
+            "amsa_name": "Simhaasanaamsa",
+            "group": "D1/D2/D3/D12/D30",
+            "score": 10.75
+          },
+          "Mars": {
+            "amsa_name": "Uttamaamsa",
+            "group": "D3/D7/D60",
+            "score": 12.65
+          },
+          "Mercury": {
+            "amsa_name": "No Amsa",
+            "group": "D60",
+            "score": 12.5
+          },
+          "Jupiter": {
+            "amsa_name": "Uttamaamsa",
+            "group": "D7/D10/D60",
+            "score": 11.375
+          },
+          "Venus": {
+            "amsa_name": "Paarijaataamsa",
+            "group": "D7/D12",
+            "score": 7.525
+          },
+          "Saturn": {
+            "amsa_name": "No Amsa",
+            "group": "D16",
+            "score": 15.45
+          },
+          "Rahu": {
+            "amsa_name": "Gopuraamsa",
+            "group": "D3/D7/D12/D16",
+            "score": 15.075
+          },
+          "Ketu": {
+            "amsa_name": "Gopuraamsa",
+            "group": "D3/D7/D12/D30",
+            "score": 11.4
+          }
+        },
+        "panchavargeeya_bala": {
+          "Sun": 10.16,
+          "Moon": 22.95,
+          "Mars": 17.35,
+          "Mercury": 9.96,
+          "Jupiter": 18.23,
+          "Venus": 16.43,
+          "Saturn": 8.88
+        },
+        "dwadasavargeeya_bala": {
+          "Sun": 6.0,
+          "Moon": 6.0,
+          "Mars": 5.0,
+          "Mercury": 4.0,
+          "Jupiter": 6.0,
+          "Venus": 7.0,
+          "Saturn": 4.0
+        },
+        "harsha_bala": {
+          "Sun": 5.0,
+          "Moon": 10.0,
+          "Mars": 5.0,
+          "Mercury": 5.0,
+          "Jupiter": 5.0,
+          "Venus": 5.0,
+          "Saturn": 0.0
+        },
+        "bhava_drishti_bala": [
+          {
+            "house": 1,
+            "value": -7.96
+          },
+          {
+            "house": 2,
+            "value": 0.9
+          },
+          {
+            "house": 3,
+            "value": 0.0
+          },
+          {
+            "house": 4,
+            "value": 11.3
+          },
+          {
+            "house": 5,
+            "value": 10.61
+          },
+          {
+            "house": 6,
+            "value": 3.64
+          },
+          {
+            "house": 7,
+            "value": -1.08
+          },
+          {
+            "house": 8,
+            "value": 1.91
+          },
+          {
+            "house": 9,
+            "value": 9.79
+          },
+          {
+            "house": 10,
+            "value": 25.65
+          },
+          {
+            "house": 11,
+            "value": 0.0
+          },
+          {
+            "house": 12,
+            "value": 0.0
+          }
+        ],
+        "aspect_relationship": {
+          "Sun": {
+            "Sun": 0.0,
+            "Moon": 13.27,
+            "Mars": 0.0,
+            "Mercury": 0.0,
+            "Jupiter": 54.22,
+            "Venus": 0.0,
+            "Saturn": 31.25,
+            "Rahu": 17.32,
+            "Ketu": 28.84
+          },
+          "Moon": {
+            "Sun": 38.36,
+            "Moon": 0.0,
+            "Mars": 37.22,
+            "Mercury": 44.49,
+            "Jupiter": 12.41,
+            "Venus": 39.12,
+            "Saturn": 0.24,
+            "Rahu": 7.2,
+            "Ketu": 37.2
+          },
+          "Mars": {
+            "Sun": 0.0,
+            "Moon": 15.57,
+            "Mars": 0.0,
+            "Mercury": 0.0,
+            "Jupiter": 55.37,
+            "Venus": 0.0,
+            "Saturn": 28.95,
+            "Rahu": 15.03,
+            "Ketu": 29.98
+          },
+          "Mercury": {
+            "Sun": 0.0,
+            "Moon": 1.02,
+            "Mars": 0.0,
+            "Mercury": 0.0,
+            "Jupiter": 48.09,
+            "Venus": 0.0,
+            "Saturn": 43.5,
+            "Rahu": 29.57,
+            "Ketu": 22.72
+          },
+          "Jupiter": {
+            "Sun": 36.88,
+            "Moon": 0.0,
+            "Mars": 41.48,
+            "Mercury": 12.38,
+            "Jupiter": 0.0,
+            "Venus": 33.84,
+            "Saturn": 57.66,
+            "Rahu": 34.62,
+            "Ketu": 10.38
+          },
+          "Venus": {
+            "Sun": 0.0,
+            "Moon": 11.76,
+            "Mars": 0.0,
+            "Mercury": 0.0,
+            "Jupiter": 53.46,
+            "Venus": 0.0,
+            "Saturn": 32.76,
+            "Rahu": 18.84,
+            "Ketu": 28.08
+          },
+          "Saturn": {
+            "Sun": 53.12,
+            "Moon": 60.48,
+            "Mars": 51.97,
+            "Mercury": 59.25,
+            "Jupiter": 32.34,
+            "Venus": 53.88,
+            "Saturn": 0.0,
+            "Rahu": 0.0,
+            "Ketu": 32.16
+          },
+          "Rahu": {
+            "Sun": 1.16,
+            "Moon": 29.4,
+            "Mars": 0.01,
+            "Mercury": 7.28,
+            "Jupiter": 20.76,
+            "Venus": 1.92,
+            "Saturn": 0.0,
+            "Rahu": 0.0,
+            "Ketu": 60.0
+          },
+          "Ketu": {
+            "Sun": 31.16,
+            "Moon": 22.8,
+            "Mars": 30.02,
+            "Mercury": 37.28,
+            "Jupiter": 0.0,
+            "Venus": 31.92,
+            "Saturn": 53.04,
+            "Rahu": 60.0,
+            "Ketu": 0.0
+          }
+        }
+      }
+    }
+  ]
+}

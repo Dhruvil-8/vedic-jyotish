@@ -1,0 +1,1443 @@
+{
+  "generated_by": "gen_chart_vectors.py",
+  "oracle": "D:\\Astrology\\PyJHora-HF-Space\\app\\service.py (chart_core/_positions_list/_arudhas_block/bhava_chalit_chart/chart_full, Lahiri/Mean/WholeSign/Sidereal365.256363004)",
+  "profile": {
+    "ayanamsa": "Lahiri",
+    "node_type": "Mean",
+    "house_system": "WholeSign",
+    "dasha_year": "Sidereal365.256363004"
+  },
+  "samples": [
+    {
+      "label": "Delhi-1990",
+      "birth": {
+        "date": "01/01/1990",
+        "time": "12:34:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "jd_local": 2447893.023611,
+      "jd_ut": 2447892.794444,
+      "lagna_deg": 355.888558,
+      "lagna_sign": "Pi",
+      "positions": [
+        [
+          "L",
+          [
+            11,
+            25.888558
+          ]
+        ],
+        [
+          0,
+          [
+            8,
+            16.889783
+          ]
+        ],
+        [
+          1,
+          [
+            10,
+            6.782481
+          ]
+        ],
+        [
+          2,
+          [
+            7,
+            16.144113
+          ]
+        ],
+        [
+          3,
+          [
+            9,
+            2.007354
+          ]
+        ],
+        [
+          4,
+          [
+            2,
+            11.452499
+          ]
+        ],
+        [
+          5,
+          [
+            9,
+            12.52693
+          ]
+        ],
+        [
+          6,
+          [
+            8,
+            21.919973
+          ]
+        ],
+        [
+          7,
+          [
+            9,
+            24.725163
+          ]
+        ],
+        [
+          8,
+          [
+            3,
+            24.725163
+          ]
+        ]
+      ],
+      "arudhas": {
+        "A1": {
+          "sign": "Ge",
+          "lord": "Mercury",
+          "source_house": 1,
+          "house_from_lagna": 4
+        },
+        "A2": {
+          "sign": "Ge",
+          "lord": "Mercury",
+          "source_house": 2,
+          "house_from_lagna": 4
+        },
+        "A3": {
+          "sign": "Vi",
+          "lord": "Mercury",
+          "source_house": 3,
+          "house_from_lagna": 7
+        },
+        "A4": {
+          "sign": "Le",
+          "lord": "Sun",
+          "source_house": 4,
+          "house_from_lagna": 6
+        },
+        "A5": {
+          "sign": "Vi",
+          "lord": "Mercury",
+          "source_house": 5,
+          "house_from_lagna": 7
+        },
+        "A6": {
+          "sign": "Ar",
+          "lord": "Mars",
+          "source_house": 6,
+          "house_from_lagna": 2
+        },
+        "A7": {
+          "sign": "Ta",
+          "lord": "Venus",
+          "source_house": 7,
+          "house_from_lagna": 3
+        },
+        "A8": {
+          "sign": "Cp",
+          "lord": "Saturn",
+          "source_house": 8,
+          "house_from_lagna": 11
+        },
+        "A9": {
+          "sign": "Pi",
+          "lord": "Jupiter",
+          "source_house": 9,
+          "house_from_lagna": 1
+        },
+        "A10": {
+          "sign": "Vi",
+          "lord": "Mercury",
+          "source_house": 10,
+          "house_from_lagna": 7
+        },
+        "A11": {
+          "sign": "Sc",
+          "lord": "Mars",
+          "source_house": 11,
+          "house_from_lagna": 9
+        },
+        "A12": {
+          "sign": "Sg",
+          "lord": "Jupiter",
+          "source_house": 12,
+          "house_from_lagna": 10
+        }
+      },
+      "bhava_houses": [
+        {
+          "house": 1,
+          "begin": {
+            "sign": "Pi",
+            "sign_degree": 10.888558,
+            "longitude_deg": 340.888558
+          },
+          "madhya": {
+            "sign": "Pi",
+            "sign_degree": 25.888558,
+            "longitude_deg": 355.888558
+          },
+          "end": {
+            "sign": "Ar",
+            "sign_degree": 10.888558,
+            "longitude_deg": 10.888558
+          },
+          "planets": [
+            "Ascendant"
+          ]
+        },
+        {
+          "house": 2,
+          "begin": {
+            "sign": "Ar",
+            "sign_degree": 10.888558,
+            "longitude_deg": 10.888558
+          },
+          "madhya": {
+            "sign": "Ar",
+            "sign_degree": 25.888558,
+            "longitude_deg": 25.888558
+          },
+          "end": {
+            "sign": "Ta",
+            "sign_degree": 10.888558,
+            "longitude_deg": 40.888558
+          },
+          "planets": []
+        },
+        {
+          "house": 3,
+          "begin": {
+            "sign": "Ta",
+            "sign_degree": 10.888558,
+            "longitude_deg": 40.888558
+          },
+          "madhya": {
+            "sign": "Ta",
+            "sign_degree": 25.888558,
+            "longitude_deg": 55.888558
+          },
+          "end": {
+            "sign": "Ge",
+            "sign_degree": 10.888558,
+            "longitude_deg": 70.888558
+          },
+          "planets": []
+        },
+        {
+          "house": 4,
+          "begin": {
+            "sign": "Ge",
+            "sign_degree": 10.888558,
+            "longitude_deg": 70.888558
+          },
+          "madhya": {
+            "sign": "Ge",
+            "sign_degree": 25.888558,
+            "longitude_deg": 85.888558
+          },
+          "end": {
+            "sign": "Cn",
+            "sign_degree": 10.888558,
+            "longitude_deg": 100.888558
+          },
+          "planets": [
+            "Jupiter"
+          ]
+        },
+        {
+          "house": 5,
+          "begin": {
+            "sign": "Cn",
+            "sign_degree": 10.888558,
+            "longitude_deg": 100.888558
+          },
+          "madhya": {
+            "sign": "Cn",
+            "sign_degree": 25.888558,
+            "longitude_deg": 115.888558
+          },
+          "end": {
+            "sign": "Le",
+            "sign_degree": 10.888558,
+            "longitude_deg": 130.888558
+          },
+          "planets": [
+            "Ketu"
+          ]
+        },
+        {
+          "house": 6,
+          "begin": {
+            "sign": "Le",
+            "sign_degree": 10.888558,
+            "longitude_deg": 130.888558
+          },
+          "madhya": {
+            "sign": "Le",
+            "sign_degree": 25.888558,
+            "longitude_deg": 145.888558
+          },
+          "end": {
+            "sign": "Vi",
+            "sign_degree": 10.888558,
+            "longitude_deg": 160.888558
+          },
+          "planets": []
+        },
+        {
+          "house": 7,
+          "begin": {
+            "sign": "Vi",
+            "sign_degree": 10.888558,
+            "longitude_deg": 160.888558
+          },
+          "madhya": {
+            "sign": "Vi",
+            "sign_degree": 25.888558,
+            "longitude_deg": 175.888558
+          },
+          "end": {
+            "sign": "Li",
+            "sign_degree": 10.888558,
+            "longitude_deg": 190.888558
+          },
+          "planets": []
+        },
+        {
+          "house": 8,
+          "begin": {
+            "sign": "Li",
+            "sign_degree": 10.888558,
+            "longitude_deg": 190.888558
+          },
+          "madhya": {
+            "sign": "Li",
+            "sign_degree": 25.888558,
+            "longitude_deg": 205.888558
+          },
+          "end": {
+            "sign": "Sc",
+            "sign_degree": 10.888558,
+            "longitude_deg": 220.888558
+          },
+          "planets": []
+        },
+        {
+          "house": 9,
+          "begin": {
+            "sign": "Sc",
+            "sign_degree": 10.888558,
+            "longitude_deg": 220.888558
+          },
+          "madhya": {
+            "sign": "Sc",
+            "sign_degree": 25.888558,
+            "longitude_deg": 235.888558
+          },
+          "end": {
+            "sign": "Sg",
+            "sign_degree": 10.888558,
+            "longitude_deg": 250.888558
+          },
+          "planets": [
+            "Mars"
+          ]
+        },
+        {
+          "house": 10,
+          "begin": {
+            "sign": "Sg",
+            "sign_degree": 10.888558,
+            "longitude_deg": 250.888558
+          },
+          "madhya": {
+            "sign": "Sg",
+            "sign_degree": 25.888558,
+            "longitude_deg": 265.888558
+          },
+          "end": {
+            "sign": "Cp",
+            "sign_degree": 10.888558,
+            "longitude_deg": 280.888558
+          },
+          "planets": [
+            "Sun",
+            "Mercury",
+            "Saturn"
+          ]
+        },
+        {
+          "house": 11,
+          "begin": {
+            "sign": "Cp",
+            "sign_degree": 10.888558,
+            "longitude_deg": 280.888558
+          },
+          "madhya": {
+            "sign": "Cp",
+            "sign_degree": 25.888558,
+            "longitude_deg": 295.888558
+          },
+          "end": {
+            "sign": "Aq",
+            "sign_degree": 10.888558,
+            "longitude_deg": 310.888558
+          },
+          "planets": [
+            "Moon",
+            "Venus",
+            "Rahu"
+          ]
+        },
+        {
+          "house": 12,
+          "begin": {
+            "sign": "Aq",
+            "sign_degree": 10.888558,
+            "longitude_deg": 310.888558
+          },
+          "madhya": {
+            "sign": "Aq",
+            "sign_degree": 25.888558,
+            "longitude_deg": 325.888558
+          },
+          "end": {
+            "sign": "Pi",
+            "sign_degree": 10.888558,
+            "longitude_deg": 340.888558
+          },
+          "planets": []
+        }
+      ],
+      "varnada_lagnas": {
+        "V1": {
+          "sign": "Ar",
+          "sign_degree": 25.888558,
+          "longitude_deg": 25.888558
+        },
+        "V2": {
+          "sign": "Cn",
+          "sign_degree": 25.888558,
+          "longitude_deg": 115.888558
+        },
+        "V3": {
+          "sign": "Le",
+          "sign_degree": 25.888558,
+          "longitude_deg": 145.888558
+        },
+        "V4": {
+          "sign": "Sc",
+          "sign_degree": 25.888558,
+          "longitude_deg": 235.888558
+        },
+        "V5": {
+          "sign": "Sg",
+          "sign_degree": 25.888558,
+          "longitude_deg": 265.888558
+        },
+        "V6": {
+          "sign": "Pi",
+          "sign_degree": 25.888558,
+          "longitude_deg": 355.888558
+        },
+        "V7": {
+          "sign": "Ar",
+          "sign_degree": 25.888558,
+          "longitude_deg": 25.888558
+        },
+        "V8": {
+          "sign": "Cn",
+          "sign_degree": 25.888558,
+          "longitude_deg": 115.888558
+        },
+        "V9": {
+          "sign": "Le",
+          "sign_degree": 25.888558,
+          "longitude_deg": 145.888558
+        },
+        "V10": {
+          "sign": "Sc",
+          "sign_degree": 25.888558,
+          "longitude_deg": 235.888558
+        },
+        "V11": {
+          "sign": "Sg",
+          "sign_degree": 25.888558,
+          "longitude_deg": 265.888558
+        },
+        "V12": {
+          "sign": "Pi",
+          "sign_degree": 25.888558,
+          "longitude_deg": 355.888558
+        }
+      },
+      "special_lagnas_varnada": {
+        "VaL": {
+          "sign": "Ar",
+          "sign_degree": 25.888558,
+          "longitude_deg": 25.888558
+        }
+      }
+    },
+    {
+      "label": "Mumbai-2000",
+      "birth": {
+        "date": "29/02/2000",
+        "time": "23:59:00",
+        "lat": 19.076,
+        "lon": 72.8777,
+        "timezone_offset_hours": 5.5,
+        "city": "Mumbai"
+      },
+      "jd_local": 2451604.499306,
+      "jd_ut": 2451604.270139,
+      "lagna_deg": 210.706787,
+      "lagna_sign": "Sc",
+      "positions": [
+        [
+          "L",
+          [
+            7,
+            0.706787
+          ]
+        ],
+        [
+          0,
+          [
+            10,
+            16.627291
+          ]
+        ],
+        [
+          1,
+          [
+            8,
+            14.876156
+          ]
+        ],
+        [
+          2,
+          [
+            11,
+            19.578535
+          ]
+        ],
+        [
+          3,
+          [
+            10,
+            18.373663
+          ]
+        ],
+        [
+          4,
+          [
+            0,
+            8.778791
+          ]
+        ],
+        [
+          5,
+          [
+            9,
+            20.4453
+          ]
+        ],
+        [
+          6,
+          [
+            0,
+            18.536862
+          ]
+        ],
+        [
+          7,
+          [
+            3,
+            8.04658
+          ]
+        ],
+        [
+          8,
+          [
+            9,
+            8.04658
+          ]
+        ]
+      ],
+      "arudhas": {
+        "A1": {
+          "sign": "Pi",
+          "lord": "Jupiter",
+          "source_house": 1,
+          "house_from_lagna": 5
+        },
+        "A2": {
+          "sign": "Le",
+          "lord": "Sun",
+          "source_house": 2,
+          "house_from_lagna": 10
+        },
+        "A3": {
+          "sign": "Ar",
+          "lord": "Mars",
+          "source_house": 3,
+          "house_from_lagna": 6
+        },
+        "A4": {
+          "sign": "Ge",
+          "lord": "Mercury",
+          "source_house": 4,
+          "house_from_lagna": 8
+        },
+        "A5": {
+          "sign": "Ta",
+          "lord": "Venus",
+          "source_house": 5,
+          "house_from_lagna": 7
+        },
+        "A6": {
+          "sign": "Aq",
+          "lord": "Saturn",
+          "source_house": 6,
+          "house_from_lagna": 4
+        },
+        "A7": {
+          "sign": "Vi",
+          "lord": "Mercury",
+          "source_house": 7,
+          "house_from_lagna": 11
+        },
+        "A8": {
+          "sign": "Li",
+          "lord": "Venus",
+          "source_house": 8,
+          "house_from_lagna": 12
+        },
+        "A9": {
+          "sign": "Ta",
+          "lord": "Venus",
+          "source_house": 9,
+          "house_from_lagna": 7
+        },
+        "A10": {
+          "sign": "Ta",
+          "lord": "Venus",
+          "source_house": 10,
+          "house_from_lagna": 7
+        },
+        "A11": {
+          "sign": "Cn",
+          "lord": "Moon",
+          "source_house": 11,
+          "house_from_lagna": 9
+        },
+        "A12": {
+          "sign": "Cp",
+          "lord": "Saturn",
+          "source_house": 12,
+          "house_from_lagna": 3
+        }
+      },
+      "bhava_houses": [
+        {
+          "house": 1,
+          "begin": {
+            "sign": "Li",
+            "sign_degree": 15.706787,
+            "longitude_deg": 195.706787
+          },
+          "madhya": {
+            "sign": "Sc",
+            "sign_degree": 0.706787,
+            "longitude_deg": 210.706787
+          },
+          "end": {
+            "sign": "Sc",
+            "sign_degree": 15.706787,
+            "longitude_deg": 225.706787
+          },
+          "planets": [
+            "Ascendant"
+          ]
+        },
+        {
+          "house": 2,
+          "begin": {
+            "sign": "Sc",
+            "sign_degree": 15.706787,
+            "longitude_deg": 225.706787
+          },
+          "madhya": {
+            "sign": "Sg",
+            "sign_degree": 0.706787,
+            "longitude_deg": 240.706787
+          },
+          "end": {
+            "sign": "Sg",
+            "sign_degree": 15.706787,
+            "longitude_deg": 255.706787
+          },
+          "planets": [
+            "Moon"
+          ]
+        },
+        {
+          "house": 3,
+          "begin": {
+            "sign": "Sg",
+            "sign_degree": 15.706787,
+            "longitude_deg": 255.706787
+          },
+          "madhya": {
+            "sign": "Cp",
+            "sign_degree": 0.706787,
+            "longitude_deg": 270.706787
+          },
+          "end": {
+            "sign": "Cp",
+            "sign_degree": 15.706787,
+            "longitude_deg": 285.706787
+          },
+          "planets": [
+            "Ketu"
+          ]
+        },
+        {
+          "house": 4,
+          "begin": {
+            "sign": "Cp",
+            "sign_degree": 15.706787,
+            "longitude_deg": 285.706787
+          },
+          "madhya": {
+            "sign": "Aq",
+            "sign_degree": 0.706787,
+            "longitude_deg": 300.706787
+          },
+          "end": {
+            "sign": "Aq",
+            "sign_degree": 15.706787,
+            "longitude_deg": 315.706787
+          },
+          "planets": [
+            "Venus"
+          ]
+        },
+        {
+          "house": 5,
+          "begin": {
+            "sign": "Aq",
+            "sign_degree": 15.706787,
+            "longitude_deg": 315.706787
+          },
+          "madhya": {
+            "sign": "Pi",
+            "sign_degree": 0.706787,
+            "longitude_deg": 330.706787
+          },
+          "end": {
+            "sign": "Pi",
+            "sign_degree": 15.706787,
+            "longitude_deg": 345.706787
+          },
+          "planets": [
+            "Sun",
+            "Mercury"
+          ]
+        },
+        {
+          "house": 6,
+          "begin": {
+            "sign": "Pi",
+            "sign_degree": 15.706787,
+            "longitude_deg": 345.706787
+          },
+          "madhya": {
+            "sign": "Ar",
+            "sign_degree": 0.706787,
+            "longitude_deg": 0.706787
+          },
+          "end": {
+            "sign": "Ar",
+            "sign_degree": 15.706787,
+            "longitude_deg": 15.706787
+          },
+          "planets": [
+            "Mars",
+            "Jupiter"
+          ]
+        },
+        {
+          "house": 7,
+          "begin": {
+            "sign": "Ar",
+            "sign_degree": 15.706787,
+            "longitude_deg": 15.706787
+          },
+          "madhya": {
+            "sign": "Ta",
+            "sign_degree": 0.706787,
+            "longitude_deg": 30.706787
+          },
+          "end": {
+            "sign": "Ta",
+            "sign_degree": 15.706787,
+            "longitude_deg": 45.706787
+          },
+          "planets": [
+            "Saturn"
+          ]
+        },
+        {
+          "house": 8,
+          "begin": {
+            "sign": "Ta",
+            "sign_degree": 15.706787,
+            "longitude_deg": 45.706787
+          },
+          "madhya": {
+            "sign": "Ge",
+            "sign_degree": 0.706787,
+            "longitude_deg": 60.706787
+          },
+          "end": {
+            "sign": "Ge",
+            "sign_degree": 15.706787,
+            "longitude_deg": 75.706787
+          },
+          "planets": []
+        },
+        {
+          "house": 9,
+          "begin": {
+            "sign": "Ge",
+            "sign_degree": 15.706787,
+            "longitude_deg": 75.706787
+          },
+          "madhya": {
+            "sign": "Cn",
+            "sign_degree": 0.706787,
+            "longitude_deg": 90.706787
+          },
+          "end": {
+            "sign": "Cn",
+            "sign_degree": 15.706787,
+            "longitude_deg": 105.706787
+          },
+          "planets": [
+            "Rahu"
+          ]
+        },
+        {
+          "house": 10,
+          "begin": {
+            "sign": "Cn",
+            "sign_degree": 15.706787,
+            "longitude_deg": 105.706787
+          },
+          "madhya": {
+            "sign": "Le",
+            "sign_degree": 0.706787,
+            "longitude_deg": 120.706787
+          },
+          "end": {
+            "sign": "Le",
+            "sign_degree": 15.706787,
+            "longitude_deg": 135.706787
+          },
+          "planets": []
+        },
+        {
+          "house": 11,
+          "begin": {
+            "sign": "Le",
+            "sign_degree": 15.706787,
+            "longitude_deg": 135.706787
+          },
+          "madhya": {
+            "sign": "Vi",
+            "sign_degree": 0.706787,
+            "longitude_deg": 150.706787
+          },
+          "end": {
+            "sign": "Vi",
+            "sign_degree": 15.706787,
+            "longitude_deg": 165.706787
+          },
+          "planets": []
+        },
+        {
+          "house": 12,
+          "begin": {
+            "sign": "Vi",
+            "sign_degree": 15.706787,
+            "longitude_deg": 165.706787
+          },
+          "madhya": {
+            "sign": "Li",
+            "sign_degree": 0.706787,
+            "longitude_deg": 180.706787
+          },
+          "end": {
+            "sign": "Li",
+            "sign_degree": 15.706787,
+            "longitude_deg": 195.706787
+          },
+          "planets": []
+        }
+      ],
+      "varnada_lagnas": {
+        "V1": {
+          "sign": "Aq",
+          "sign_degree": 0.706787,
+          "longitude_deg": 300.706787
+        },
+        "V2": {
+          "sign": "Ta",
+          "sign_degree": 0.706787,
+          "longitude_deg": 30.706787
+        },
+        "V3": {
+          "sign": "Ge",
+          "sign_degree": 0.706787,
+          "longitude_deg": 60.706787
+        },
+        "V4": {
+          "sign": "Vi",
+          "sign_degree": 0.706787,
+          "longitude_deg": 150.706787
+        },
+        "V5": {
+          "sign": "Li",
+          "sign_degree": 0.706787,
+          "longitude_deg": 180.706787
+        },
+        "V6": {
+          "sign": "Cp",
+          "sign_degree": 0.706787,
+          "longitude_deg": 270.706787
+        },
+        "V7": {
+          "sign": "Aq",
+          "sign_degree": 0.706787,
+          "longitude_deg": 300.706787
+        },
+        "V8": {
+          "sign": "Ta",
+          "sign_degree": 0.706787,
+          "longitude_deg": 30.706787
+        },
+        "V9": {
+          "sign": "Ge",
+          "sign_degree": 0.706787,
+          "longitude_deg": 60.706787
+        },
+        "V10": {
+          "sign": "Vi",
+          "sign_degree": 0.706787,
+          "longitude_deg": 150.706787
+        },
+        "V11": {
+          "sign": "Li",
+          "sign_degree": 0.706787,
+          "longitude_deg": 180.706787
+        },
+        "V12": {
+          "sign": "Cp",
+          "sign_degree": 0.706787,
+          "longitude_deg": 270.706787
+        }
+      },
+      "special_lagnas_varnada": {
+        "VaL": {
+          "sign": "Aq",
+          "sign_degree": 0.706787,
+          "longitude_deg": 300.706787
+        }
+      }
+    },
+    {
+      "label": "Sydney-2025",
+      "birth": {
+        "date": "31/12/2025",
+        "time": "18:45:00",
+        "lat": -33.8688,
+        "lon": 151.2093,
+        "timezone_offset_hours": 11,
+        "city": "Sydney"
+      },
+      "jd_local": 2461041.28125,
+      "jd_ut": 2461040.822917,
+      "lagna_deg": 57.292245,
+      "lagna_sign": "Ta",
+      "positions": [
+        [
+          "L",
+          [
+            1,
+            27.292245
+          ]
+        ],
+        [
+          0,
+          [
+            8,
+            15.66276
+          ]
+        ],
+        [
+          1,
+          [
+            1,
+            2.387909
+          ]
+        ],
+        [
+          2,
+          [
+            8,
+            17.958305
+          ]
+        ],
+        [
+          3,
+          [
+            8,
+            3.410451
+          ]
+        ],
+        [
+          4,
+          [
+            2,
+            27.220843
+          ]
+        ],
+        [
+          5,
+          [
+            8,
+            14.145192
+          ]
+        ],
+        [
+          6,
+          [
+            11,
+            1.909565
+          ]
+        ],
+        [
+          7,
+          [
+            10,
+            17.984787
+          ]
+        ],
+        [
+          8,
+          [
+            4,
+            17.984787
+          ]
+        ]
+      ],
+      "arudhas": {
+        "A1": {
+          "sign": "Cn",
+          "lord": "Moon",
+          "source_house": 1,
+          "house_from_lagna": 3
+        },
+        "A2": {
+          "sign": "Pi",
+          "lord": "Jupiter",
+          "source_house": 2,
+          "house_from_lagna": 11
+        },
+        "A3": {
+          "sign": "Pi",
+          "lord": "Jupiter",
+          "source_house": 3,
+          "house_from_lagna": 11
+        },
+        "A4": {
+          "sign": "Ar",
+          "lord": "Mars",
+          "source_house": 4,
+          "house_from_lagna": 12
+        },
+        "A5": {
+          "sign": "Sg",
+          "lord": "Jupiter",
+          "source_house": 5,
+          "house_from_lagna": 8
+        },
+        "A6": {
+          "sign": "Aq",
+          "lord": "Saturn",
+          "source_house": 6,
+          "house_from_lagna": 10
+        },
+        "A7": {
+          "sign": "Cp",
+          "lord": "Saturn",
+          "source_house": 7,
+          "house_from_lagna": 9
+        },
+        "A8": {
+          "sign": "Vi",
+          "lord": "Mercury",
+          "source_house": 8,
+          "house_from_lagna": 5
+        },
+        "A9": {
+          "sign": "Ta",
+          "lord": "Venus",
+          "source_house": 9,
+          "house_from_lagna": 1
+        },
+        "A10": {
+          "sign": "Ar",
+          "lord": "Mars",
+          "source_house": 10,
+          "house_from_lagna": 12
+        },
+        "A11": {
+          "sign": "Ge",
+          "lord": "Mercury",
+          "source_house": 11,
+          "house_from_lagna": 2
+        },
+        "A12": {
+          "sign": "Le",
+          "lord": "Sun",
+          "source_house": 12,
+          "house_from_lagna": 4
+        }
+      },
+      "bhava_houses": [
+        {
+          "house": 1,
+          "begin": {
+            "sign": "Ta",
+            "sign_degree": 12.292245,
+            "longitude_deg": 42.292245
+          },
+          "madhya": {
+            "sign": "Ta",
+            "sign_degree": 27.292245,
+            "longitude_deg": 57.292245
+          },
+          "end": {
+            "sign": "Ge",
+            "sign_degree": 12.292245,
+            "longitude_deg": 72.292245
+          },
+          "planets": [
+            "Ascendant"
+          ]
+        },
+        {
+          "house": 2,
+          "begin": {
+            "sign": "Ge",
+            "sign_degree": 12.292245,
+            "longitude_deg": 72.292245
+          },
+          "madhya": {
+            "sign": "Ge",
+            "sign_degree": 27.292245,
+            "longitude_deg": 87.292245
+          },
+          "end": {
+            "sign": "Cn",
+            "sign_degree": 12.292245,
+            "longitude_deg": 102.292245
+          },
+          "planets": [
+            "Jupiter"
+          ]
+        },
+        {
+          "house": 3,
+          "begin": {
+            "sign": "Cn",
+            "sign_degree": 12.292245,
+            "longitude_deg": 102.292245
+          },
+          "madhya": {
+            "sign": "Cn",
+            "sign_degree": 27.292245,
+            "longitude_deg": 117.292245
+          },
+          "end": {
+            "sign": "Le",
+            "sign_degree": 12.292245,
+            "longitude_deg": 132.292245
+          },
+          "planets": []
+        },
+        {
+          "house": 4,
+          "begin": {
+            "sign": "Le",
+            "sign_degree": 12.292245,
+            "longitude_deg": 132.292245
+          },
+          "madhya": {
+            "sign": "Le",
+            "sign_degree": 27.292245,
+            "longitude_deg": 147.292245
+          },
+          "end": {
+            "sign": "Vi",
+            "sign_degree": 12.292245,
+            "longitude_deg": 162.292245
+          },
+          "planets": [
+            "Ketu"
+          ]
+        },
+        {
+          "house": 5,
+          "begin": {
+            "sign": "Vi",
+            "sign_degree": 12.292245,
+            "longitude_deg": 162.292245
+          },
+          "madhya": {
+            "sign": "Vi",
+            "sign_degree": 27.292245,
+            "longitude_deg": 177.292245
+          },
+          "end": {
+            "sign": "Li",
+            "sign_degree": 12.292245,
+            "longitude_deg": 192.292245
+          },
+          "planets": []
+        },
+        {
+          "house": 6,
+          "begin": {
+            "sign": "Li",
+            "sign_degree": 12.292245,
+            "longitude_deg": 192.292245
+          },
+          "madhya": {
+            "sign": "Li",
+            "sign_degree": 27.292245,
+            "longitude_deg": 207.292245
+          },
+          "end": {
+            "sign": "Sc",
+            "sign_degree": 12.292245,
+            "longitude_deg": 222.292245
+          },
+          "planets": []
+        },
+        {
+          "house": 7,
+          "begin": {
+            "sign": "Sc",
+            "sign_degree": 12.292245,
+            "longitude_deg": 222.292245
+          },
+          "madhya": {
+            "sign": "Sc",
+            "sign_degree": 27.292245,
+            "longitude_deg": 237.292245
+          },
+          "end": {
+            "sign": "Sg",
+            "sign_degree": 12.292245,
+            "longitude_deg": 252.292245
+          },
+          "planets": [
+            "Mercury"
+          ]
+        },
+        {
+          "house": 8,
+          "begin": {
+            "sign": "Sg",
+            "sign_degree": 12.292245,
+            "longitude_deg": 252.292245
+          },
+          "madhya": {
+            "sign": "Sg",
+            "sign_degree": 27.292245,
+            "longitude_deg": 267.292245
+          },
+          "end": {
+            "sign": "Cp",
+            "sign_degree": 12.292245,
+            "longitude_deg": 282.292245
+          },
+          "planets": [
+            "Sun",
+            "Mars",
+            "Venus"
+          ]
+        },
+        {
+          "house": 9,
+          "begin": {
+            "sign": "Cp",
+            "sign_degree": 12.292245,
+            "longitude_deg": 282.292245
+          },
+          "madhya": {
+            "sign": "Cp",
+            "sign_degree": 27.292245,
+            "longitude_deg": 297.292245
+          },
+          "end": {
+            "sign": "Aq",
+            "sign_degree": 12.292245,
+            "longitude_deg": 312.292245
+          },
+          "planets": []
+        },
+        {
+          "house": 10,
+          "begin": {
+            "sign": "Aq",
+            "sign_degree": 12.292245,
+            "longitude_deg": 312.292245
+          },
+          "madhya": {
+            "sign": "Aq",
+            "sign_degree": 27.292245,
+            "longitude_deg": 327.292245
+          },
+          "end": {
+            "sign": "Pi",
+            "sign_degree": 12.292245,
+            "longitude_deg": 342.292245
+          },
+          "planets": [
+            "Saturn",
+            "Rahu"
+          ]
+        },
+        {
+          "house": 11,
+          "begin": {
+            "sign": "Pi",
+            "sign_degree": 12.292245,
+            "longitude_deg": 342.292245
+          },
+          "madhya": {
+            "sign": "Pi",
+            "sign_degree": 27.292245,
+            "longitude_deg": 357.292245
+          },
+          "end": {
+            "sign": "Ar",
+            "sign_degree": 12.292245,
+            "longitude_deg": 12.292245
+          },
+          "planets": []
+        },
+        {
+          "house": 12,
+          "begin": {
+            "sign": "Ar",
+            "sign_degree": 12.292245,
+            "longitude_deg": 12.292245
+          },
+          "madhya": {
+            "sign": "Ar",
+            "sign_degree": 27.292245,
+            "longitude_deg": 27.292245
+          },
+          "end": {
+            "sign": "Ta",
+            "sign_degree": 12.292245,
+            "longitude_deg": 42.292245
+          },
+          "planets": [
+            "Moon"
+          ]
+        }
+      ],
+      "varnada_lagnas": {
+        "V1": {
+          "sign": "Aq",
+          "sign_degree": 27.292245,
+          "longitude_deg": 327.292245
+        },
+        "V2": {
+          "sign": "Ta",
+          "sign_degree": 27.292245,
+          "longitude_deg": 57.292245
+        },
+        "V3": {
+          "sign": "Ge",
+          "sign_degree": 27.292245,
+          "longitude_deg": 87.292245
+        },
+        "V4": {
+          "sign": "Vi",
+          "sign_degree": 27.292245,
+          "longitude_deg": 177.292245
+        },
+        "V5": {
+          "sign": "Li",
+          "sign_degree": 27.292245,
+          "longitude_deg": 207.292245
+        },
+        "V6": {
+          "sign": "Cp",
+          "sign_degree": 27.292245,
+          "longitude_deg": 297.292245
+        },
+        "V7": {
+          "sign": "Aq",
+          "sign_degree": 27.292245,
+          "longitude_deg": 327.292245
+        },
+        "V8": {
+          "sign": "Ta",
+          "sign_degree": 27.292245,
+          "longitude_deg": 57.292245
+        },
+        "V9": {
+          "sign": "Ge",
+          "sign_degree": 27.292245,
+          "longitude_deg": 87.292245
+        },
+        "V10": {
+          "sign": "Vi",
+          "sign_degree": 27.292245,
+          "longitude_deg": 177.292245
+        },
+        "V11": {
+          "sign": "Li",
+          "sign_degree": 27.292245,
+          "longitude_deg": 207.292245
+        },
+        "V12": {
+          "sign": "Cp",
+          "sign_degree": 27.292245,
+          "longitude_deg": 297.292245
+        }
+      },
+      "special_lagnas_varnada": {
+        "VaL": {
+          "sign": "Aq",
+          "sign_degree": 27.292245,
+          "longitude_deg": 327.292245
+        }
+      }
+    }
+  ]
+}

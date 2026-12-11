@@ -1,0 +1,550 @@
+{
+  "generated_by": "gen_tajaka_edge_vectors.py",
+  "oracle": "PyJHora tajaka.annual_chart direct calls (Lahiri/Mean); truth = swe.solcross_ut SWIEPH|SIDEREAL|TRUEPOS",
+  "cases": [
+    {
+      "label": "mesha0413_0600",
+      "birth": {
+        "date": "13/04/1990",
+        "time": "06:00:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "years_from_birth": 2,
+      "target_year": 1991,
+      "jd_birth_local": 2447994.75,
+      "jd_birth_ut": 2447994.520833,
+      "natal_sun_longitude_deg": 359.109669,
+      "oracle": {
+        "status": "ok",
+        "pravesh_local": [
+          1991,
+          4,
+          13
+        ],
+        "pravesh_time": "12:07:59",
+        "pravesh_jd_local": 2448360.005544,
+        "pravesh_jd_ut": 2448359.776377
+      },
+      "truth": {
+        "pravesh_jd_ut": 2448359.776383,
+        "pravesh_jd_local": 2448360.005549
+      }
+    },
+    {
+      "label": "mesha0414_0600",
+      "birth": {
+        "date": "14/04/1990",
+        "time": "06:00:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "years_from_birth": 2,
+      "target_year": 1991,
+      "jd_birth_local": 2447995.75,
+      "jd_birth_ut": 2447995.520833,
+      "natal_sun_longitude_deg": 0.089407,
+      "oracle": {
+        "status": "ok",
+        "pravesh_local": [
+          1991,
+          4,
+          14
+        ],
+        "pravesh_time": "09:42:48",
+        "pravesh_jd_local": 2448360.904722,
+        "pravesh_jd_ut": 2448360.675556
+      },
+      "truth": {
+        "pravesh_jd_ut": 2448360.775702,
+        "pravesh_jd_local": 2448361.004869
+      }
+    },
+    {
+      "label": "mesha0414_0600",
+      "birth": {
+        "date": "14/04/1990",
+        "time": "06:00:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "years_from_birth": 5,
+      "target_year": 1994,
+      "jd_birth_local": 2447995.75,
+      "jd_birth_ut": 2447995.520833,
+      "natal_sun_longitude_deg": 0.089407,
+      "oracle": {
+        "status": "ok",
+        "pravesh_local": [
+          1994,
+          4,
+          14
+        ],
+        "pravesh_time": "06:34:03",
+        "pravesh_jd_local": 2449456.773646,
+        "pravesh_jd_ut": 2449456.544479
+      },
+      "truth": {
+        "pravesh_jd_ut": 2449456.54433,
+        "pravesh_jd_local": 2449456.773496
+      }
+    },
+    {
+      "label": "mesha0414_1200",
+      "birth": {
+        "date": "14/04/1990",
+        "time": "12:00:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "years_from_birth": 2,
+      "target_year": 1991,
+      "jd_birth_local": 2447996.0,
+      "jd_birth_ut": 2447995.770833,
+      "natal_sun_longitude_deg": 0.334263,
+      "oracle": {
+        "status": "ok",
+        "pravesh_local": [
+          1991,
+          4,
+          13
+        ],
+        "pravesh_time": "14:38:12",
+        "pravesh_jd_local": 2448360.109861,
+        "pravesh_jd_ut": 2448359.880694
+      },
+      "truth": {
+        "pravesh_jd_ut": 2448361.025537,
+        "pravesh_jd_local": 2448361.254703
+      }
+    },
+    {
+      "label": "mesha0414_1200",
+      "birth": {
+        "date": "14/04/1990",
+        "time": "12:00:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "years_from_birth": 37,
+      "target_year": 2026,
+      "jd_birth_local": 2447996.0,
+      "jd_birth_ut": 2447995.770833,
+      "natal_sun_longitude_deg": 0.334263,
+      "oracle": {
+        "status": "ok",
+        "pravesh_local": [
+          2026,
+          4,
+          14
+        ],
+        "pravesh_time": "17:35:27",
+        "pravesh_jd_local": 2461145.232951,
+        "pravesh_jd_ut": 2461145.003785
+      },
+      "truth": {
+        "pravesh_jd_ut": 2461145.003787,
+        "pravesh_jd_local": 2461145.232954
+      }
+    },
+    {
+      "label": "mesha0414_1800",
+      "birth": {
+        "date": "14/04/1990",
+        "time": "18:00:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "years_from_birth": 2,
+      "target_year": 1991,
+      "jd_birth_local": 2447996.25,
+      "jd_birth_ut": 2447996.020833,
+      "natal_sun_longitude_deg": 0.579088,
+      "oracle": {
+        "status": "ok",
+        "pravesh_local": [
+          1991,
+          4,
+          12
+        ],
+        "pravesh_time": "19:36:59",
+        "pravesh_jd_local": 2448359.31735,
+        "pravesh_jd_ut": 2448359.088183
+      },
+      "truth": {
+        "pravesh_jd_ut": 2448361.275374,
+        "pravesh_jd_local": 2448361.504541
+      }
+    },
+    {
+      "label": "mesha0414_2330",
+      "birth": {
+        "date": "14/04/1990",
+        "time": "23:30:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "years_from_birth": 2,
+      "target_year": 1991,
+      "jd_birth_local": 2447996.479167,
+      "jd_birth_ut": 2447996.25,
+      "natal_sun_longitude_deg": 0.803483,
+      "oracle": {
+        "status": "ok",
+        "pravesh_local": [
+          1991,
+          4,
+          15
+        ],
+        "pravesh_time": "05:36:20",
+        "pravesh_jd_local": 2448361.733565,
+        "pravesh_jd_ut": 2448361.504398
+      },
+      "truth": {
+        "pravesh_jd_ut": 2448361.504395,
+        "pravesh_jd_local": 2448361.733562
+      }
+    },
+    {
+      "label": "mesha0415_1200",
+      "birth": {
+        "date": "15/04/1990",
+        "time": "12:00:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "years_from_birth": 2,
+      "target_year": 1991,
+      "jd_birth_local": 2447997.0,
+      "jd_birth_ut": 2447996.770833,
+      "natal_sun_longitude_deg": 1.313377,
+      "oracle": {
+        "status": "ok",
+        "pravesh_local": [
+          1991,
+          4,
+          15
+        ],
+        "pravesh_time": "18:05:52",
+        "pravesh_jd_local": 2448362.254074,
+        "pravesh_jd_ut": 2448362.024907
+      },
+      "truth": {
+        "pravesh_jd_ut": 2448362.024909,
+        "pravesh_jd_local": 2448362.254076
+      }
+    },
+    {
+      "label": "mesha0415_1800",
+      "birth": {
+        "date": "15/04/1990",
+        "time": "18:00:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "years_from_birth": 5,
+      "target_year": 1994,
+      "jd_birth_local": 2447997.25,
+      "jd_birth_ut": 2447997.020833,
+      "natal_sun_longitude_deg": 1.558079,
+      "oracle": {
+        "status": "ok",
+        "pravesh_local": [
+          1994,
+          4,
+          15
+        ],
+        "pravesh_time": "18:32:51",
+        "pravesh_jd_local": 2449458.272813,
+        "pravesh_jd_ut": 2449458.043646
+      },
+      "truth": {
+        "pravesh_jd_ut": 2449458.043641,
+        "pravesh_jd_local": 2449458.272808
+      }
+    },
+    {
+      "label": "dec31_2359",
+      "birth": {
+        "date": "31/12/2000",
+        "time": "23:59:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "years_from_birth": 2,
+      "target_year": 2001,
+      "jd_birth_local": 2451910.499306,
+      "jd_birth_ut": 2451910.270139,
+      "natal_sun_longitude_deg": 256.538294,
+      "oracle": {
+        "status": "ok",
+        "pravesh_local": [
+          2002,
+          1,
+          1
+        ],
+        "pravesh_time": "06:11:19",
+        "pravesh_jd_local": 2452275.757859,
+        "pravesh_jd_ut": 2452275.528692
+      },
+      "truth": {
+        "pravesh_jd_ut": 2452275.528691,
+        "pravesh_jd_local": 2452275.757857
+      }
+    },
+    {
+      "label": "dec31_2359",
+      "birth": {
+        "date": "31/12/2000",
+        "time": "23:59:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "years_from_birth": 5,
+      "target_year": 2004,
+      "jd_birth_local": 2451910.499306,
+      "jd_birth_ut": 2451910.270139,
+      "natal_sun_longitude_deg": 256.538294,
+      "oracle": {
+        "status": "ok",
+        "pravesh_local": [
+          2005,
+          1,
+          1
+        ],
+        "pravesh_time": "00:34:53",
+        "pravesh_jd_local": 2453371.524225,
+        "pravesh_jd_ut": 2453371.295058
+      },
+      "truth": {
+        "pravesh_jd_ut": 2453371.29506,
+        "pravesh_jd_local": 2453371.524226
+      }
+    },
+    {
+      "label": "feb29_1234",
+      "birth": {
+        "date": "29/02/2000",
+        "time": "12:34:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "years_from_birth": 2,
+      "target_year": 2001,
+      "jd_birth_local": 2451604.023611,
+      "jd_birth_ut": 2451603.794444,
+      "natal_sun_longitude_deg": 316.149667,
+      "oracle": {
+        "status": "ok",
+        "pravesh_local": [
+          2001,
+          2,
+          28
+        ],
+        "pravesh_time": "18:40:34",
+        "pravesh_jd_local": 2451969.278171,
+        "pravesh_jd_ut": 2451969.049005
+      },
+      "truth": {
+        "pravesh_jd_ut": 2451969.049006,
+        "pravesh_jd_local": 2451969.278172
+      }
+    },
+    {
+      "label": "feb29_1234",
+      "birth": {
+        "date": "29/02/2000",
+        "time": "12:34:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "years_from_birth": 5,
+      "target_year": 2004,
+      "jd_birth_local": 2451604.023611,
+      "jd_birth_ut": 2451603.794444,
+      "natal_sun_longitude_deg": 316.149667,
+      "oracle": {
+        "status": "ok",
+        "pravesh_local": [
+          2004,
+          2,
+          29
+        ],
+        "pravesh_time": "13:05:05",
+        "pravesh_jd_local": 2453065.045197,
+        "pravesh_jd_ut": 2453064.81603
+      },
+      "truth": {
+        "pravesh_jd_ut": 2453064.81603,
+        "pravesh_jd_local": 2453065.045196
+      }
+    },
+    {
+      "label": "feb29_mumbai",
+      "birth": {
+        "date": "29/02/2000",
+        "time": "23:59:00",
+        "lat": 19.076,
+        "lon": 72.8777,
+        "timezone_offset_hours": 5.5,
+        "city": "Mumbai"
+      },
+      "years_from_birth": 2,
+      "target_year": 2001,
+      "jd_birth_local": 2451604.499306,
+      "jd_birth_ut": 2451604.270139,
+      "natal_sun_longitude_deg": 316.627291,
+      "oracle": {
+        "status": "ok",
+        "pravesh_local": [
+          2001,
+          3,
+          1
+        ],
+        "pravesh_time": "06:05:36",
+        "pravesh_jd_local": 2451969.753889,
+        "pravesh_jd_ut": 2451969.524722
+      },
+      "truth": {
+        "pravesh_jd_ut": 2451969.524722,
+        "pravesh_jd_local": 2451969.753889
+      }
+    },
+    {
+      "label": "aphelion_0704",
+      "birth": {
+        "date": "04/07/1990",
+        "time": "12:00:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "years_from_birth": 2,
+      "target_year": 1991,
+      "jd_birth_local": 2448077.0,
+      "jd_birth_ut": 2448076.770833,
+      "natal_sun_longitude_deg": 78.31827,
+      "oracle": {
+        "status": "ok",
+        "pravesh_local": [
+          1991,
+          7,
+          4
+        ],
+        "pravesh_time": "18:16:29",
+        "pravesh_jd_local": 2448442.261447,
+        "pravesh_jd_ut": 2448442.03228
+      },
+      "truth": {
+        "pravesh_jd_ut": 2448442.032281,
+        "pravesh_jd_local": 2448442.261447
+      }
+    },
+    {
+      "label": "aphelion_0704",
+      "birth": {
+        "date": "04/07/1990",
+        "time": "12:00:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "years_from_birth": 37,
+      "target_year": 2026,
+      "jd_birth_local": 2448077.0,
+      "jd_birth_ut": 2448076.770833,
+      "natal_sun_longitude_deg": 78.31827,
+      "oracle": {
+        "status": "ok",
+        "pravesh_local": [
+          2026,
+          7,
+          4
+        ],
+        "pravesh_time": "17:34:49",
+        "pravesh_jd_local": 2461226.232512,
+        "pravesh_jd_ut": 2461226.003345
+      },
+      "truth": {
+        "pravesh_jd_ut": 2461226.003342,
+        "pravesh_jd_local": 2461226.232509
+      }
+    },
+    {
+      "label": "polar89",
+      "birth": {
+        "date": "21/06/1990",
+        "time": "12:00:00",
+        "lat": 89.0,
+        "lon": 0.0,
+        "timezone_offset_hours": 0.0,
+        "city": "Polar"
+      },
+      "years_from_birth": 2,
+      "target_year": 1991,
+      "jd_birth_local": 2448064.0,
+      "jd_birth_ut": 2448064.0,
+      "natal_sun_longitude_deg": 66.136956,
+      "oracle": {
+        "status": "error",
+        "error": "Error: swisseph.houses_ex: error"
+      },
+      "truth": {
+        "pravesh_jd_ut": 2448429.255661,
+        "pravesh_jd_local": 2448429.255661
+      }
+    },
+    {
+      "label": "polar89",
+      "birth": {
+        "date": "21/06/1990",
+        "time": "12:00:00",
+        "lat": 89.0,
+        "lon": 0.0,
+        "timezone_offset_hours": 0.0,
+        "city": "Polar"
+      },
+      "years_from_birth": 5,
+      "target_year": 1994,
+      "jd_birth_local": 2448064.0,
+      "jd_birth_ut": 2448064.0,
+      "natal_sun_longitude_deg": 66.136956,
+      "oracle": {
+        "status": "error",
+        "error": "Error: swisseph.houses_ex: error"
+      },
+      "truth": {
+        "pravesh_jd_ut": 2449525.027214,
+        "pravesh_jd_local": 2449525.027214
+      }
+    }
+  ]
+}

@@ -1,0 +1,273 @@
+{
+  "generated_by": "gen_yoga_vectors.py",
+  "oracle": "D:\\Astrology\\PyJHora-HF-Space\\app\\service.py (yogas_block via Horoscope.get_ava_saha_yoga_info_for_chart; chart_core/_positions_list for positions/lagna_deg, Lahiri/Mean/WholeSign/Sidereal365.256363004)",
+  "profile": {
+    "ayanamsa": "Lahiri",
+    "node_type": "Mean",
+    "house_system": "WholeSign",
+    "dasha_year": "Sidereal365.256363004"
+  },
+  "samples": [
+    {
+      "label": "Delhi-1990",
+      "birth": {
+        "date": "01/01/1990",
+        "time": "12:34:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "lagna_deg": 355.888558,
+      "positions": [
+        [
+          "L",
+          [
+            11,
+            25.888558
+          ]
+        ],
+        [
+          0,
+          [
+            8,
+            16.889783
+          ]
+        ],
+        [
+          1,
+          [
+            10,
+            6.782481
+          ]
+        ],
+        [
+          2,
+          [
+            7,
+            16.144113
+          ]
+        ],
+        [
+          3,
+          [
+            9,
+            2.007354
+          ]
+        ],
+        [
+          4,
+          [
+            2,
+            11.452499
+          ]
+        ],
+        [
+          5,
+          [
+            9,
+            12.52693
+          ]
+        ],
+        [
+          6,
+          [
+            8,
+            21.919973
+          ]
+        ],
+        [
+          7,
+          [
+            9,
+            24.725163
+          ]
+        ],
+        [
+          8,
+          [
+            3,
+            24.725163
+          ]
+        ]
+      ],
+      "yogas_engine_raw": {
+        "Yogi, Avayogi, Sahayogi": "Yogi Raasi:\u2651\ufe0eCapricorn Longitude:27\u00b0 0\u2019 20\"<br>Yogi Nakshatram:Avittam<br>Yogi planet:Mars\u2642<br>Sahayogi planet:Saturn\u2644<br>Avayogi Raasi:\u264c\ufe0eLeo Longitude:3\u00b0 40\u2019 20\"<br>Avayogi Nakshatram:Makam<br>Avayogi planet:Kethu\u260b"
+      }
+    },
+    {
+      "label": "Mumbai-2000",
+      "birth": {
+        "date": "29/02/2000",
+        "time": "23:59:00",
+        "lat": 19.076,
+        "lon": 72.8777,
+        "timezone_offset_hours": 5.5,
+        "city": "Mumbai"
+      },
+      "lagna_deg": 210.706787,
+      "positions": [
+        [
+          "L",
+          [
+            7,
+            0.706787
+          ]
+        ],
+        [
+          0,
+          [
+            10,
+            16.627291
+          ]
+        ],
+        [
+          1,
+          [
+            8,
+            14.876156
+          ]
+        ],
+        [
+          2,
+          [
+            11,
+            19.578535
+          ]
+        ],
+        [
+          3,
+          [
+            10,
+            18.373663
+          ]
+        ],
+        [
+          4,
+          [
+            0,
+            8.778791
+          ]
+        ],
+        [
+          5,
+          [
+            9,
+            20.4453
+          ]
+        ],
+        [
+          6,
+          [
+            0,
+            18.536862
+          ]
+        ],
+        [
+          7,
+          [
+            3,
+            8.04658
+          ]
+        ],
+        [
+          8,
+          [
+            9,
+            8.04658
+          ]
+        ]
+      ],
+      "yogas_engine_raw": {
+        "Yogi, Avayogi, Sahayogi": "Yogi Raasi:\u2652\ufe0eAquarius Longitude:4\u00b0 50\u2019 12\"<br>Yogi Nakshatram:Avittam<br>Yogi planet:Mars\u2642<br>Sahayogi planet:Saturn\u2644<br>Avayogi Raasi:\u264c\ufe0eLeo Longitude:11\u00b0 30\u2019 12\"<br>Avayogi Nakshatram:Makam<br>Avayogi planet:Kethu\u260b"
+      }
+    },
+    {
+      "label": "Sydney-2025",
+      "birth": {
+        "date": "31/12/2025",
+        "time": "18:45:00",
+        "lat": -33.8688,
+        "lon": 151.2093,
+        "timezone_offset_hours": 11,
+        "city": "Sydney"
+      },
+      "lagna_deg": 57.292245,
+      "positions": [
+        [
+          "L",
+          [
+            1,
+            27.292245
+          ]
+        ],
+        [
+          0,
+          [
+            8,
+            15.66276
+          ]
+        ],
+        [
+          1,
+          [
+            1,
+            2.387909
+          ]
+        ],
+        [
+          2,
+          [
+            8,
+            17.958305
+          ]
+        ],
+        [
+          3,
+          [
+            8,
+            3.410451
+          ]
+        ],
+        [
+          4,
+          [
+            2,
+            27.220843
+          ]
+        ],
+        [
+          5,
+          [
+            8,
+            14.145192
+          ]
+        ],
+        [
+          6,
+          [
+            11,
+            1.909565
+          ]
+        ],
+        [
+          7,
+          [
+            10,
+            17.984787
+          ]
+        ],
+        [
+          8,
+          [
+            4,
+            17.984787
+          ]
+        ]
+      ],
+      "yogas_engine_raw": {
+        "Yogi, Avayogi, Sahayogi": "Yogi Raasi:\u2648Aries Longitude:21\u00b0 23\u2019 2\"<br>Yogi Nakshatram:Bharani<br>Yogi planet:Venus\u2640<br>Sahayogi planet:Mars\u2642<br>Avayogi Raasi:\u264e\ufe0eLibra Longitude:28\u00b0 3\u2019 2\"<br>Avayogi Nakshatram:Visaakam<br>Avayogi planet:Jupiter\u2643"
+      }
+    }
+  ]
+}

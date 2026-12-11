@@ -1,0 +1,115 @@
+# Accuracy and parity
+
+Version 0.1.0 - last updated 2026-12-11.
+
+This document records how the Rust engine was verified against PyJHora and
+the Swiss Ephemeris oracle, the measured parity, the intentional deviations,
+and the commands to reproduce the checks. It complements
+[`API.md`](API.md) (contract) and [`LEAN-VERIFICATION.md`](LEAN-VERIFICATION.md)
+(arithmetic proofs).
+
+## Verification method
+
+1. **Golden vectors.** Python oracle scripts generate expected values from the
+   vendored PyJHora tree; Rust outputs are compared field by field.
+2. **Independent oracle.** pyswisseph 2.10.03 is queried directly (positions,
+   houses, rise/set, eclipses, ayanamsa) with the same flags as the service.
+3. **Desktop spot checks.** Representative charts were compared against the
+   Jagannatha Hora GUI (planets and Lagna).
+4. **Endpoint matrix.** `parity/check_all_endpoints.py` drives the Rust server
+   and the hosted PyJHora service with identical payloads and classifies every
+   row as pass, documented divergence, stub, extension, or failure.
+
+## Chart calculation parity
+
+| Area | Measured result |
+|---|---|
+| Planet longitudes | <= 6e-6 deg vs pyswisseph with `.se1` files |
+| Lunar nodes (mean/true) | exact; 0.000000 deg at 6 dp |
+| Ascendant | Lahiri `355.888558` (identical to hosted); Raman identical; apparent helper <= 0.0005 deg |
+| Houses | `swe_houses_ex` 0.000000 deg at 6 dp (Placidus and Koch verified) |
+| Divisional charts D2-D60 | 19/19 varga Lagna signs exact on Delhi, Mumbai, Sydney |
+| Arudhas, varnada, special lagnas | D1 arudhas 12/12 exact; V1-V12 exact; extended lagnas sign-exact (rate-amplified sunrise family <= 0.05 deg) |
+| Ashtakavarga | BAV/SAV exact; SAV total 337 on the Delhi sample; reverse/consolidate/Rules A-F: 40/40 checksums exact |
+| Shadbala and strengths | components <= 0.02; Bhava <= 0.02; Vimshopaka 0.000000 vs the live service |
+| Vimshottari and graha dashas | lord sequences exact; start differences <= 0.43 h (most <= 0.01 h); depth 2-3 verified |
+| Rasi dashas (27 systems) | sequences exact; Varnada/Chakra starts <= 0.0083 h |
+| Annual dashas | depth 1-3 sequences exact; worst start 450 s (Patyayini), others <= 30 s |
+| Panchanga | tithi/yoga/karana/nakshatra exact; tithi/karana windows <= 0.2 s; rise/set <= 1.8 s (exact Swiss path 0.0) |
+| Sphutas and upagrahas | supplied Gulika <= 1e-6 deg; exact-Swiss tier <= 4.5e-4 deg |
+| Doshas and argala | dosha flags exact; argala engine-correct |
+| Yogas | 283/284 message keys; catalogue 18/18 births exact; explicit variants 3,660/3,660 cases |
+| Compatibility | exhaustive 11,664 pairs byte-identical to the oracle |
+| Tajaka | pravesh 0.0 s vs solcross truth; lagna <= 0.00024 deg; sahams <= 0.00046 deg |
+| Eclipses | contacts ~1e-9 day; Delhi-local solar visibility correct |
+| Vratha, Pancha Pakshi, Surya Siddhanta, Khanda | festival and 17-name sets exact; boundaries <= 0.016 min; Siddhanta values exact |
+
+Representative API values: Delhi `chart/full` ascendant `355.888558`, Moon
+`6.782481` (hosted `6.782518`), SAV `337`; North compatibility `24.5/36`
+exact.
+
+## Endpoint matrix (2026-12-11)
+
+`parity/endpoint_matrix.json`: **27 pass, 7 documented divergences, 0 stubs,
+9 extension checks, 0 failures** (43 rows).
+
+Highlight: `GET /search_city` now passes (`Delhi`, `timezone_offset_hours 5.5`),
+`chart/sphutas` moved from divergence to pass after the exact-Swiss tier was
+adopted (max diff 0.000264 deg), and MCP advertises 44 tools (14 hosted-shape
++ 3 hosted add-ons + 27 extensions) on both transports.
+
+## Documented divergences (truth-side choices, not defects)
+
+1. **Argala** - the hosted tokenizer drops planets that share a sign; the
+   engine returns all names (a bug-compatible projection exists).
+2. **Yogas** - the hosted service returns a text block; the engine returns
+   structured Ava-Saha fields plus the classical catalogue.
+3. **Tajaka sahams** - the hosted service returns an empty object (upstream
+   wrapper bug); the engine returns 36 direct values.
+4. **Lunar eclipse maximum** - the hosted service reports null; the engine
+   returns the true peak.
+5. **Eclipse magnitude** - the hosted service reports null; the engine
+   publishes IMCCE/NASA values for solar-local events and umbral/penumbral
+   values for lunar events.
+6. **Samples** - the hosted deployment serves an empty samples directory; the
+   engine ships four sample payloads.
+7. **Bhrigu Bindu under a Mean profile** - the hosted `drik` path always uses
+   the true-node body; the engine follows the configured node mode.
+8. **Samvatsara and Mesha pravesh** - the engine uses the intended algorithm
+   and the exact solar crossing where the hosted code raises or is
+   phase-dependent near the boundary.
+
+## Caveats
+
+- Some vector comparisons use JDs rounded to 6 dp, which explains ~2e-4 deg
+  ascendant deltas. This is input precision, not formula error.
+- The geometric sunrise solver differs from Swiss `rise_trans` by about
+  0.3-1 s; the exact path is bit-identical (0.0 day).
+- Only the WholeSign house system is supported; other divisions are exposed
+  through the bhava-span extension endpoint.
+- `dasha_year` applies to Vimshottari and graha dashas; the rasi and annual
+  crates keep their fixed year model in this release.
+- Lean covers the discrete seed and varga arithmetic. JD dating and period
+  emission are covered by oracle parity tests instead (see
+  `LEAN-VERIFICATION.md`).
+
+## Reproducing the checks
+
+```bash
+cargo test --workspace
+
+# full endpoint matrix (Rust server vs hosted PyJHora)
+py -3.11 parity/check_all_endpoints.py
+
+# module-level parity
+py -3.11 parity/check_tajaka_api.py
+py -3.11 parity/check_special_lagnas.py
+py -3.11 parity/check_chart_remainder.py
+
+# Lean arithmetic proofs
+cd lean && lake build
+```
+
+Environment for the Python harnesses: `PYJHORA_DIR` (oracle checkout) and
+`JHORA_EPHE_DIR` (Swiss `.se1` directory). The Rust test suite reads
+`JHORA_EPHE_DIR` for the ignored real-ephemeris tests.

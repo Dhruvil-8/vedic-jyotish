@@ -1,0 +1,383 @@
+{
+  "generated_by": "gen_special_lagnas_vectors.py",
+  "oracle": "jhora.panchanga.drik special_ascendant family + jhora.horoscope.chart house.chara_karakas/charts.navamsa_chart (Lahiri/Mean profile via app.service.setup_profile)",
+  "samples": [
+    {
+      "label": "Delhi-1990",
+      "birth": {
+        "date": "01/01/1990",
+        "time": "12:34:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "jd_ut": 2447892.794444,
+      "jd_local": 2447893.023611,
+      "tz_hours": 5.5,
+      "lat_deg": 28.6139,
+      "lon_deg": 77.209,
+      "sunrise": {
+        "jd_ut": 2447892.575104167,
+        "jd_local": 2447892.804270833,
+        "hours_local": 7.302370038
+      },
+      "sun_longitude_deg": 256.889783,
+      "moon_longitude_deg": 306.782475,
+      "ascendant_deg": 355.888503,
+      "special_lagnas": {
+        "HL": {
+          "sign": 1,
+          "sign_degree": 24.818602,
+          "longitude_deg": 54.818602
+        },
+        "GL": {
+          "sign": 9,
+          "sign_degree": 21.71183,
+          "longitude_deg": 291.71183
+        },
+        "BL": {
+          "sign": 11,
+          "sign_degree": 5.854193,
+          "longitude_deg": 335.854193
+        },
+        "VL": {
+          "sign": 1,
+          "sign_degree": 6.17797,
+          "longitude_deg": 36.17797
+        },
+        "PP": {
+          "sign": 5,
+          "sign_degree": 6.17797,
+          "longitude_deg": 156.17797
+        },
+        "SL": {
+          "sign": 11,
+          "sign_degree": 29.015461,
+          "longitude_deg": 359.015461
+        },
+        "IL": {
+          "sign": 3,
+          "sign_degree": 6.78248,
+          "longitude_deg": 96.78248
+        },
+        "BBL": {
+          "sign": 9,
+          "sign_degree": 29.963816,
+          "longitude_deg": 299.963816
+        }
+      },
+      "mean_rahu_longitude_deg": 294.725163,
+      "chara_karakas": [
+        6,
+        0,
+        2,
+        5,
+        4,
+        1,
+        7,
+        3
+      ],
+      "atmakaraka": 6,
+      "karakamsa_sign": 6,
+      "service_special_lagnas": {
+        "HL": {
+          "sign": "Ta",
+          "sign_degree": 24.818602,
+          "longitude_deg": 54.818602
+        },
+        "GL": {
+          "sign": "Cp",
+          "sign_degree": 21.71183,
+          "longitude_deg": 291.71183
+        },
+        "SL": {
+          "sign": "Pi",
+          "sign_degree": 29.015461,
+          "longitude_deg": 359.015461
+        },
+        "IL": {
+          "sign": "Cn",
+          "sign_degree": 6.78248,
+          "longitude_deg": 96.78248
+        },
+        "BL": {
+          "sign": "Pi",
+          "sign_degree": 5.854193,
+          "longitude_deg": 335.854193
+        },
+        "VL": {
+          "sign": "Ta",
+          "sign_degree": 6.17797,
+          "longitude_deg": 36.17797
+        },
+        "PP": {
+          "sign": "Vi",
+          "sign_degree": 6.17797,
+          "longitude_deg": 156.17797
+        },
+        "BBL": {
+          "sign": "Cp",
+          "sign_degree": 29.963816,
+          "longitude_deg": 299.963816
+        },
+        "Karakamsa": {
+          "sign": 6
+        }
+      }
+    },
+    {
+      "label": "Mumbai-2000",
+      "birth": {
+        "date": "29/02/2000",
+        "time": "23:59:00",
+        "lat": 19.076,
+        "lon": 72.8777,
+        "timezone_offset_hours": 5.5,
+        "city": "Mumbai"
+      },
+      "jd_ut": 2451604.270139,
+      "jd_local": 2451604.499306,
+      "tz_hours": 5.5,
+      "lat_deg": 19.076,
+      "lon_deg": 72.8777,
+      "sunrise": {
+        "jd_ut": 2451603.563923611,
+        "jd_local": 2451603.793090278,
+        "hours_local": 7.034085613
+      },
+      "sun_longitude_deg": 316.627291,
+      "moon_longitude_deg": 254.876158,
+      "ascendant_deg": 210.70693,
+      "special_lagnas": {
+        "HL": {
+          "sign": 3,
+          "sign_degree": 15.105043,
+          "longitude_deg": 105.105043
+        },
+        "GL": {
+          "sign": 4,
+          "sign_degree": 27.82167,
+          "longitude_deg": 147.82167
+        },
+        "BL": {
+          "sign": 7,
+          "sign_degree": 0.866167,
+          "longitude_deg": 210.866167
+        },
+        "VL": {
+          "sign": 0,
+          "sign_degree": 1.404807,
+          "longitude_deg": 1.404807
+        },
+        "PP": {
+          "sign": 8,
+          "sign_degree": 1.404807,
+          "longitude_deg": 241.404807
+        },
+        "SL": {
+          "sign": 8,
+          "sign_degree": 12.363292,
+          "longitude_deg": 252.363292
+        },
+        "IL": {
+          "sign": 5,
+          "sign_degree": 14.876162,
+          "longitude_deg": 164.876162
+        },
+        "BBL": {
+          "sign": 5,
+          "sign_degree": 27.113245,
+          "longitude_deg": 177.113245
+        }
+      },
+      "mean_rahu_longitude_deg": 98.04658,
+      "chara_karakas": [
+        7,
+        5,
+        2,
+        6,
+        3,
+        0,
+        1,
+        4
+      ],
+      "atmakaraka": 7,
+      "karakamsa_sign": 5,
+      "service_special_lagnas": {
+        "HL": {
+          "sign": "Cn",
+          "sign_degree": 15.105043,
+          "longitude_deg": 105.105043
+        },
+        "GL": {
+          "sign": "Le",
+          "sign_degree": 27.82167,
+          "longitude_deg": 147.82167
+        },
+        "SL": {
+          "sign": "Sg",
+          "sign_degree": 12.363292,
+          "longitude_deg": 252.363292
+        },
+        "IL": {
+          "sign": "Vi",
+          "sign_degree": 14.876162,
+          "longitude_deg": 164.876162
+        },
+        "BL": {
+          "sign": "Sc",
+          "sign_degree": 0.866167,
+          "longitude_deg": 210.866167
+        },
+        "VL": {
+          "sign": "Ar",
+          "sign_degree": 1.404807,
+          "longitude_deg": 1.404807
+        },
+        "PP": {
+          "sign": "Sg",
+          "sign_degree": 1.404807,
+          "longitude_deg": 241.404807
+        },
+        "BBL": {
+          "sign": "Vi",
+          "sign_degree": 27.113245,
+          "longitude_deg": 177.113245
+        },
+        "Karakamsa": {
+          "sign": 5
+        }
+      }
+    },
+    {
+      "label": "Sydney-2025",
+      "birth": {
+        "date": "31/12/2025",
+        "time": "18:45:00",
+        "lat": -33.8688,
+        "lon": 151.2093,
+        "timezone_offset_hours": 11,
+        "city": "Sydney"
+      },
+      "jd_ut": 2461040.822917,
+      "jd_local": 2461041.28125,
+      "tz_hours": 11.0,
+      "lat_deg": -33.8688,
+      "lon_deg": 151.2093,
+      "sunrise": {
+        "jd_ut": 2461040.285659722,
+        "jd_local": 2461040.743993056,
+        "hours_local": 5.855694681
+      },
+      "sun_longitude_deg": 255.662761,
+      "moon_longitude_deg": 32.387914,
+      "ascendant_deg": 57.292245,
+      "special_lagnas": {
+        "HL": {
+          "sign": 9,
+          "sign_degree": 12.49192,
+          "longitude_deg": 282.49192
+        },
+        "GL": {
+          "sign": 4,
+          "sign_degree": 22.735659,
+          "longitude_deg": 142.735659
+        },
+        "BL": {
+          "sign": 2,
+          "sign_degree": 29.07734,
+          "longitude_deg": 89.07734
+        },
+        "VL": {
+          "sign": 5,
+          "sign_degree": 13.954356,
+          "longitude_deg": 163.954356
+        },
+        "PP": {
+          "sign": 9,
+          "sign_degree": 13.954356,
+          "longitude_deg": 283.954356
+        },
+        "SL": {
+          "sign": 7,
+          "sign_degree": 1.765779,
+          "longitude_deg": 211.765779
+        },
+        "IL": {
+          "sign": 2,
+          "sign_degree": 2.387909,
+          "longitude_deg": 62.387909
+        },
+        "BBL": {
+          "sign": 11,
+          "sign_degree": 24.60897,
+          "longitude_deg": 354.60897
+        }
+      },
+      "mean_rahu_longitude_deg": 317.984787,
+      "chara_karakas": [
+        4,
+        2,
+        0,
+        5,
+        7,
+        3,
+        1,
+        6
+      ],
+      "atmakaraka": 4,
+      "karakamsa_sign": 2,
+      "service_special_lagnas": {
+        "HL": {
+          "sign": "Cp",
+          "sign_degree": 12.49192,
+          "longitude_deg": 282.49192
+        },
+        "GL": {
+          "sign": "Le",
+          "sign_degree": 22.735659,
+          "longitude_deg": 142.735659
+        },
+        "SL": {
+          "sign": "Sc",
+          "sign_degree": 1.765779,
+          "longitude_deg": 211.765779
+        },
+        "IL": {
+          "sign": "Ge",
+          "sign_degree": 2.387909,
+          "longitude_deg": 62.387909
+        },
+        "BL": {
+          "sign": "Ge",
+          "sign_degree": 29.07734,
+          "longitude_deg": 89.07734
+        },
+        "VL": {
+          "sign": "Vi",
+          "sign_degree": 13.954356,
+          "longitude_deg": 163.954356
+        },
+        "PP": {
+          "sign": "Cp",
+          "sign_degree": 13.954356,
+          "longitude_deg": 283.954356
+        },
+        "BBL": {
+          "sign": "Pi",
+          "sign_degree": 24.60897,
+          "longitude_deg": 354.60897
+        },
+        "Karakamsa": {
+          "sign": 2
+        }
+      }
+    }
+  ],
+  "oracle_notes": [
+    "service._karakas_block returns [] (label-mapping bug on the integer list from house.chara_karakas) so hosted chart/full omits Karakamsa today; chara_karakas/atmakaraka/karakamsa_sign here record the intended house.chara_karakas + D9 semantics.",
+    "BBL: drik.bhrigu_bindhu_lagna uses const._RAHU = swe.TRUE_NODE even under Mean profiles (const.set_node_mode ignores its argument); mean_rahu_longitude_deg is recorded separately so the checker can gate the Rust mean-profile BBL against the mean-node midpoint and print the true-node delta.",
+    "sunrise.jd_ut = sunrise jd_local - tz/24."
+  ]
+}

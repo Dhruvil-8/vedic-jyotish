@@ -1,0 +1,32 @@
+# Build artifacts, local tool state, and editor/OS cruft.
+# Cargo.lock and the parity evidence files are tracked on purpose.
+
+/target/
+**/target/
+/lean/.lake/
+/lean/lake-manifest.json
+*.olean
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.log
+.env
+.env.*
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+.next/
+dist/
+*.tmp
+*.bak
+*.swp
+*.swo
+parity/_tmp*
+parity/*.tmp
+
+# Transient parity harness logs
+parity/_check_all_server_stderr*.txt
+parity/*_regen.json

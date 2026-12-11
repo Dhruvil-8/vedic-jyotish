@@ -1,0 +1,21 @@
+[package]
+name = "jyotish-rasi-dashas"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Rasi (sign-based) dashas: 27 systems ported from PyJHora raasi dasha modules"
+keywords = ["jyotish", "vedic-astrology", "dashas", "rasi-dashas", "horoscope"]
+categories = ["science"]
+include = ["src/**/*", "Cargo.toml"]
+# repository / homepage: intentionally unset. The project has no public
+# repository URL yet (owner to supply). Do not invent a URL.
+# rust-version: intentionally unset until MSRV is verified with an
+# older toolchain.
+
+[dependencies]
+jyotish-core = { version = "0.1.0", path = "../jyotish-core" }
+jyotish-dashas = { version = "0.1.0", path = "../jyotish-dashas" }
+jyotish-ephem = { version = "0.1.0", path = "../jyotish-ephem" }
+jyotish-chart = { version = "0.1.0", path = "../jyotish-chart" }
+jyotish-longevity = { version = "0.1.0", path = "../jyotish-longevity" }
+jyotish-panchanga = { version = "0.1.0", path = "../jyotish-panchanga" }

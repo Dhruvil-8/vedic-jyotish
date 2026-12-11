@@ -1,0 +1,18 @@
+[package]
+name = "jyotish-yogas"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Ava-saha yogi/avayogi parity plus classical yoga detectors from PyJHora"
+keywords = ["jyotish", "vedic-astrology", "yogas", "avayogi", "horoscope"]
+categories = ["science"]
+include = ["src/**/*", "tests/**", "Cargo.toml"]
+# repository / homepage: intentionally unset. The project has no public
+# repository URL yet (owner to supply). Do not invent a URL.
+# rust-version: intentionally unset until MSRV is verified with an
+# older toolchain.
+
+[dependencies]
+jyotish-core = { version = "0.1.0", path = "../jyotish-core" }
+jyotish-ephem = { version = "0.1.0", path = "../jyotish-ephem" }
+jyotish-sphuta = { version = "0.1.0", path = "../jyotish-sphuta" }

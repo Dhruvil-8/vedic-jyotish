@@ -1,0 +1,897 @@
+{
+  "generated_by": "gen_panchasvara_vectors.py",
+  "oracle": "PyJHora panchasvara via app.service.dasha_periods (Lahiri/Mean) + direct get_dhasa_bhukthi",
+  "profile": {
+    "ayanamsa": "Lahiri",
+    "node_type": "Mean"
+  },
+  "samples": {
+    "Delhi-1990": {
+      "birth": {
+        "date": "01/01/1990",
+        "time": "12:34:00",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5,
+        "city": "Delhi"
+      },
+      "periods": [
+        {
+          "lord": "prithvi",
+          "start": "1990-01-01T12:34:00",
+          "end": "1991-09-03T09:21:00"
+        },
+        {
+          "lord": "vaayu",
+          "start": "1991-09-03T09:21:00",
+          "end": "2003-09-03T11:49:00"
+        },
+        {
+          "lord": "jala",
+          "start": "2003-09-03T11:49:00",
+          "end": "2015-09-03T14:16:00"
+        },
+        {
+          "lord": "aakaasha",
+          "start": "2015-09-03T14:16:00",
+          "end": "2027-09-03T16:43:00"
+        },
+        {
+          "lord": "agni",
+          "start": "2027-09-03T16:43:00",
+          "end": null
+        }
+      ]
+    },
+    "Mumbai-2000": {
+      "birth": {
+        "date": "29/02/2000",
+        "time": "23:59:00",
+        "lat": 19.076,
+        "lon": 72.8777,
+        "timezone_offset_hours": 5.5,
+        "city": "Mumbai"
+      },
+      "periods": [
+        {
+          "lord": "prithvi",
+          "start": "2000-02-29T23:59:00",
+          "end": "2002-04-12T17:25:00"
+        },
+        {
+          "lord": "vaayu",
+          "start": "2002-04-12T17:25:00",
+          "end": "2014-04-12T18:34:00"
+        },
+        {
+          "lord": "jala",
+          "start": "2014-04-12T18:34:00",
+          "end": "2026-04-12T19:43:00"
+        },
+        {
+          "lord": "aakaasha",
+          "start": "2026-04-12T19:43:00",
+          "end": "2038-04-12T20:51:00"
+        },
+        {
+          "lord": "agni",
+          "start": "2038-04-12T20:51:00",
+          "end": null
+        }
+      ]
+    },
+    "Sydney-2025": {
+      "birth": {
+        "date": "31/12/2025",
+        "time": "18:45:00",
+        "lat": -33.8688,
+        "lon": 151.2093,
+        "timezone_offset_hours": 11,
+        "city": "Sydney"
+      },
+      "periods": [
+        {
+          "lord": "aakaasha",
+          "start": "2025-12-31T18:45:00",
+          "end": "2031-10-09T18:55:00"
+        },
+        {
+          "lord": "agni",
+          "start": "2031-10-09T18:55:00",
+          "end": "2043-10-09T21:10:00"
+        },
+        {
+          "lord": "prithvi",
+          "start": "2043-10-09T21:10:00",
+          "end": "2055-10-09T23:24:00"
+        },
+        {
+          "lord": "vaayu",
+          "start": "2055-10-09T23:24:00",
+          "end": "2067-10-10T01:39:00"
+        },
+        {
+          "lord": "jala",
+          "start": "2067-10-10T01:39:00",
+          "end": null
+        }
+      ]
+    }
+  },
+  "delhi_direct": {
+    "depth1": [
+      {
+        "lords": [
+          "prithvi"
+        ],
+        "start": [
+          1990,
+          1,
+          1,
+          12.566667
+        ],
+        "duration_years": 1.7
+      },
+      {
+        "lords": [
+          "vaayu"
+        ],
+        "start": [
+          1991,
+          9,
+          3,
+          9.358278
+        ],
+        "duration_years": 12.0
+      },
+      {
+        "lords": [
+          "jala"
+        ],
+        "start": [
+          2003,
+          9,
+          3,
+          11.813247
+        ],
+        "duration_years": 12.0
+      },
+      {
+        "lords": [
+          "aakaasha"
+        ],
+        "start": [
+          2015,
+          9,
+          3,
+          14.268217
+        ],
+        "duration_years": 12.0
+      },
+      {
+        "lords": [
+          "agni"
+        ],
+        "start": [
+          2027,
+          9,
+          3,
+          16.723186
+        ],
+        "duration_years": 12.0
+      },
+      {
+        "lords": [
+          "prithvi"
+        ],
+        "start": [
+          2039,
+          9,
+          3,
+          19.178156
+        ],
+        "duration_years": 12.0
+      },
+      {
+        "lords": [
+          "vaayu"
+        ],
+        "start": [
+          2051,
+          9,
+          3,
+          21.633125
+        ],
+        "duration_years": 12.0
+      },
+      {
+        "lords": [
+          "jala"
+        ],
+        "start": [
+          2063,
+          9,
+          4,
+          0.088095
+        ],
+        "duration_years": 12.0
+      },
+      {
+        "lords": [
+          "aakaasha"
+        ],
+        "start": [
+          2075,
+          9,
+          4,
+          2.543064
+        ],
+        "duration_years": 12.0
+      },
+      {
+        "lords": [
+          "agni"
+        ],
+        "start": [
+          2087,
+          9,
+          4,
+          4.998034
+        ],
+        "duration_years": 12.0
+      }
+    ],
+    "depth2": [
+      {
+        "lords": [
+          "prithvi",
+          "prithvi"
+        ],
+        "start": [
+          1990,
+          1,
+          1,
+          12.566667
+        ],
+        "duration_years": 0.33
+      },
+      {
+        "lords": [
+          "prithvi",
+          "vaayu"
+        ],
+        "start": [
+          1990,
+          5,
+          3,
+          11.924989
+        ],
+        "duration_years": 0.33
+      },
+      {
+        "lords": [
+          "prithvi",
+          "jala"
+        ],
+        "start": [
+          1990,
+          9,
+          2,
+          11.283311
+        ],
+        "duration_years": 0.33
+      },
+      {
+        "lords": [
+          "prithvi",
+          "aakaasha"
+        ],
+        "start": [
+          1991,
+          1,
+          2,
+          10.641633
+        ],
+        "duration_years": 0.33
+      },
+      {
+        "lords": [
+          "prithvi",
+          "agni"
+        ],
+        "start": [
+          1991,
+          5,
+          4,
+          9.999956
+        ],
+        "duration_years": 0.33
+      },
+      {
+        "lords": [
+          "vaayu",
+          "prithvi"
+        ],
+        "start": [
+          1991,
+          9,
+          3,
+          9.358278
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "vaayu",
+          "vaayu"
+        ],
+        "start": [
+          1994,
+          1,
+          27,
+          0.249272
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "vaayu",
+          "jala"
+        ],
+        "start": [
+          1996,
+          6,
+          21,
+          15.140266
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "vaayu",
+          "aakaasha"
+        ],
+        "start": [
+          1998,
+          11,
+          15,
+          6.03126
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "vaayu",
+          "agni"
+        ],
+        "start": [
+          2001,
+          4,
+          9,
+          20.922254
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "jala",
+          "prithvi"
+        ],
+        "start": [
+          2003,
+          9,
+          3,
+          11.813247
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "jala",
+          "vaayu"
+        ],
+        "start": [
+          2006,
+          1,
+          27,
+          2.704241
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "jala",
+          "jala"
+        ],
+        "start": [
+          2008,
+          6,
+          21,
+          17.595235
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "jala",
+          "aakaasha"
+        ],
+        "start": [
+          2010,
+          11,
+          15,
+          8.486229
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "jala",
+          "agni"
+        ],
+        "start": [
+          2013,
+          4,
+          9,
+          23.377223
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "aakaasha",
+          "prithvi"
+        ],
+        "start": [
+          2015,
+          9,
+          3,
+          14.268217
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "aakaasha",
+          "vaayu"
+        ],
+        "start": [
+          2018,
+          1,
+          27,
+          5.159211
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "aakaasha",
+          "jala"
+        ],
+        "start": [
+          2020,
+          6,
+          21,
+          20.050205
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "aakaasha",
+          "aakaasha"
+        ],
+        "start": [
+          2022,
+          11,
+          15,
+          10.941198
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "aakaasha",
+          "agni"
+        ],
+        "start": [
+          2025,
+          4,
+          10,
+          1.832192
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "agni",
+          "prithvi"
+        ],
+        "start": [
+          2027,
+          9,
+          3,
+          16.723186
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "agni",
+          "vaayu"
+        ],
+        "start": [
+          2030,
+          1,
+          27,
+          7.61418
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "agni",
+          "jala"
+        ],
+        "start": [
+          2032,
+          6,
+          21,
+          22.505174
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "agni",
+          "aakaasha"
+        ],
+        "start": [
+          2034,
+          11,
+          15,
+          13.396168
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "agni",
+          "agni"
+        ],
+        "start": [
+          2037,
+          4,
+          10,
+          4.287162
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "prithvi",
+          "prithvi"
+        ],
+        "start": [
+          2039,
+          9,
+          3,
+          19.178156
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "prithvi",
+          "vaayu"
+        ],
+        "start": [
+          2042,
+          1,
+          27,
+          10.06915
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "prithvi",
+          "jala"
+        ],
+        "start": [
+          2044,
+          6,
+          22,
+          0.960143
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "prithvi",
+          "aakaasha"
+        ],
+        "start": [
+          2046,
+          11,
+          15,
+          15.851137
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "prithvi",
+          "agni"
+        ],
+        "start": [
+          2049,
+          4,
+          10,
+          6.742131
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "vaayu",
+          "prithvi"
+        ],
+        "start": [
+          2051,
+          9,
+          3,
+          21.633125
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "vaayu",
+          "vaayu"
+        ],
+        "start": [
+          2054,
+          1,
+          27,
+          12.524119
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "vaayu",
+          "jala"
+        ],
+        "start": [
+          2056,
+          6,
+          22,
+          3.415113
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "vaayu",
+          "aakaasha"
+        ],
+        "start": [
+          2058,
+          11,
+          15,
+          18.306107
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "vaayu",
+          "agni"
+        ],
+        "start": [
+          2061,
+          4,
+          10,
+          9.197101
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "jala",
+          "prithvi"
+        ],
+        "start": [
+          2063,
+          9,
+          4,
+          0.088095
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "jala",
+          "vaayu"
+        ],
+        "start": [
+          2066,
+          1,
+          27,
+          14.979088
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "jala",
+          "jala"
+        ],
+        "start": [
+          2068,
+          6,
+          22,
+          5.870082
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "jala",
+          "aakaasha"
+        ],
+        "start": [
+          2070,
+          11,
+          15,
+          20.761076
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "jala",
+          "agni"
+        ],
+        "start": [
+          2073,
+          4,
+          10,
+          11.65207
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "aakaasha",
+          "prithvi"
+        ],
+        "start": [
+          2075,
+          9,
+          4,
+          2.543064
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "aakaasha",
+          "vaayu"
+        ],
+        "start": [
+          2078,
+          1,
+          27,
+          17.434058
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "aakaasha",
+          "jala"
+        ],
+        "start": [
+          2080,
+          6,
+          22,
+          8.325052
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "aakaasha",
+          "aakaasha"
+        ],
+        "start": [
+          2082,
+          11,
+          15,
+          23.216046
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "aakaasha",
+          "agni"
+        ],
+        "start": [
+          2085,
+          4,
+          10,
+          14.10704
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "agni",
+          "prithvi"
+        ],
+        "start": [
+          2087,
+          9,
+          4,
+          4.998033
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "agni",
+          "vaayu"
+        ],
+        "start": [
+          2090,
+          1,
+          27,
+          19.889027
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "agni",
+          "jala"
+        ],
+        "start": [
+          2092,
+          6,
+          22,
+          10.780021
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "agni",
+          "aakaasha"
+        ],
+        "start": [
+          2094,
+          11,
+          16,
+          1.671015
+        ],
+        "duration_years": 2.4
+      },
+      {
+        "lords": [
+          "agni",
+          "agni"
+        ],
+        "start": [
+          2097,
+          4,
+          10,
+          16.562009
+        ],
+        "duration_years": 2.4
+      }
+    ]
+  }
+}

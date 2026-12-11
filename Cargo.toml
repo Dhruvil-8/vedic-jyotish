@@ -1,0 +1,52 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/jyotish-annual",
+    "crates/jyotish-api",
+    "crates/jyotish-chart",
+    "crates/jyotish-core",
+    "crates/jyotish-dashas",
+    "crates/jyotish-eclipse",
+    "crates/jyotish-ephem",
+    "crates/jyotish-khanda",
+    "crates/jyotish-longevity",
+    "crates/jyotish-match",
+    "crates/jyotish-pancha-paksha",
+    "crates/jyotish-panchanga",
+    "crates/jyotish-rasi-dashas",
+    "crates/vedic-jyotish",
+    "crates/jyotish-sphuta",
+    "crates/jyotish-strengths",
+    "crates/jyotish-surya-siddhanta",
+    "crates/jyotish-tajaka",
+    "crates/jyotish-vratha",
+    "crates/jyotish-yogas",
+]
+default-members = [
+    "crates/jyotish-annual",
+    "crates/jyotish-api",
+    "crates/jyotish-chart",
+    "crates/jyotish-core",
+    "crates/jyotish-dashas",
+    "crates/jyotish-eclipse",
+    "crates/jyotish-ephem",
+    "crates/jyotish-khanda",
+    "crates/jyotish-longevity",
+    "crates/jyotish-match",
+    "crates/jyotish-pancha-paksha",
+    "crates/jyotish-panchanga",
+    "crates/jyotish-rasi-dashas",
+    "crates/vedic-jyotish",
+    "crates/jyotish-sphuta",
+    "crates/jyotish-strengths",
+    "crates/jyotish-surya-siddhanta",
+    "crates/jyotish-tajaka",
+    "crates/jyotish-vratha",
+    "crates/jyotish-yogas",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+description = "vedic-jyotish: PyJHora-compatible Vedic astrology engine in Rust (parity-first), with Lean-verified arithmetic core"

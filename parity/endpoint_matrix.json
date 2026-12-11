@@ -1,0 +1,299 @@
+{
+  "generated_at": "2026-12-11T15:40:54.188623+00:00",
+  "mode": "online",
+  "rust_port": 17870,
+  "hosted_base": "https://dhruvil8-pyjhora.hf.space",
+  "observed_endpoint_state": {
+    "POST /api/v1/chart/tajaka": "divergence",
+    "POST /api/v1/chart/eclipse": "pass",
+    "GET /api/v1/chart/eclipses": "divergence",
+    "GET /search_city": "pass",
+    "POST /api/v1/chart/sphutas": "pass"
+  },
+  "whitelist_triggered": [
+    "argala-service-tokenizer",
+    "capabilities-shape",
+    "eclipse-contact-labels",
+    "eclipse-hosted-null-maximum",
+    "samples-name-set",
+    "tajaka-hosted-sahams-bug",
+    "yogas-text-block"
+  ],
+  "tolerances": {
+    "longitude_deg": 0.01,
+    "strength": 0.05,
+    "panchanga_time_s": 60,
+    "dasha_start_h": 24.0
+  },
+  "divergence_whitelist": [
+    "argala-service-tokenizer",
+    "capabilities-shape",
+    "eclipse-contact-labels",
+    "eclipse-hosted-null-maximum",
+    "lagna-lahiri-frame",
+    "mcp-hosted-extra-tools",
+    "samples-name-set",
+    "tajaka-hosted-sahams-bug",
+    "yogas-text-block"
+  ],
+  "rows": [
+    {
+      "endpoint": "GET /",
+      "case": "root",
+      "class": "pass",
+      "details": "h=online r=online"
+    },
+    {
+      "endpoint": "GET /api/v1/capabilities",
+      "case": "capabilities",
+      "class": "divergence",
+      "details": "[capabilities-shape] hosted_impl_only=['eclipse_list'] rust_impl_only=['muhurta'] rust_planned=[]"
+    },
+    {
+      "endpoint": "POST /api/v1/chart/full",
+      "case": "delhi",
+      "class": "pass",
+      "details": "full core exact (asc/planets); divisional/SAV/timeline ok"
+    },
+    {
+      "endpoint": "POST /api/v1/chart/full",
+      "case": "mumbai",
+      "class": "pass",
+      "details": "subset core exact (asc/planets)"
+    },
+    {
+      "endpoint": "POST /api/v1/chart/full",
+      "case": "sydney",
+      "class": "pass",
+      "details": "subset core exact (asc/planets)"
+    },
+    {
+      "endpoint": "POST /api/v1/chart/rasi",
+      "case": "delhi",
+      "class": "pass",
+      "details": "subset core exact (asc/planets)"
+    },
+    {
+      "endpoint": "POST /api/v1/chart/varga?division=D9",
+      "case": "delhi-d9",
+      "class": "pass",
+      "details": "D9 lagna=Aq planets exact (9 extracted)"
+    },
+    {
+      "endpoint": "POST /api/v1/chart/bhava-chalit",
+      "case": "delhi",
+      "class": "pass",
+      "details": "12 bhava spans exact (points+planets)"
+    },
+    {
+      "endpoint": "POST /api/v1/chart/dasha",
+      "case": "vimshottari-l1",
+      "class": "pass",
+      "details": "Vimshottari seq exact n=9 max_start_diff=0.433h"
+    },
+    {
+      "endpoint": "POST /api/v1/chart/dasha",
+      "case": "narayana-l1",
+      "class": "pass",
+      "details": "Narayana seq exact n=12 max_start_diff=0.017h"
+    },
+    {
+      "endpoint": "POST /api/v1/chart/dasha",
+      "case": "ashtottari-l1",
+      "class": "pass",
+      "details": "Ashtottari seq exact n=8 max_start_diff=0.167h"
+    },
+    {
+      "endpoint": "POST /api/v1/chart/dasha",
+      "case": "annual-mudda-via-dasha",
+      "class": "pass",
+      "details": "Mudda-via-dasha seq exact n=9 max_start_diff=0.017h"
+    },
+    {
+      "endpoint": "POST /api/v1/chart/annual-dasha",
+      "case": "mudda-yc1",
+      "class": "pass",
+      "details": "Mudda seq exact n=9 max_start_diff=0.017h"
+    },
+    {
+      "endpoint": "POST /api/v1/chart/panchanga",
+      "case": "delhi",
+      "class": "pass",
+      "details": "panchanga limbs exact/within 60s"
+    },
+    {
+      "endpoint": "POST /api/v1/chart/muhurta",
+      "case": "delhi",
+      "class": "pass",
+      "details": "amrit windows compared (h_n=3 r_n=3)"
+    },
+    {
+      "endpoint": "POST /api/v1/chart/strength",
+      "case": "delhi",
+      "class": "pass",
+      "details": "strength limbs within 0.05 | vimshopaka hosted=['vimshopaka_shadvarga', 'vimshopaka_saptavarga', 'vimshopaka_dasavarga'] rust=['vimshopaka_dasavarga', 'vimshopaka_saptavarga', 'vimshopaka_shadvarga', 'vimshopaka_shodhasavarga', 'vimshopaka_shodhasavarga_note']"
+    },
+    {
+      "endpoint": "POST /api/v1/chart/sphutas",
+      "case": "delhi",
+      "class": "pass",
+      "details": "sphutas exact-tier exact within 0.002 deg (14 keys, max diff 0.000264 on deha) only_h=[] only_r=[]"
+    },
+    {
+      "endpoint": "POST /api/v1/chart/doshas",
+      "case": "delhi",
+      "class": "pass",
+      "details": "dosha flags exact (8 shared) moon_nak h=Shatabhisha r=Shatabhisha"
+    },
+    {
+      "endpoint": "POST /api/v1/chart/argala",
+      "case": "delhi",
+      "class": "divergence",
+      "details": "[argala-service-tokenizer] h1 argala.11th hosted=[] rust(engine)=['Mercury', 'Venus', 'Rahu']; h1 virodhargala.10th hosted=['Saturn'] rust(engine)=['Sun', 'Saturn']; h2 virodhargala.10th hosted=[] rust(engine)=['Mercury', 'Venus', 'Rahu']; h2 virodhargala.9th hosted=['Saturn'] rust(engine)=['Sun', 'Saturn']"
+    },
+    {
+      "endpoint": "POST /api/v1/chart/yogas",
+      "case": "delhi",
+      "class": "divergence",
+      "details": "[yogas-text-block] ava_saha not structured on both sides (hosted text block); rust classical names absent from hosted text block: ['vesi_yoga', 'vosi_yoga', 'ubhayachara_yoga', 'anaphaa_yoga', 'paasa_yoga', 'kahala_yoga']; classical subset check: rust_n=26 all names present in hosted text"
+    },
+    {
+      "endpoint": "POST /api/v1/chart/longevity",
+      "case": "delhi",
+      "class": "pass",
+      "details": "longevity code=2 (Poornayu) checks exact"
+    },
+    {
+      "endpoint": "POST /api/v1/chart/longevity",
+      "case": "mumbai",
+      "class": "pass",
+      "details": "longevity code=1 (Madhyayu) checks exact"
+    },
+    {
+      "endpoint": "POST /calculate_transits",
+      "case": "delhi-2025-01-15",
+      "class": "pass",
+      "details": "transit planets exact (9 shared)"
+    },
+    {
+      "endpoint": "POST /api/v1/match/compatibility",
+      "case": "north-delhi-mumbai",
+      "class": "pass",
+      "details": "match North exact"
+    },
+    {
+      "endpoint": "POST /api/v1/match/compatibility",
+      "case": "south-delhi-mumbai",
+      "class": "pass",
+      "details": "match South exact"
+    },
+    {
+      "endpoint": "GET /api/v1/samples",
+      "case": "list",
+      "class": "divergence",
+      "details": "[samples-name-set] only_hosted=[] only_rust=['chart_full', 'compatibility_north', 'dasha_vimshottari', 'panchanga'] common=0"
+    },
+    {
+      "endpoint": "POST /api/v1/chart/tajaka",
+      "case": "delhi-1995",
+      "class": "divergence",
+      "details": "[tajaka-hosted-sahams-bug] hosted sahams empty, rust n=36 (documented upstream wrapper bug)"
+    },
+    {
+      "endpoint": "POST /api/v1/chart/eclipse",
+      "case": "solar-delhi",
+      "class": "pass",
+      "details": "next eclipse circumstances agree within 60s | hosted emits ISO date-times; rust emits clock-only local times"
+    },
+    {
+      "endpoint": "GET /api/v1/chart/eclipses",
+      "case": "2026-delhi",
+      "class": "divergence",
+      "details": "[eclipse-hosted-null-maximum] eclipse[0] hosted lunar maximum null, rust=2026-03-03T17:03:41; [eclipse-hosted-null-maximum] eclipse[1] hosted lunar maximum null, rust=2026-08-28T09:42:58; [eclipse-contact-labels] hosted raw contact list vs Rust umbral labels: eclipse[0].start_local h=2026-03-03T11:34:00 r=2026-03-03T14:14:24; eclipse[1].start_local h=2026-08-28T04:13:00 r=2026-08-28T06:53:58"
+    },
+    {
+      "endpoint": "GET /search_city",
+      "case": "delhi",
+      "class": "pass",
+      "details": "rust 2 place(s); first='Delhi' tz=5.5"
+    },
+    {
+      "endpoint": "GET /api/v1/samples/{name}",
+      "case": "chart_full",
+      "class": "divergence",
+      "details": "[samples-name-set] hosted 404 (empty samples dir on deployment), rust 200 with body"
+    },
+    {
+      "endpoint": "/api/v1/ext/panchanga/exact-rise-set",
+      "case": "delhi-1990",
+      "class": "extension",
+      "details": "sunrise=1990-01-01T07:18:09 anchor 07:18:09 +/-60s; jd_ut fields present; moonrise=1990-01-01T10:10:06"
+    },
+    {
+      "endpoint": "/api/v1/ext/dasha/applicability",
+      "case": "delhi",
+      "class": "extension",
+      "details": "systems=9 (expect 9) with system/applicable/condition fields"
+    },
+    {
+      "endpoint": "/api/v1/ext/pancha-pakshi",
+      "case": "delhi-1990",
+      "class": "extension",
+      "details": "birth_bird=peacock derived=True periods=10 subs[0]=5 (anchors: peacock/10/5)"
+    },
+    {
+      "endpoint": "/api/v1/ext/vratha/festivals",
+      "case": "delhi-1990-01-01",
+      "class": "extension",
+      "details": "festivals=['English New Year', 'Margazhi Bhajans/Thiruvempavai', 'Parva Tithi', 'Shoonya Tithi'] (recorded Delhi 1990-01-01 list includes both anchors)"
+    },
+    {
+      "endpoint": "/api/v1/ext/surya-siddhanta/positions",
+      "case": "delhi-1990",
+      "class": "extension",
+      "details": "positions=10 first=Ascendant; Sun sign=Sg lon=249.637466 (anchor 249.637466)"
+    },
+    {
+      "endpoint": "/api/v1/ext/yogas/classical",
+      "case": "delhi",
+      "class": "extension",
+      "details": "count=26==len(yogas)=26; catalogue_keys_ported=283 keys"
+    },
+    {
+      "endpoint": "/api/v1/ext/eclipse/magnitude",
+      "case": "reykjavik-2026-08-12",
+      "class": "extension",
+      "details": "found=True imcce=1.0023136484870663 (anchor >0.5, Reykjavik 2026-08-12) raw_attr=20 event=True"
+    },
+    {
+      "endpoint": "/api/v1/ext/chart/bhava-spans",
+      "case": "delhi-method2",
+      "class": "extension",
+      "details": "spans=12 (expect 12) with begin/madhya/end longitudes"
+    },
+    {
+      "endpoint": "/api/v1/ext/sphuta/exact",
+      "case": "delhi-exact-tier",
+      "class": "extension",
+      "details": "source=ExactSwiss gulika-dependent=True cross-check vs chart/sphutas max_diff=0.0 (<= 0.002)"
+    },
+    {
+      "endpoint": "POST /mcp/ tools/list",
+      "case": "http",
+      "class": "pass",
+      "details": "rust 44 tools; hosted carries all 44 (hosted n=17)"
+    },
+    {
+      "endpoint": "POST /mcp/ tools/call get_panchanga",
+      "case": "http",
+      "class": "pass",
+      "details": "tithi=5 both (h_status=200 r_status=200)"
+    },
+    {
+      "endpoint": "MCP stdio",
+      "case": "tools/list+ping+get_panchanga",
+      "class": "pass",
+      "details": "44 tools (14 core + 3 add-on + 27 ext), ping ok, tithi=5"
+    }
+  ]
+}

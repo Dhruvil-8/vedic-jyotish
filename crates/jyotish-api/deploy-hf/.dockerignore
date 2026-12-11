@@ -1,0 +1,41 @@
+# .dockerignore for the Hugging Face Space build context.
+# This file is designed to sit at the Space repository root (the Docker
+# build context). In the vedic-jyotish repo it lives inertly under
+# crates/jyotish-api/deploy-hf/ until the owner assembles the Space repo
+# (see README-HF.md "Sync steps").
+#
+# Goal: the context carries only the 13-crate source subset, the ephe
+# subset, LICENSE/NOTICE and this Dockerfile -- never build outputs,
+# parity harnesses, or the six crates jyotish-api does not depend on.
+
+# VCS and local tool state
+.git
+.lake
+
+# Build outputs (any level)
+**/target/
+target/
+
+# Parity / verification material from the main repo (not shipped)
+parity/
+lean/
+
+# Keep every workspace member: after the extension surface was added,
+# jyotish-api's dependency graph covers all engine crates (vratha,
+# pancha-paksha, surya-siddhanta, khanda, tajaka, eclipse included), and
+# the unified workspace manifest lists all members. Excluding any of
+# them would fail the build.
+
+# Parity harness examples (hard-coded local paths; not part of the build)
+crates/*/examples/
+
+# Main-repo deployment staging dir (does not exist in the Space repo)
+deploy-hf/
+
+# Ephemeris helper catalogues are not bundled (subset is .se1 only;
+# see EPHE-SUBSET.md). Keep the two required .se1 files!
+ephe/*.txt
+ephe/*.cat
+
+# Logs and editor noise
+*.log

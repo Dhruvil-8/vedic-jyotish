@@ -1,0 +1,23 @@
+[package]
+name = "jyotish-annual"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Annual Tajaka dashas and Sudarsana Chakra dasha ported from PyJHora"
+keywords = ["jyotish", "vedic-astrology", "tajaka", "dashas", "annual"]
+categories = ["science"]
+include = ["src/**/*", "Cargo.toml"]
+# repository / homepage: intentionally unset. The project has no public
+# repository URL yet (owner to supply). Do not invent a URL.
+# rust-version: intentionally unset until MSRV is verified with an
+# older toolchain.
+
+[dependencies]
+jyotish-core = { version = "0.1.0", path = "../jyotish-core" }
+jyotish-dashas = { version = "0.1.0", path = "../jyotish-dashas" }
+jyotish-ephem = { version = "0.1.0", path = "../jyotish-ephem" }
+jyotish-panchanga = { version = "0.1.0", path = "../jyotish-panchanga" }
+
+[dev-dependencies]
+# Depth-3 parity test reads parity/annual_depth3_vectors.json.
+serde_json = "1"
