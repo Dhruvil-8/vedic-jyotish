@@ -35,8 +35,8 @@
 use serde_json::{json, Map, Value};
 
 use jyotish_core::{
-    house_from, nakshatra_pada, sign_of_longitude, tuple_to_jd_local, varga_sign, NAKSHATRA_NAMES,
-    SIGN_CODES,
+    house_from, jd_local_to_tuple, nakshatra_pada, sign_of_longitude, tuple_to_jd_local,
+    varga_sign, NAKSHATRA_NAMES, SIGN_CODES,
 };
 use jyotish_dashas::DashaYearMode;
 use jyotish_ephem::{AyanamsaMode, Ephemeris};
@@ -910,9 +910,19 @@ fn ashtakavarga_value(core: &Core) -> Value {
 }
 
 fn tuple_iso(t: (i64, i64, i64, f64)) -> String {
-    let (y, m, d, fh) = t;
-    if fh != 0.0 {
-        let total_minutes = (fh * 60.0).round() as i64;
+    let (mut y, mut m, mut d, fh) = t;
+    let had_fraction = fh != 0.0;
+    let mut total_minutes = (fh * 60.0).round() as i64;
+    // A value that rounds to 24:00 must carry into the next civil day;
+    // emitting `T24:00:00` is not valid ISO-8601 for most consumers.
+    if total_minutes >= 1440 {
+        total_minutes -= 1440;
+        let (ny, nm, nd, _) = jd_local_to_tuple(tuple_to_jd_local((y, m, d, 0.0)) + 1.0);
+        y = ny;
+        m = nm;
+        d = nd;
+    }
+    if total_minutes != 0 || had_fraction {
         let hh = total_minutes.div_euclid(60);
         let mm = total_minutes.rem_euclid(60);
         format!("{y:04}-{m:02}-{d:02}T{hh:02}:{mm:02}:00")
@@ -3650,15 +3660,24 @@ mod tests {
         assert!(first["name"].as_str().is_some_and(|s| !s.is_empty()));
         assert!(first["quality"].as_str().is_some());
         assert!(first["start"].is_string() && first["end"].is_string());
-        // North: 8+8 segments, current = Char on Monday 12:34 daytime
-        // (segment index 4 of the Monday Amrit-start cycle).
+        // North: 8+8 segments; standard Monday day cycle starts Amrit,
+        // current 12:34 is segment index 4 = Udveg.
         let north = &out["choghadiya"];
         assert_eq!(north["day"].as_array().unwrap().len(), 8);
         assert_eq!(north["night"].as_array().unwrap().len(), 8);
         assert_eq!(north["day"][0]["name"], "Amrit");
         assert_eq!(north["current"]["period"], "day");
-        assert_eq!(north["current"]["name"], "Char");
+        assert_eq!(north["current"]["name"], "Udveg");
         assert!(north["current"]["start"].is_string());
+    }
+
+    #[test]
+    fn tuple_iso_carries_midnight_to_next_day() {
+        // A rounded 24:00 is not valid ISO-8601; carry into the next day.
+        assert_eq!(tuple_iso((2083, 11, 21, 24.0)), "2083-11-22T00:00:00");
+        assert_eq!(tuple_iso((1990, 1, 1, 12.566667)), "1990-01-01T12:34:00");
+        // Exact-zero fractional hour keeps the historical date-only form.
+        assert_eq!(tuple_iso((1990, 1, 1, 0.0)), "1990-01-01");
     }
 
     #[test]

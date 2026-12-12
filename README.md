@@ -85,7 +85,7 @@ One workspace, 20 crates, one lockfile.
 
 ## Verification
 
-- `cargo test --workspace`: 421 passed, 26 ignored (the ignored tests need
+- `cargo test --workspace`: 422 passed, 26 ignored (the ignored tests need
   Swiss Ephemeris data files).
 - Lean: 170 theorems and 128 definitions, build green, no `sorry`.
 - Endpoint parity matrix against the hosted PyJHora service: 0 failures.
@@ -95,21 +95,29 @@ One workspace, 20 crates, one lockfile.
 ## Performance
 
 Local HTTP benchmark on the same 4-core laptop (Ryzen 5 2500U), release
-build, Ujjain reference chart, identical payloads, medians after warm-up. Python is the hosted
+build, Ujjain reference chart, identical payloads, medians/ranges after
+warm-up. Python is the hosted
 PyJHora FastAPI service (uvicorn, its own in-process chart cache); Rust is
 `jyotish-api serve` with the bundled Swiss data.
 
 | Measure | Rust | Python |
 |---|---|---|
-| Startup to first 200 OK | 0.008 s | 6.7 s |
-| `chart/full`, first request | 0.13 s | 0.37 s |
-| `chart/full`, unique charts | 0.13-0.18 s | 0.37 s |
-| `chart/full`, cached repeat | 3.5 ms | 34 ms |
-| `panchanga` | 52 ms | 249 ms |
-| `dasha` level 1 | 9.7 ms | 16 ms |
-| `strength` | 56 ms | 117 ms |
-| RSS at startup | 5.8 MB | 91 MB |
-| RSS after 200 unique charts | 27.9 MB | 96 MB |
+| Startup to first 200 OK | 0.02-0.6 s | 6.7 s |
+| `chart/full`, first request | 0.13-0.23 s | 0.37-0.42 s |
+| `chart/full`, unique charts | 0.13-0.18 s | 0.36-0.38 s |
+| `chart/full`, cached repeat | 3.5-5.2 ms | 34-41 ms |
+| `panchanga` | 52-136 ms | 224-249 ms |
+| `dasha` level 1 | 9.7-10 ms | 11-16 ms |
+| `strength` | 55-56 ms | 75-117 ms |
+| RSS at startup | 5.8-6.7 MB | 90-97 MB |
+| RSS after 200 unique charts | 28-31 MB | 96 MB |
+
+Ranges span repeated local runs under different background load. Startup
+includes process launch to the first 200 OK, so the low end is a warm
+process and the high end is a loaded machine. Sequential throughput is
+about 5-7 unique charts/s; eight simultaneous requests serialize on the
+single event loop (median latency ~2.3 s), so concurrency does not raise
+throughput. Scale with separate processes/containers, not threads.
 
 A 200-request sequential run plus 40 concurrent requests completed with zero
 failures. Machine load moves these numbers by tens of percent; the ratios are

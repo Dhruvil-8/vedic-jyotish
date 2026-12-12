@@ -32,7 +32,7 @@ and the commands to reproduce the checks. It complements
 | Arudhas, varnada, special lagnas | D1 arudhas 12/12 exact; V1-V12 exact; extended lagnas sign-exact (rate-amplified sunrise family <= 0.05 deg) |
 | Ashtakavarga | BAV/SAV exact; SAV total 337 on the Ujjain sample; reverse/consolidate/Rules A-F: 40/40 checksums exact |
 | Shadbala and strengths | components <= 0.02; Bhava <= 0.02; Vimshopaka 0.000000 vs the live service |
-| Vimshottari and graha dashas | lord sequences exact; start differences <= 0.43 h (most <= 0.01 h); depth 2-3 verified |
+| Vimshottari and graha dashas | lord sequences exact; Ujjain starts differ ~25-26 min vs the Python service (0.42-0.44 h); hosted Rust date-only dates differ 1-3 days (nominal-year arithmetic + birth clipping); other vectors <= 0.01 h |
 | Rasi dashas (27 systems) | sequences exact; Varnada/Chakra starts <= 0.0083 h |
 | Annual dashas | depth 1-3 sequences exact; worst start 450 s (Patyayini), others <= 30 s |
 | Panchanga | tithi/yoga/karana/nakshatra exact; tithi/karana windows <= 0.2 s; rise/set <= 1.8 s (exact Swiss path 0.0) |
@@ -57,8 +57,10 @@ charts, the true-sidereal year) are solved with a mean-motion seed plus a
 safeguarded Newton iteration using the exact solar speed. The converged
 crossing is accurate to well below `1e-9` day; the former `1e-7` day
 bisection remains only as a fallback for invalid derivatives. The dasha
-row's `0.43 h` tolerance reflects hosted year-mode/seed behavior, not solver
-error.
+row's residual difference is a convention/algorithm difference: the
+Python service uses a nominal year for sub-period boundaries, and the
+hosted Rust service additionally clips starts to birth and emits dates
+only. It is not solver error.
 
 ## Endpoint matrix (2026-12-12)
 
