@@ -2128,7 +2128,7 @@
     "/api/v1/ext/vratha/observances": {
       "post": {
         "summary": "Vratha observances",
-        "description": "Rule-based festival observances for the date (the Delhi Jan-1990 oracle set has 17 names).",
+        "description": "Rule-based festival observances for the date (the Jan-1990 oracle set has 17 names).",
         "tags": [
           "extension"
         ],

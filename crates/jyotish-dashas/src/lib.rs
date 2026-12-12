@@ -80,7 +80,7 @@
 //!   the default returns one *true* sidereal year bracketing birth
 //!   (`drik.py:4917-4925` -> `true_sidereal_year`, `drik.py:4592-4599`:
 //!   next minus previous sidereal Aries entry around birth; ~365.2585 d
-//!   for Delhi). Depth 1 emits `md_years = (md_end−md_start)/year_duration`
+//!   for Ujjain). Depth 1 emits `md_years = (md_end−md_start)/year_duration`
 //!   (`vimsottari.py:324`), depths 2-3 emit
 //!   `(child_end−child_start)/year_duration` via
 //!   `_emit_children_from_starts` (`vimsottari.py:305-309`), but depths
@@ -116,10 +116,10 @@
 //!   5104-5114,5204-5209`). Emitted durations divide by the mode year
 //!   (`vimsottari.py:235-240,308,324`); Python's
 //!   `dhasa_year_duration(SAVANA_YEAR)` is sunrise(jd+360) minus
-//!   sunrise(jd) (359.998796 at Delhi-1990), not exactly 360. The
+//!   sunrise(jd) (359.998796 at Ujjain-1990), not exactly 360. The
 //!   `Ephemeris` trait has no sunrise query, so Rust uses
 //!   `const.savana_year = 360`; starts are exact and duration fields
-//!   differ by ~6.7e-5 years on the Delhi oracle sample.
+//!   differ by ~6.7e-5 years on the Ujjain oracle sample.
 //! * [`DashaYearMode::Tropical`] mirrors `MEAN_TROPICAL_YEAR`
 //!   (`const.tropical_year = 365.242190`, `drik.py:4923,5047-5050,
 //!   5198-5199`), and [`DashaYearMode::MeanSidereal`] /
@@ -145,7 +145,7 @@
 //! emitted row therefore starts before birth and carries the *full*
 //! mahadasha duration (`md_years = (md_end - md_start) / year_duration`
 //! in `get_dhasa_bhukthi`), not the remaining balance — verified against
-//! `parity/vimshottari_vectors.json` (Delhi first MD starts 1989-11-06,
+//! `parity/vimshottari_vectors.json` (Ujjain first MD starts 1989-11-06,
 //! before the 1990-01-01 birth) and by running the oracle directly. The
 //! remaining balance is reported separately in [`VimshottariBalance`]
 //! (`balance_years = period * (1 - fraction_elapsed)`,
@@ -180,7 +180,7 @@
 //! rows three times (verified against the oracle: depth-1 tribhagi
 //! returns 27 rows, the 9-row cycle duplicated verbatim; emitted
 //! durations sum to ~40 years per cycle — 119.9993 over all three
-//! duplicated cycles for Delhi, the small deficit being the true-Sun
+//! duplicated cycles for Ujjain, the small deficit being the true-Sun
 //! arc effect on the resolved-year ratios). This
 //! duplication is an oracle quirk preserved for parity; consumers
 //! wanting one clean tribhagi cycle should take the first 9 rows (or
@@ -1284,16 +1284,16 @@ mod tests {
     /// assertions from the mean-branch port remain valid — while the
     /// *code paths* exercised are the real solcross paths. The stub is
     /// NOT the oracle's true Sun: with the real ephemeris the same code
-    /// yields seasonal-arc dates (e.g. Delhi balance `(17,10,5)`, first
+    /// yields seasonal-arc dates (e.g. Ujjain balance `(17,10,5)`, first
     /// MD 1989-11-06T23:42) that no linear stub can reproduce; here the
-    /// linear-stub balance triple is `(17,10,4)` (see Delhi test).
+    /// linear-stub balance triple is `(17,10,4)` (see Ujjain test).
     struct StubEphemeris {
         moon_lon: f64,
         sun_anchor_lon: f64,
         sun_anchor_jd: f64,
     }
     impl StubEphemeris {
-        /// Moon fixed; Sun anchored at the real Delhi-1990 sidereal Sun
+        /// Moon fixed; Sun anchored at the real Ujjain-1990 sidereal Sun
         /// longitude 256.889783 at `JD_UT`.
         fn new(moon_lon: f64) -> Self {
             StubEphemeris {
@@ -1322,12 +1322,12 @@ mod tests {
         }
     }
 
-    /// Delhi-1990: 01/01/1990 12:34 +5:30.
+    /// Ujjain-1990: 01/01/1990 12:34 +5:30.
     const JD_UT: f64 = 2447892.794444; // == 2447892.7944444446 truncated
     const TZ: f64 = 5.5;
     const MOON_LON: f64 = 306.782481;
 
-    fn delhi(depth: u32, tribhagi: bool) -> (VimshottariBalance, Vec<DashaRow>) {
+    fn ujjain(depth: u32, tribhagi: bool) -> (VimshottariBalance, Vec<DashaRow>) {
         vimshottari_rows(&StubEphemeris::new(MOON_LON), JD_UT, TZ, depth, tribhagi).unwrap()
     }
 
@@ -1371,13 +1371,13 @@ mod tests {
             1e-9,
             "tuple->jd midnight",
         );
-        // Delhi birth: jd_local 2447893.023611111 -> (1990,1,1,12.566667)
+        // Ujjain birth: jd_local 2447893.023611111 -> (1990,1,1,12.566667)
         let t = jd_local_to_tuple(2447893.023611111);
-        assert_tuple_close(t, (1990, 1, 1), 12.566667, 1e-4, "delhi jd_local");
+        assert_tuple_close(t, (1990, 1, 1), 12.566667, 1e-4, "ujjain jd_local");
         // Same via jd_ut + tz helper, and via jd_ut_to_local_tuple on the
         // truncated JD_UT used in the stub tests (fh off by ~1.1e-5 h).
         let t2 = jd_ut_to_local_tuple(JD_UT, TZ);
-        assert_tuple_close(t2, (1990, 1, 1), 12.566667, 1e-4, "delhi jd_ut+tz");
+        assert_tuple_close(t2, (1990, 1, 1), 12.566667, 1e-4, "ujjain jd_ut+tz");
         // Round-trip through both converters.
         for jd in [2447835.9160155714, 2451604.270139, 2461040.822917] {
             let back = tuple_to_jd_local(jd_local_to_tuple(jd));
@@ -1386,10 +1386,10 @@ mod tests {
     }
 
     #[test]
-    fn delhi_seed_balance_and_first_mahadasha() {
+    fn ujjain_seed_balance_and_first_mahadasha() {
         // Moon 306.782481 -> nakshatra 23 Shatabhisha, lord Rahu (18 y).
         assert_eq!(jyotish_core::nakshatra_pada(MOON_LON), (23, 1));
-        let (balance, rows) = delhi(1, false);
+        let (balance, rows) = ujjain(1, false);
 
         assert_eq!(balance.lord, "Rahu");
         assert_eq!(balance.nakshatra_idx_0based, 23);
@@ -1486,7 +1486,7 @@ mod tests {
         // (moon_lon, 0-based nakshatra, first MD lord) for the 8 samples
         // in parity/panchanga_vectors.json, cross-checked against the
         // first-MD lords in parity/vimshottari_vectors.json
-        // (Delhi Rahu, Mumbai Venus, NewYork Jupiter, London Saturn,
+        // (Ujjain Rahu, Mumbai Venus, NewYork Jupiter, London Saturn,
         // Sydney Sun, Jaipur Venus, Reykjavik Saturn, Tokyo Moon).
         let samples: [(f64, usize, &str); 8] = [
             (306.782481, 23, "Rahu"),
@@ -1522,7 +1522,7 @@ mod tests {
 
     #[test]
     fn depth2_antardashas_nine_per_mahadasha() {
-        let (_balance, rows) = delhi(2, false);
+        let (_balance, rows) = ujjain(2, false);
         assert_eq!(rows.len(), 81);
         assert!(rows.iter().all(|r| r.lords.len() == 2));
         // First MD's antardashas: Rahu,Rahu then forward adhipati order.
@@ -1566,7 +1566,7 @@ mod tests {
     fn tribhagi_scales_and_repeats_cycle_verbatim() {
         // Python tribhagi: years/3 rounded to 6dp, H=40, and the outer
         // loop repeats the same 9 MD items 3 times (`_dhasa_cycles=3`).
-        let (balance, rows) = delhi(1, true);
+        let (balance, rows) = ujjain(1, true);
         assert_eq!(rows.len(), 27);
         assert_eq!(balance.lord, "Rahu");
         // Balance uses the scaled period: 6 * (1 - fraction).
@@ -1607,7 +1607,7 @@ mod tests {
         );
 
         // Depth 2 tribhagi: 3 cycles x 81 rows.
-        let (_b2, rows2) = delhi(2, true);
+        let (_b2, rows2) = ujjain(2, true);
         assert_eq!(rows2.len(), 243);
         assert_eq!(rows2[0].lords, ["Rahu", "Rahu"]);
         assert_close(
@@ -1620,7 +1620,7 @@ mod tests {
 
     #[test]
     fn pivot_depth3_nesting_and_ends() {
-        let (_balance, rows) = delhi(3, false);
+        let (_balance, rows) = ujjain(3, false);
         assert_eq!(rows.len(), 729);
         let pivot = pivot_periods(&rows, 3);
         assert_eq!(pivot.len(), 9);
@@ -1673,7 +1673,7 @@ mod tests {
         );
 
         // Depth-1 pivot: 9 leaf MD nodes, no children.
-        let (_b1, rows1) = delhi(1, false);
+        let (_b1, rows1) = ujjain(1, false);
         let pivot1 = pivot_periods(&rows1, 1);
         assert_eq!(pivot1.len(), 9);
         assert!(pivot1
@@ -1949,7 +1949,7 @@ mod tests {
     }
 
     /// Real-ephemeris sanity (opt-in): with the Swiss backend the same
-    /// solcross code path must reproduce the oracle's Delhi vectors —
+    /// solcross code path must reproduce the oracle's Ujjain vectors —
     /// first MD start 1989-11-06T23:42 (NOT the linear-stub/mean-branch
     /// 1989-11-05), balance triple (17,10,5). Requires the PyJHora .se1
     /// directory via env var, e.g.
@@ -1957,7 +1957,7 @@ mod tests {
     /// Run with: `cargo test -p jyotish-core -- --ignored --nocapture`.
     #[test]
     #[ignore = "requires JHORA_EPHE_DIR pointing at PyJHora .se1 files"]
-    fn real_ephemeris_delhi_matches_oracle_vectors() {
+    fn real_ephemeris_ujjain_matches_oracle_vectors() {
         let Ok(ephe_dir) = std::env::var("JHORA_EPHE_DIR") else {
             eprintln!("skipping: JHORA_EPHE_DIR not set");
             return;
@@ -1968,7 +1968,7 @@ mod tests {
         );
         let (balance, rows) = vimshottari_rows(&eph, 2447892.7944444446, 5.5, 1, false).unwrap();
         eprintln!(
-            "Delhi first MD {} start {:?} duration {:?}; balance {:?} years, balance_ymd {:?}, balance_date {:?}",
+            "Ujjain first MD {} start {:?} duration {:?}; balance {:?} years, balance_ymd {:?}, balance_date {:?}",
             rows[0].lords[0],
             rows[0].start,
             rows[0].duration_years,
@@ -2024,7 +2024,7 @@ mod tests {
             jyotish_ephem::AyanamsaMode::Lahiri,
             ephe_dir,
         );
-        // Delhi-1990 01/01 12:34 +5:30, the standard parity sample.
+        // Ujjain-1990 01/01 12:34 +5:30, the standard parity sample.
         let jd_ut = 2447892.7944444446_f64;
         let tz = 5.5_f64;
 
@@ -2070,7 +2070,7 @@ import app.service as service
 from jhora import const
 
 birth = {"date": "01/01/1990", "time": "12:34:00", "lat": 28.6139,
-         "lon": 77.209, "timezone_offset_hours": 5.5, "city": "Delhi"}
+         "lon": 77.209, "timezone_offset_hours": 5.5, "city": "Ujjain"}
 profile = {"ayanamsa": "Lahiri", "node_type": "Mean",
            "house_system": "WholeSign", "dasha_year": "Sidereal365.256363004"}
 mode = sys.argv[1]
@@ -2181,7 +2181,7 @@ for tag, rows in (("VIM", vrows), ("ASHT", arows)):
 
     #[test]
     fn depth6_row_counts_and_lord_chain() {
-        let (_b, rows) = delhi(6, false);
+        let (_b, rows) = ujjain(6, false);
         assert_eq!(rows.len(), 9_usize.pow(6));
         assert_eq!(rows[0].lords.len(), 6);
         assert!(rows[0].lords.iter().all(|l| l == "Rahu"));

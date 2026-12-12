@@ -15,6 +15,8 @@
 //!   (chart/full 20/min, etc.; default `true`). `false`/`0`/`off`
 //!   applies only `RATE_LIMIT_PER_MIN` to every route, for
 //!   self-hosted deployments and load tests.
+//! * `LOG_REQUESTS` — `true` emits one access-log line per request to
+//!   stderr (method, path, status, elapsed ms). Off by default.
 //! * `API_KEYS` — comma list of accepted `x-api-key` values; when
 //!   non-empty the API-key gate is on (non-exempt routes require a
 //!   valid header, 401 otherwise; exempt: `/` and
@@ -46,6 +48,8 @@ pub struct Config {
     /// for self-hosted deployments that want only the flat
     /// `RATE_LIMIT_PER_MIN` limit on every route.
     pub rate_limit_tiers: bool,
+    /// Emit one access-log line per request to stderr (`LOG_REQUESTS=true`).
+    pub log_requests: bool,
     /// API-key gate enabled (see [`parse_api_keys`]).
     pub api_key_gate: bool,
     /// Accepted `x-api-key` values when the gate is enabled (empty +
@@ -141,12 +145,16 @@ impl Config {
         let trusted_proxy = std::env::var("TRUSTED_PROXY")
             .map(|v| v.trim().eq_ignore_ascii_case("true"))
             .unwrap_or(false);
+        let log_requests = std::env::var("LOG_REQUESTS")
+            .map(|v| v.trim().eq_ignore_ascii_case("true"))
+            .unwrap_or(false);
         Config {
             port,
             ephe_path,
             samples_dir,
             rate_limit_per_min,
             rate_limit_tiers,
+            log_requests,
             api_key_gate,
             api_keys,
             trusted_proxy,
@@ -161,6 +169,7 @@ impl Config {
             samples_dir: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("samples"),
             rate_limit_per_min: 120,
             rate_limit_tiers: true,
+            log_requests: false,
             api_key_gate: false,
             api_keys: Vec::new(),
             trusted_proxy: false,

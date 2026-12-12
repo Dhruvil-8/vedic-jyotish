@@ -2,9 +2,9 @@
   "birth_data": {
     "date": "01/01/1990",
     "time": "12:34",
-    "city": "Delhi",
-    "lat": 28.6139,
-    "lon": 77.209,
+    "city": "Ujjain",
+    "lat": 23.1885131,
+    "lon": 75.7716562,
     "timezone_offset_hours": 5.5
   },
   "profile": {

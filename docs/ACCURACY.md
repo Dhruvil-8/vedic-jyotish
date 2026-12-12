@@ -26,11 +26,11 @@ and the commands to reproduce the checks. It complements
 |---|---|
 | Planet longitudes | <= 6e-6 deg vs pyswisseph with `.se1` files |
 | Lunar nodes (mean/true) | exact; 0.000000 deg at 6 dp |
-| Ascendant | Lahiri `355.888558` (identical to hosted); Raman identical; apparent helper <= 0.0005 deg |
+| Ascendant | Lahiri `352.827653` (identical to hosted at Ujjain); Raman identical; apparent helper <= 0.0005 deg |
 | Houses | `swe_houses_ex` 0.000000 deg at 6 dp (Placidus and Koch verified) |
-| Divisional charts D2-D60 | 19/19 varga Lagna signs exact on Delhi, Mumbai, Sydney |
+| Divisional charts D2-D60 | 19/19 varga Lagna signs exact on Ujjain, Mumbai, Sydney |
 | Arudhas, varnada, special lagnas | D1 arudhas 12/12 exact; V1-V12 exact; extended lagnas sign-exact (rate-amplified sunrise family <= 0.05 deg) |
-| Ashtakavarga | BAV/SAV exact; SAV total 337 on the Delhi sample; reverse/consolidate/Rules A-F: 40/40 checksums exact |
+| Ashtakavarga | BAV/SAV exact; SAV total 337 on the Ujjain sample; reverse/consolidate/Rules A-F: 40/40 checksums exact |
 | Shadbala and strengths | components <= 0.02; Bhava <= 0.02; Vimshopaka 0.000000 vs the live service |
 | Vimshottari and graha dashas | lord sequences exact; start differences <= 0.43 h (most <= 0.01 h); depth 2-3 verified |
 | Rasi dashas (27 systems) | sequences exact; Varnada/Chakra starts <= 0.0083 h |
@@ -41,12 +41,11 @@ and the commands to reproduce the checks. It complements
 | Yogas | 283/284 message keys; catalogue 18/18 births exact; explicit variants 3,660/3,660 cases |
 | Compatibility | exhaustive 11,664 pairs byte-identical to the oracle |
 | Tajaka | pravesh 0.0 s vs solcross truth; lagna <= 0.00024 deg; sahams <= 0.00046 deg |
-| Eclipses | contacts ~1e-9 day; Delhi-local solar visibility correct |
+| Eclipses | contacts ~1e-9 day; local solar visibility correct |
 | Vratha, Pancha Pakshi, Surya Siddhanta, Khanda | festival and 17-name sets exact; boundaries <= 0.016 min; Siddhanta values exact |
 
-Representative API values: Delhi `chart/full` ascendant `355.888558`, Moon
-`6.782481` (hosted `6.782518`), SAV `337`; North compatibility `24.5/36`
-exact.
+Representative API values: Ujjain `chart/full` ascendant `352.827653`, Moon
+`306.782481`, SAV `337`; North compatibility `24.5/36` exact.
 
 Solar-crossing boundaries (Vimshottari/graha dashas, annual and Tajaka
 charts, the true-sidereal year) are solved with a mean-motion seed plus a
@@ -61,7 +60,7 @@ error.
 `parity/endpoint_matrix.json`: **27 pass, 7 documented divergences, 0 stubs,
 9 extension checks, 0 failures** (43 rows).
 
-Highlight: `GET /search_city` now passes (`Delhi`, `timezone_offset_hours 5.5`),
+Highlight: `GET /search_city` now passes (`timezone_offset_hours 5.5`),
 `chart/sphutas` moved from divergence to pass after the exact-Swiss tier was
 adopted (max diff 0.000264 deg), and MCP advertises 44 tools (14 hosted-shape
 + 3 hosted add-ons + 27 extensions) on both transports.

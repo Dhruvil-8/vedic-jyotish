@@ -2,36 +2,37 @@
 
 Status: VERIFIED (independent verification accepted; see section 3).
 This document summarizes, with
-line-level traceability, what the Lean spec in `lean/LeanSpec.lean`
+theorem-level traceability, what the Lean spec in `lean/LeanSpec.lean`
 machine-checks about the PyJHora-to-Rust port arithmetic core, what it
 deliberately does not cover, and how the uncovered classes are covered
 instead (parity oracle tests). It is an evidence summary for the owner
 gate "full Lean verification before publishing", with the boundary of
 "full" stated explicitly in section 5.
 
-Artifact under discussion: `lean/LeanSpec.lean` (2575 lines at time of
-writing; 153 theorems and 124 definitions by `grep -c '^theorem'` /
+Artifact under discussion: `lean/LeanSpec.lean` (2768 lines at time of
+writing; 170 theorems and 128 definitions by `grep -c '^theorem'` /
 `grep -c '^def '`), built with the pinned toolchain
 `leanprover/lean4:v4.36.0` (`lean/lean-toolchain`), core-only library
 (`lean/lakefile.lean` declares no dependencies; only Lean core tactics
 such as `omega`, `decide`, `simp`, and `by_cases` are used).
 
-## 1. Scope summary (per expansion round, with line ranges)
+## 1. Scope summary (per expansion round)
 
 Round labels follow the expansion-task sequence that produced the file.
 "Cumulative" is the theorem count after that round.
 
-| Round | LeanSpec lines | Theorems added (cumulative) | Defs added | Coverage |
-|---|---|---|---|---|
-| Base | 1-80 | 5 (5) | 6 | Milli-degree partition core: `circleMilli`, `padaIdx`, `nakIdx`, `padaNum`, `nakIdxDirect`, `navamsaStart`; theorems `padaIdx_lt`, `nakIdx_lt`, `padaNum_bounds`, `nakIdx_eq_direct` (108-partition equals 27-partition on every longitude), `navamsaStart_lt`; Delhi concrete examples (Moon 306782 -> nakshatra 23 pada 1; Lagna 355889 -> nakshatra 26 pada 3). |
-| Round 1 | 81-214 | 8 (13) | 8 | `segIdx` segment index with `segIdx_lt_factor`; first varga sign functions `d2Sign` (Hora), `d3Sign` (Drekkana, via `d3Offset`), `d9Sign` (Navamsa, reusing `navamsaStart`), `d10Sign` (Dasamsa), `d30SignOdd`/`d30SignEven` (Trimsamsa); each `< 12` range theorem; Delhi decides. |
-| Round 2 | 215-554 | 30 (43) | 30 | Remaining varga factors, completing all 19 factors D2-D60: `d4Sign` (offsets [0,3,6,9]), `d5Sign` (absolute odd/even sequence tables, no start addition, via `d5Odd`/`d5Even`), `d6Sign`, `d7Sign`, `d8Sign`, `d11Sign` (anti-zodiacal `(12 - sign % 12) % 12`), `d12Sign`, `d16Sign`, `d20Sign`, `d24Sign`, `d27Sign` (element table 0,3,6,9 - verified different from D9), `d40Sign`, `d45Sign`, `d60Sign`; start-sign and final-sign `< 12` theorems for each; Lagna/Sun decides cross-checked against the Python `serializers.varga_sign` oracle. |
-| Round 3 | 555-780 | 14 (57) | 11 | Vimshottari seed: `lordPosOfNak` (nak % 9, nine-lord cycle incl. Mercury 17y), `lordIdOfPos`, `lordIdOfNak`, `nextLordPos`, `mdYearsMilli` table, `nakStartMilli`/`nakEndMilli`, `remainingMilli`/`elapsedMilli`, `balanceMilliYears` (floored milli-years); theorems: lord/id/next bounds (< 9), period bound, cycle sum = 120000, `moon_in_nak_span`, `remainingMilli_mul27_le`, `elapsedMilli_mul27_le`, `balanceMilliYears_le`, `balanceMilliYears_nonneg`; tribhagi: `tribhagiBalanceMilliYears` (exact-third basis), `tribhagiBalanceMilliYears_mul_three_le`, `tribhagiBalanceMilliYears_relates`, `tribhagiCycleSumMilli` = 40000. |
-| Round 4 | 781-999 | 9 (66) | 5 | Generalized Vimshottari seed: `lordPosOfNakSeed` (euclidean `(nak - seedStar + 3) mod 9` in truncation-safe Nat form), `lordPosOfNakSeed_lt_9`, `lordPosOfNakSeed_default` (agreement with `lordPosOfNak` at seedStar = 3 for all nak), `lordPosOfNakSeed_eq_add30` (truncated form under `seedStar <= nak + 30`), `lordIdOfNakSeed` + bound. Tribhagi micro-rounding: `tribPeriodMicro`, `tribPeriodMicro_close` (error at most 1 micro-year unit), `tribhagiBalanceMicroYears`, `tribhagiBalanceMicroYears_relates` (within 1001 micro-units of one third of the milli balance). Depth-2 ratios: `subPeriodMilliYears` (parent*child/120000 floored), `subPeriodMilliYears_le_parent`, `subPeriodMilliYears_sum_le`, `subPeriodMilliYears_sum_ge` (floor-loss bound +8). |
-| Round 5 | 1000-1423 | 17 (83) | 16 | Yogini (lines 1000-1102; 7 theorems): `yoginiLordPos` (`(nak + 3) % 8`, proved equivalent to the explicit star lists), `yoginiLordId`, `yoginiMdYearsMilli` (1..8y, sum 36000), `yoginiNextLordPos`, `yoginiBalanceMilliYears` + bound/nonneg. Ashtottari (lines 1103-1390; 10 theorems): segment-partition defs `ashtottariLordPos` (cumulative thresholds), `ashtottariLordId`, `ashtottariMdYearsMilli` (sum 108000), `ashtottariNextLordPos`, `ashtottariStartIdx`, `ashtottariSegCount` (+ sum = 27), `ashtottariSegStartMilli`, `ashtottariSegEndMilli`, `ashtottariMoonLinear` (wrap +360000), `ashtottariRemainingMilli`, `ashtottariBalanceMilliYears` (segment fraction), `ashtottariRemaining_bound` (segment containment), balance bound/nonneg. |
-| Round 6 | 1424-1951 | 35 (118) | 25 | Generated-mapping clones, five systems (7 theorems + 5 defs each): Shodasottari (116y, generated seed star 8), Dwadasottari (112y, seed star 27, reverse walk), Panchottari (105y, seed star 17), Chathuraaseethi Sama (84y, seed star 15), Shastihayani (60y, block mapping counts 3,4,3,4,3,4,3,4). Per system: affine (or block-threshold) `LordPos`, `LordId` table, `MdYearsMilli` table, cycle-sum decide, `NextLordPos`, `BalanceMilliYears`, balance <= period + nonneg. |
-| Round 7 | 1952-2260 | 21 (139) | 15 | Deferred generated clones, three systems (7 theorems + 5 defs each): Sataatbika (100y, seed star 27), Dwisatpathi (72y, seed star 19), Shattrimsa Sama (36y, Yogini cycle with generated mapping seed star 22, non-Sun seed lord Moon). Same per-system pattern as round 6. |
-| Round 8 | 2261-2575 | 14 (153) | 8 | Generalized seed-star rotations: `lordPosOfNakSeedGen`/`...Rev` (euclidean walk forms mirroring Rust `generated_seed_lord`, bounds + 7 default-agreement theorems for the clone families), Ashtottari and Shastihayani Python `%28` segment-rotation forms (`ashtottariLordPosSeed`, `shastihayaniLordPosSeed`, bounds + default agreements). Defaults remain fully balance-verified by rounds 3-7. |
+| Round | Theorems added (cumulative) | Defs added | Coverage |
+|---|---|---|---|
+| Base | 5 (5) | 6 | Milli-degree partition core: `circleMilli`, `padaIdx`, `nakIdx`, `padaNum`, `nakIdxDirect`, `navamsaStart`; theorems `padaIdx_lt`, `nakIdx_lt`, `padaNum_bounds`, `nakIdx_eq_direct` (108-partition equals 27-partition on every longitude), `navamsaStart_lt`; Ujjain concrete examples (Moon 306782 -> nakshatra 23 pada 1; Lagna 352828 -> nakshatra 26 pada 2). |
+| Round 1 | 8 (13) | 8 | `segIdx` segment index with `segIdx_lt_factor`; first varga sign functions `d2Sign` (Hora), `d3Sign` (Drekkana, via `d3Offset`), `d9Sign` (Navamsa, reusing `navamsaStart`), `d10Sign` (Dasamsa), `d30SignOdd`/`d30SignEven` (Trimsamsa); each `< 12` range theorem; Ujjain decides. |
+| Round 2 | 30 (43) | 30 | Remaining varga factors, completing all 19 factors D2-D60: `d4Sign` (offsets [0,3,6,9]), `d5Sign` (absolute odd/even sequence tables, no start addition, via `d5Odd`/`d5Even`), `d6Sign`, `d7Sign`, `d8Sign`, `d11Sign` (anti-zodiacal `(12 - sign % 12) % 12`), `d12Sign`, `d16Sign`, `d20Sign`, `d24Sign`, `d27Sign` (element table 0,3,6,9 - verified different from D9), `d40Sign`, `d45Sign`, `d60Sign`; start-sign and final-sign `< 12` theorems for each; Lagna/Sun decides cross-checked against the Python `serializers.varga_sign` oracle. |
+| Round 3 | 14 (57) | 11 | Vimshottari seed: `lordPosOfNak` (nak % 9, nine-lord cycle incl. Mercury 17y), `lordIdOfPos`, `lordIdOfNak`, `nextLordPos`, `mdYearsMilli` table, `nakStartMilli`/`nakEndMilli`, `remainingMilli`/`elapsedMilli`, `balanceMilliYears` (floored milli-years); theorems: lord/id/next bounds (< 9), period bound, cycle sum = 120000, `moon_in_nak_span`, `remainingMilli_mul27_le`, `elapsedMilli_mul27_le`, `balanceMilliYears_le`, `balanceMilliYears_nonneg`; tribhagi: `tribhagiBalanceMilliYears` (exact-third basis), `tribhagiBalanceMilliYears_mul_three_le`, `tribhagiBalanceMilliYears_relates`, `tribhagiCycleSumMilli` = 40000. |
+| Round 4 | 9 (66) | 5 | Generalized Vimshottari seed: `lordPosOfNakSeed` (euclidean `(nak - seedStar + 3) mod 9` in truncation-safe Nat form), `lordPosOfNakSeed_lt_9`, `lordPosOfNakSeed_default` (agreement with `lordPosOfNak` at seedStar = 3 for all nak), `lordPosOfNakSeed_eq_add30` (truncated form under `seedStar <= nak + 30`), `lordIdOfNakSeed` + bound. Tribhagi micro-rounding: `tribPeriodMicro`, `tribPeriodMicro_close` (error at most 1 micro-year unit), `tribhagiBalanceMicroYears`, `tribhagiBalanceMicroYears_relates` (within 1001 micro-units of one third of the milli balance). Depth-2 ratios: `subPeriodMilliYears` (parent*child/120000 floored), `subPeriodMilliYears_le_parent`, `subPeriodMilliYears_sum_le`, `subPeriodMilliYears_sum_ge` (floor-loss bound +8). |
+| Round 5 | 17 (83) | 16 | Yogini (7 theorems): `yoginiLordPos` (`(nak + 3) % 8`, proved equivalent to the explicit star lists), `yoginiLordId`, `yoginiMdYearsMilli` (1..8y, sum 36000), `yoginiNextLordPos`, `yoginiBalanceMilliYears` + bound/nonneg. Ashtottari (10 theorems): segment-partition defs `ashtottariLordPos` (cumulative thresholds), `ashtottariLordId`, `ashtottariMdYearsMilli` (sum 108000), `ashtottariNextLordPos`, `ashtottariStartIdx`, `ashtottariSegCount` (+ sum = 27), `ashtottariSegStartMilli`, `ashtottariSegEndMilli`, `ashtottariMoonLinear` (wrap +360000), `ashtottariRemainingMilli`, `ashtottariBalanceMilliYears` (segment fraction), `ashtottariRemaining_bound` (segment containment), balance bound/nonneg. |
+| Round 6 | 35 (118) | 25 | Generated-mapping clones, five systems (7 theorems + 5 defs each): Shodasottari (116y, generated seed star 8), Dwadasottari (112y, seed star 27, reverse walk), Panchottari (105y, seed star 17), Chathuraaseethi Sama (84y, seed star 15), Shastihayani (60y, block mapping counts 3,4,3,4,3,4,3,4). Per system: affine (or block-threshold) `LordPos`, `LordId` table, `MdYearsMilli` table, cycle-sum decide, `NextLordPos`, `BalanceMilliYears`, balance <= period + nonneg. |
+| Round 7 | 21 (139) | 15 | Deferred generated clones, three systems (7 theorems + 5 defs each): Sataatbika (100y, seed star 27), Dwisatpathi (72y, seed star 19), Shattrimsa Sama (36y, Yogini cycle with generated mapping seed star 22, non-Sun seed lord Moon). Same per-system pattern as round 6. |
+| Round 8 | 14 (153) | 8 | Generalized seed-star rotations: `lordPosOfNakSeedGen`/`...Rev` (euclidean walk forms mirroring Rust `generated_seed_lord`, bounds + 7 default-agreement theorems for the clone families), Ashtottari and Shastihayani Python `%28` segment-rotation forms (`ashtottariLordPosSeed`, `shastihayaniLordPosSeed`, bounds + default agreements). Defaults remain fully balance-verified by rounds 3-7. |
+| Round 9 | 17 (170) | 4 | Structural partition additions: `padaIdx_mono`, exact half-open band iff (`padaIdx_bounds_of_eq` / `padaIdx_eq_iff_bounds`); exact tithi/yoga/karana bands and soundness (`div_band`, `div_band_sound`, `tithiIdx_band`, `tithiIdx_eq_of_band`, `yogaIdx_band`, `yogaIdx_eq_of_band`, `karanaIdx_band`, `karanaIdx_eq_of_band`); modulo-12 injection and D9 segment injectivity (`add_mod12_inj`, `d9Sign_seg_inj`). Ujjain reference examples. |
 
 Total varga coverage: all 19 factors D2, D3, D4, D5, D6, D7, D8, D9,
 D10, D11, D12, D16, D20, D24, D27, D30, D40, D45, D60 (sign `< 12`
@@ -75,12 +76,12 @@ Dwisatpathi, Shattrimsa Sama.
   `parent * (child / 120)`; sum bounds (at most parent, at least
   parent - 8) are proved.
 - Concrete checks: every round asserts `decide` examples for the
-  Delhi chart (Moon 306782, Lagna 355889, Sun 256890 milli-degrees)
+  Ujjain chart (Moon 306782, Lagna 352828, Sun 256890 milli-degrees)
   and at least one additional oracle-matched longitude per system,
   cross-checked by read-only Python 3.11 oracle replication (f64
   fraction arithmetic from the Python const tables, and where
   applicable the generated parity vectors, e.g.
-  `parity/vimshottari_vectors.json` Delhi `balance_raw [17,10,5]`).
+  `parity/vimshottari_vectors.json` Ujjain `balance_raw [17,10,5]`).
   Values are only asserted where f64 floor and Nat floor matched.
 - Proof discipline: core-only tactics. `split_ifs` does not exist in
   core-only Lean v4.36.0; if-based range theorems use the
@@ -125,17 +126,18 @@ Sources mirrored (every definition traces to one of these):
 Status: VERIFIED.
 - Writer-verified: every round above was built green by the writing
   agent in-session before being reported.
-- Independently verified: the final state (153 theorems / 124
-  definitions / 2575 lines) was re-checked by an independent verifier
-  against the Rust sources and the Python oracle: `lake build` green
-  with all `#eval` outputs reproduced, zero `sorry`/`admit`/
-  `native_decide`/`axiom`, and congruence spot-checks with zero
-  mismatches (Dwadasottari reverse walk, Shastihayani block thresholds,
-  Shattrimsa Moon-seed mapping, Ashtottari `%28` rotations across seven
-  seeds, plus the Delhi balances). Two documentation-level notes were
-  raised and are recorded in section 3 (a rotation-count wording nuance
-  and one endpoint-derived balance not re-derived from pivoted period
-  ends); neither affects soundness.
+- Independently verified: the 153-theorem round-1..8 state was
+  re-checked by an independent verifier against the Rust sources and the
+  Python oracle: `lake build` green with all `#eval` outputs reproduced,
+  zero `sorry`/`admit`/`native_decide`/`axiom`, and congruence spot-checks
+  with zero mismatches (Dwadasottari reverse walk, Shastihayani block
+  thresholds, Shattrimsa Moon-seed mapping, Ashtottari `%28` rotations
+  across seven seeds, plus the Ujjain balances). Two documentation-level
+  notes were raised and are recorded in section 3 (a rotation-count
+  wording nuance and one endpoint-derived balance not re-derived from
+  pivoted period ends); neither affects soundness. The current
+  170-theorem state adds the structural partition theorems and builds
+  green with no `sorry`.
 - This file is the verification summary of record.
 
 ## 4. Explicit NON-coverage (final list)
@@ -195,7 +197,7 @@ harnesses in `parity/` (Python-oracle-generated vectors checked
 against Rust: `check_vimshottari.py`, `check_graha_dashas.py`,
 `check_vectors.py`, `check_chart.py`, `check_ephem.py`, and the
 `gen_*.py` vector generators), plus Rust unit tests in the dashas
-crate (e.g. `delhi_seed_balance_and_first_mahadasha`).
+crate (e.g. `ujjain_seed_balance_and_first_mahadasha`).
 
 Pre-publish checklist (re-run at current HEAD):
 
@@ -206,13 +208,14 @@ Pre-publish checklist (re-run at current HEAD):
 - [ ] Sorry scan clean (expect no matches):
       `Select-String -Path lean\LeanSpec.lean -Pattern 'sorry|admit|axiom'`
       (or ripgrep equivalent from the repository root).
-- [ ] Counts match this document (153 theorems / 124 definitions,
-      2575 lines at time of writing; update both together if
+- [ ] Counts match this document (170 theorems / 128 definitions,
+      2768 lines at time of writing; update both together if
       LeanSpec changes):
       `(Select-String -Path lean\LeanSpec.lean -Pattern '^theorem').Count`
       `(Select-String -Path lean\LeanSpec.lean -Pattern '^def ').Count`
-- [x] Independent re-verification of the current state reported
-      (see section 3; accepted for the final 153-theorem state).
+- [x] Independent re-verification reported for the round-1..8 153-theorem
+      state (see section 3); the current 170-theorem additions are
+      build-verified with no `sorry`.
 - [ ] Parity harnesses for the section-4 classes re-run green
       (`parity/check_vimshottari.py`, `parity/check_graha_dashas.py`,
       and the chart/ephemeris checks), since those classes are

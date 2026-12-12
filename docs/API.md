@@ -42,6 +42,7 @@ bind exits with code 1.
 | `SAMPLES_DIR` | `<crate>/samples` | Directory served by the samples endpoints. |
 | `RATE_LIMIT_PER_MIN` | `120` | Default per-IP rate tier. Values `<= 0` fall back to 120. |
 | `RATE_LIMIT_TIERS` | `true` | Apply the hosted per-path caps below. `false`/`0`/`off` applies only `RATE_LIMIT_PER_MIN` to every route, for self-hosted deployments and load tests. |
+| `LOG_REQUESTS` | unset | `true` emits one stderr access-log line per request (method, path, status, elapsed ms). |
 | `API_KEYS` | unset | Comma-separated API keys. A non-empty value enables the API-key gate and takes precedence over the `REQUIRE_API_KEY` + `API_SECRET_KEY` pair. |
 | `REQUIRE_API_KEY` | unset | `true` (case-insensitive) enables the gate using the single `API_SECRET_KEY`. Consulted only when `API_KEYS` is unset or empty. |
 | `API_SECRET_KEY` | empty | Single hosted-parity key. Empty with the gate enabled means fail-closed: no key is valid. |
@@ -52,6 +53,11 @@ bind exits with code 1.
 
 - **Body limit:** 1 MB on all routes.
 - **CORS:** any origin, GET/POST, any headers.
+- **Health probes:** `GET /healthz` is liveness (never touches disk or
+  the ephemeris backend); `GET /readyz` is readiness (503 when an
+  explicitly configured `EPHE_PATH` directory is missing, otherwise
+  reports `files` or `moshier-fallback`). Both are exempt from rate
+  limiting and the API-key gate.
 - **Response compression:** gzip when the client advertises it, at the
   fastest compression level (JSON compresses about 10x with a few
   milliseconds of CPU on a full chart).
@@ -109,9 +115,9 @@ with `isError: true`.
 {
   "date": "01/01/1990",
   "time": "12:34",
-  "city": "Delhi",
-  "lat": 28.6139,
-  "lon": 77.209,
+  "city": "Ujjain",
+  "lat": 23.1885131,
+  "lon": 75.7716562,
   "timezone_offset_hours": 5.5
 }
 ```
@@ -140,8 +146,8 @@ profile is echoed in chart responses with the caller's original spellings.
 
 Chart ascendants are ayanamsa-aware: the service computes the ascendant with
 `swe_houses_ex('P')` under the configured ayanamsa mode, so planets and
-ascendant share one frame. Measured Delhi 1990-01-01: Lahiri ascendant
-`355.888558`, Raman `357.334859`. Endpoints without a hosted profile field
+ascendant share one frame. Measured Ujjain 1990-01-01: Lahiri ascendant
+`352.827653`, Raman `354.273954`. Endpoints without a hosted profile field
 (panchanga, muhurta, eclipse, compatibility) force Lahiri/Mean.
 
 ---
@@ -153,6 +159,8 @@ All chart endpoints take `birth_data` and an optional `profile` unless noted.
 | Method | Path | Request | Response summary |
 |---|---|---|---|
 | GET | `/` | - | `{status, engine, version}` |
+| GET | `/healthz` | - | liveness `{status, version}` |
+| GET | `/readyz` | - | readiness; 503 when a configured ephemeris directory is missing |
 | GET | `/api/v1/capabilities` | - | implemented/planned features, profile support, auth state, extension inventories |
 | POST | `/api/v1/chart/full` | birth_data, profile, optional `modules` | planetary table, ascendant, houses, D2-D60, ashtakavarga, jaimini block (arudhas, varnada, 11 special lagnas, chara_karakas, karakamsa), upagrahas, panchanga summary, Vimshottari timeline, transits |
 | POST | `/api/v1/chart/rasi` | birth_data | rasi chart + arudhas |

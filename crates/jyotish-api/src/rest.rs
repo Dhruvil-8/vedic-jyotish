@@ -27,6 +27,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
+use tower_http::catch_panic::CatchPanicLayer;
 use tower_http::cors::CorsLayer;
 
 use crate::config::{ephemeris_lahiri, Config};
@@ -288,7 +289,7 @@ fn client_ip(headers: &HeaderMap, peer: Option<SocketAddr>, trusted_proxy: bool)
 /// `/docs`, `/openapi.json`, `/redoc`, which have no Rust routes):
 /// exact match or `prefix + "/"` (so `/` exempts only itself).
 fn is_exempt_path(path: &str) -> bool {
-    ["/", "/api/v1/capabilities"]
+    ["/", "/api/v1/capabilities", "/healthz", "/readyz"]
         .iter()
         .any(|p| path == *p || path.starts_with(&format!("{p}/")))
 }
@@ -350,6 +351,44 @@ async fn rate_limit_mw(State(state): State<Arc<AppState>>, req: Request, next: N
         )
             .into_response(),
     }
+}
+
+/// Opt-in access log (`LOG_REQUESTS=true`), one line per request.
+async fn access_log_mw(State(state): State<Arc<AppState>>, req: Request, next: Next) -> Response {
+    if !state.config.log_requests {
+        return next.run(req).await;
+    }
+    let method = req.method().clone();
+    let path = req.uri().path().to_string();
+    let started = Instant::now();
+    let response = next.run(req).await;
+    eprintln!(
+        "{} {} {} {}ms",
+        method,
+        path,
+        response.status().as_u16(),
+        started.elapsed().as_millis()
+    );
+    response
+}
+
+/// Panic isolation: log the panic payload server-side and return the
+/// same sanitized 500 shape as the rest of the API instead of dropping
+/// the connection. The process keeps serving other requests.
+fn panic_response(payload: Box<dyn std::any::Any + Send + 'static>) -> Response {
+    let detail = if let Some(s) = payload.downcast_ref::<&str>() {
+        (*s).to_string()
+    } else if let Some(s) = payload.downcast_ref::<String>() {
+        s.clone()
+    } else {
+        "unknown panic".to_string()
+    };
+    eprintln!("jyotish-api handler panic: {detail}");
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        Json(json!({"detail": "Internal error (Panic)"})),
+    )
+        .into_response()
 }
 
 // ---------------------------------------------------------------------------
@@ -587,9 +626,51 @@ async fn root_h(State(state): State<Arc<AppState>>) -> Json<Value> {
         "engine": "vedic-jyotish (Rust PyJHora-compatible engine)",
         "version": VERSION,
         "rest": "/api/v1/capabilities",
+        "health": "/healthz",
+        "ready": "/readyz",
         "mcp": "/mcp/ (HTTP plain JSON-RPC; see GET /mcp/) and stdio (binary `mcp` argument)",
         "port": state.config.port,
     }))
+}
+
+/// Liveness: the process is up and serving. Never touches the disk or
+/// the ephemeris backend.
+async fn healthz_h() -> Json<Value> {
+    Json(json!({"status": "ok", "version": VERSION}))
+}
+
+/// Readiness: an explicitly configured ephemeris directory must exist;
+/// an unset path is reported as the Moshier fallback (still ready, but
+/// not parity-grade). Avoids a computation on every probe.
+async fn readyz_h(State(state): State<Arc<AppState>>) -> (StatusCode, Json<Value>) {
+    match &state.config.ephe_path {
+        Some(path) if path.is_dir() => (
+            StatusCode::OK,
+            Json(json!({
+                "status": "ready",
+                "ephemeris": "files",
+                "path": path.display().to_string(),
+                "version": VERSION,
+            })),
+        ),
+        Some(path) => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({
+                "status": "not_ready",
+                "reason": "ephemeris directory missing",
+                "path": path.display().to_string(),
+                "version": VERSION,
+            })),
+        ),
+        None => (
+            StatusCode::OK,
+            Json(json!({
+                "status": "ready",
+                "ephemeris": "moshier-fallback",
+                "version": VERSION,
+            })),
+        ),
+    }
 }
 
 fn implemented_entry(key: &str, api: &str, notes: &str) -> Value {
@@ -901,8 +982,10 @@ pub fn build_router(config: Config) -> Router {
         chart_cache: Arc::new(Mutex::new(ChartCache::new())),
         config,
     });
-    Router::new()
+    let router = Router::new()
         .route("/", get(root_h))
+        .route("/healthz", get(healthz_h))
+        .route("/readyz", get(readyz_h))
         .route("/api/v1/capabilities", get(capabilities_h))
         .route("/api/v1/chart/full", post(chart_full_h))
         .route("/api/v1/chart/rasi", post(chart_rasi_h))
@@ -999,7 +1082,10 @@ pub fn build_router(config: Config) -> Router {
         .route("/mcp", post(mcp_post_h))
         .route("/mcp/", get(mcp_get_h).post(mcp_post_h))
         .route("/api/v1/samples", get(samples_h))
-        .route("/api/v1/samples/{name}", get(sample_one_h))
+        .route("/api/v1/samples/{name}", get(sample_one_h));
+    #[cfg(test)]
+    let router = router.route("/__panic", get(panic_test_h));
+    router
         .fallback(not_found_h)
         .layer(DefaultBodyLimit::max(1_000_000))
         .layer(
@@ -1009,6 +1095,10 @@ pub fn build_router(config: Config) -> Router {
                 .allow_headers(tower_http::cors::Any),
         )
         .layer(middleware::from_fn_with_state(state.clone(), rate_limit_mw))
+        // Panic isolation: a handler panic becomes a logged JSON 500
+        // instead of a dropped connection; the process keeps serving.
+        .layer(CatchPanicLayer::custom(panic_response))
+        .layer(middleware::from_fn_with_state(state.clone(), access_log_mw))
         // Outermost layer, like hosted `GZipMiddleware`: compress the
         // final response (including error bodies) when the client
         // advertises gzip and the body is large enough. `Fastest` keeps
@@ -1020,6 +1110,13 @@ pub fn build_router(config: Config) -> Router {
                 .quality(tower_http::compression::CompressionLevel::Fastest),
         )
         .with_state(state)
+}
+
+/// Test-only route used to verify `CatchPanicLayer`; never compiled into
+/// a release binary.
+#[cfg(test)]
+async fn panic_test_h() -> Json<Value> {
+    panic!("intentional panic for CatchPanicLayer test")
 }
 
 pub async fn serve(config: Config) -> Result<(), Box<dyn std::error::Error>> {
@@ -1035,8 +1132,34 @@ pub async fn serve(config: Config) -> Result<(), Box<dyn std::error::Error>> {
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
     )
+    .with_graceful_shutdown(shutdown_signal())
     .await?;
     Ok(())
+}
+
+/// Wait for Ctrl-C or SIGTERM, then stop accepting new connections and
+/// drain in-flight requests. Container runtimes send SIGTERM; Ctrl-C is
+/// for local runs.
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+    #[cfg(unix)]
+    let terminate = async {
+        if let Ok(mut sig) =
+            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        {
+            sig.recv().await;
+        }
+    };
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+
+    tokio::select! {
+        _ = ctrl_c => {},
+        _ = terminate => {},
+    }
+    eprintln!("jyotish-api shutting down (draining in-flight requests)");
 }
 
 #[cfg(test)]
@@ -1057,6 +1180,60 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(resp.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn health_and_readiness_endpoints() {
+        for uri in ["/healthz", "/readyz"] {
+            let resp = test_app()
+                .oneshot(HttpRequest::builder().uri(uri).body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            assert_eq!(resp.status(), StatusCode::OK, "{uri}");
+        }
+        let body = axum::body::to_bytes(
+            test_app()
+                .oneshot(
+                    HttpRequest::builder()
+                        .uri("/readyz")
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap()
+                .into_body(),
+            1024,
+        )
+        .await
+        .unwrap();
+        let v: Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(v["status"], "ready");
+        assert_eq!(v["ephemeris"], "moshier-fallback");
+    }
+
+    #[tokio::test]
+    async fn handler_panic_is_a_json_500_and_connection_is_not_dropped() {
+        let resp = test_app()
+            .oneshot(
+                HttpRequest::builder()
+                    .uri("/__panic")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        let body = axum::body::to_bytes(resp.into_body(), 1024).await.unwrap();
+        let v: Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(v["detail"], "Internal error (Panic)");
+    }
+
+    #[test]
+    fn health_paths_are_exempt_from_gate_and_rate_limit() {
+        assert!(is_exempt_path("/healthz"));
+        assert!(is_exempt_path("/readyz"));
+        assert!(is_exempt_path("/api/v1/capabilities"));
+        assert!(!is_exempt_path("/api/v1/chart/full"));
     }
 
     #[tokio::test]

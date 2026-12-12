@@ -7,7 +7,7 @@ using exact natural-number arithmetic in milli-degrees, so partition
 properties are provable by `omega` without any floating-point error.
 
 Verified against the official Jagannatha Hora GUI / PyJHora outputs for
-the Delhi test chart (Moon 306.782°, Lagna 355.889°).
+the Ujjain test chart (Moon 306.782°, Lagna 352.828°).
 -/
 
 namespace LeanSpec
@@ -46,6 +46,161 @@ theorem nakIdx_eq_direct (x : Nat) : nakIdx x = nakIdxDirect x := by
   unfold nakIdx padaIdx nakIdxDirect circleMilli
   omega
 
+/-! ## Partition structure (generic, not chart-specific)
+
+The basic range lemmas above say an index is valid. The theorems below
+characterize the *intervals*: monotonicity, and an exact iff between a
+pāda index and its half-open milli-degree band. This is the property a
+partition must have: every longitude falls in exactly one band.
+-/
+
+/-- The 108-partition is monotone: a larger longitude cannot move to an
+earlier pāda. -/
+theorem padaIdx_mono {x y : Nat} (h : x ≤ y) : padaIdx x ≤ padaIdx y := by
+  unfold padaIdx
+  exact Nat.div_le_div_right (Nat.mul_le_mul_right 108 h)
+
+/-- Exact band membership for a pāda index: every longitude in
+`[k·1/108, (k+1)·1/108)` maps to `k`. -/
+theorem padaIdx_bounds_of_eq {x k : Nat} (h : padaIdx x = k) :
+    k * 360000 ≤ x * 108 ∧ x * 108 < (k + 1) * 360000 := by
+  unfold padaIdx circleMilli at h
+  have hm : (x * 108) % 360000 < 360000 := Nat.mod_lt _ (by decide)
+  have hd : 360000 * ((x * 108) / 360000) + (x * 108) % 360000 = x * 108 :=
+    Nat.div_add_mod (x * 108) 360000
+  omega
+
+/-- The pāda index is exactly the half-open interval containing the
+longitude (disjointness + exhaustiveness in one statement). -/
+theorem padaIdx_eq_iff_bounds {x k : Nat} :
+    padaIdx x = k ↔ k * 360000 ≤ x * 108 ∧ x * 108 < (k + 1) * 360000 := by
+  constructor
+  · exact padaIdx_bounds_of_eq
+  · intro h
+    unfold padaIdx circleMilli
+    exact Nat.div_eq_of_lt_le h.1 h.2
+
+/-! ## Pañcāṅga partitions (tithi, yoga, karana)
+
+These are generic over Sun/Moon milli-degrees: the 30 tithi, 27 yoga and
+60 karana indices are total functions into their classical ranges. -/
+
+/-- Tithi index 1..30 from the Moon−Sun elongation. -/
+def tithiIdx (sunMilli moonMilli : Nat) : Nat :=
+  ((moonMilli + 360000 - sunMilli) % 360000) / 12000 + 1
+
+theorem tithiIdx_bounds (sunMilli moonMilli : Nat) :
+    1 ≤ tithiIdx sunMilli moonMilli ∧ tithiIdx sunMilli moonMilli ≤ 30 := by
+  unfold tithiIdx
+  have hm : (moonMilli + 360000 - sunMilli) % 360000 < 360000 :=
+    Nat.mod_lt _ (by decide)
+  have hd : (moonMilli + 360000 - sunMilli) % 360000 / 12000 < 30 := by
+    rw [Nat.div_lt_iff_lt_mul (by decide : 0 < 12000)]
+    omega
+  omega
+
+/-- Yoga index 1..27 from Sun+Moon. -/
+def yogaIdx (sunMilli moonMilli : Nat) : Nat :=
+  ((sunMilli + moonMilli) % 360000) * 27 / 360000 + 1
+
+theorem yogaIdx_bounds (sunMilli moonMilli : Nat) :
+    1 ≤ yogaIdx sunMilli moonMilli ∧ yogaIdx sunMilli moonMilli ≤ 27 := by
+  unfold yogaIdx
+  have hm : (sunMilli + moonMilli) % 360000 < 360000 := Nat.mod_lt _ (by decide)
+  have hmul : ((sunMilli + moonMilli) % 360000) * 27 < 27 * 360000 :=
+    Nat.mul_lt_mul_of_pos_right hm (by decide)
+  have hd : ((sunMilli + moonMilli) % 360000) * 27 / 360000 < 27 := by
+    rw [Nat.div_lt_iff_lt_mul (by decide : 0 < 360000)]
+    omega
+  omega
+
+/-- Karana index 1..60 from the half-tithi elongation. -/
+def karanaIdx (sunMilli moonMilli : Nat) : Nat :=
+  ((moonMilli + 360000 - sunMilli) % 360000) / 6000 + 1
+
+theorem karanaIdx_bounds (sunMilli moonMilli : Nat) :
+    1 ≤ karanaIdx sunMilli moonMilli ∧ karanaIdx sunMilli moonMilli ≤ 60 := by
+  unfold karanaIdx
+  have hm : (moonMilli + 360000 - sunMilli) % 360000 < 360000 :=
+    Nat.mod_lt _ (by decide)
+  have hd : (moonMilli + 360000 - sunMilli) % 360000 / 6000 < 60 := by
+    rw [Nat.div_lt_iff_lt_mul (by decide : 0 < 6000)]
+    omega
+  omega
+
+/-- Division band: `e` lies between `n` times the quotient and `n` times
+the next quotient. Used by the tithi/yoga/karana interval theorems. -/
+theorem div_band (e n : Nat) (hn : 0 < n) :
+    n * (e / n) ≤ e ∧ e < n * (e / n + 1) :=
+  ⟨Nat.mul_div_le e n, Nat.lt_mul_div_succ e hn⟩
+
+/-- Soundness of a division band: if `e` lies in the `(k-1)`-th band of
+width `n`, the quotient is `k-1`. -/
+theorem div_band_sound {e n k : Nat} (_hn : 0 < n) (hk : 1 ≤ k)
+    (hlo : (k - 1) * n ≤ e) (hhi : e < k * n) : e / n + 1 = k := by
+  have hk1 : k - 1 + 1 = k := Nat.sub_add_cancel hk
+  have hdiv : e / n = k - 1 := by
+    apply Nat.div_eq_of_lt_le hlo
+    simpa [hk1] using hhi
+  rw [hdiv]
+  exact hk1
+
+/-- Exact 12-degree tithi band for the returned index. -/
+theorem tithiIdx_band (sunMilli moonMilli : Nat) :
+    (tithiIdx sunMilli moonMilli - 1) * 12000 ≤
+        (moonMilli + 360000 - sunMilli) % 360000 ∧
+      (moonMilli + 360000 - sunMilli) % 360000 <
+        tithiIdx sunMilli moonMilli * 12000 := by
+  have h := div_band ((moonMilli + 360000 - sunMilli) % 360000) 12000 (by decide)
+  simpa [tithiIdx, Nat.mul_comm] using h
+
+/-- Every 12-degree elongation band maps to exactly that tithi. -/
+theorem tithiIdx_eq_of_band {sunMilli moonMilli k : Nat} (hk : 1 ≤ k)
+    (hlo : (k - 1) * 12000 ≤ (moonMilli + 360000 - sunMilli) % 360000)
+    (hhi : (moonMilli + 360000 - sunMilli) % 360000 < k * 12000) :
+    tithiIdx sunMilli moonMilli = k := by
+  simpa [tithiIdx] using
+    div_band_sound (e := (moonMilli + 360000 - sunMilli) % 360000) (n := 12000)
+      (by decide) hk hlo hhi
+
+/-- Exact yoga band for the returned index (27 bands at milli-degree
+resolution; the band width is not an integer, so the inequality is in
+scaled units). -/
+theorem yogaIdx_band (sunMilli moonMilli : Nat) :
+    (yogaIdx sunMilli moonMilli - 1) * 360000 ≤
+        ((sunMilli + moonMilli) % 360000) * 27 ∧
+      ((sunMilli + moonMilli) % 360000) * 27 <
+        yogaIdx sunMilli moonMilli * 360000 := by
+  have h := div_band (((sunMilli + moonMilli) % 360000) * 27) 360000 (by decide)
+  simpa [yogaIdx, Nat.mul_comm] using h
+
+/-- Every scaled yoga band maps to exactly that yoga. -/
+theorem yogaIdx_eq_of_band {sunMilli moonMilli k : Nat} (hk : 1 ≤ k)
+    (hlo : (k - 1) * 360000 ≤ ((sunMilli + moonMilli) % 360000) * 27)
+    (hhi : ((sunMilli + moonMilli) % 360000) * 27 < k * 360000) :
+    yogaIdx sunMilli moonMilli = k := by
+  simpa [yogaIdx] using
+    div_band_sound (e := ((sunMilli + moonMilli) % 360000) * 27) (n := 360000)
+      (by decide) hk hlo hhi
+
+/-- Exact 6-degree karana band for the returned index. -/
+theorem karanaIdx_band (sunMilli moonMilli : Nat) :
+    (karanaIdx sunMilli moonMilli - 1) * 6000 ≤
+        (moonMilli + 360000 - sunMilli) % 360000 ∧
+      (moonMilli + 360000 - sunMilli) % 360000 <
+        karanaIdx sunMilli moonMilli * 6000 := by
+  have h := div_band ((moonMilli + 360000 - sunMilli) % 360000) 6000 (by decide)
+  simpa [karanaIdx, Nat.mul_comm] using h
+
+/-- Every 6-degree elongation band maps to exactly that karana. -/
+theorem karanaIdx_eq_of_band {sunMilli moonMilli k : Nat} (hk : 1 ≤ k)
+    (hlo : (k - 1) * 6000 ≤ (moonMilli + 360000 - sunMilli) % 360000)
+    (hhi : (moonMilli + 360000 - sunMilli) % 360000 < k * 6000) :
+    karanaIdx sunMilli moonMilli = k := by
+  simpa [karanaIdx] using
+    div_band_sound (e := (moonMilli + 360000 - sunMilli) % 360000) (n := 6000)
+      (by decide) hk hlo hhi
+
 /-- Navāṁśa starting sign by element: fire → Aries(0), earth → Capricorn(9),
 air → Libra(6), water → Cancer(3). Sign index mod 4 gives the element. -/
 def navamsaStart (signIdx : Nat) : Nat :=
@@ -61,21 +216,21 @@ theorem navamsaStart_lt (s : Nat) : navamsaStart s < 12 := by
   rcases h with h | h | h | h <;> simp [h]
 
 /-! Concrete checks against GUI/PyJHora-verified chart values
-(Delhi 01/01/1990 12:34 +5:30, Lahiri): -/
+(Ujjain 01/01/1990 12:34 +5:30, Lahiri): -/
 
 -- Moon 306.782° → Śatabhiṣak (index 23), pāda 1
 example : nakIdx 306782 = 23 := by decide
 example : padaNum 306782 = 1 := by decide
 
--- Lagna 355.889° → Revatī (index 26), pāda 3
-example : nakIdx 355889 = 26 := by decide
-example : padaNum 355889 = 3 := by decide
+-- Lagna 352.828° → Revatī (index 26), pāda 3
+example : nakIdx 352828 = 26 := by decide
+example : padaNum 352828 = 2 := by decide
 
 -- Pisces (index 11, water) → Navāṁśa starts at Cancer (3)
 example : navamsaStart 11 = 3 := by decide
 
 #eval (nakIdx 306782, padaNum 306782)
-#eval (nakIdx 355889, padaNum 355889)
+#eval (nakIdx 352828, padaNum 352828)
 #eval navamsaStart 11
 
 /-! ## Varga segments and divisional signs (milli-degree mirror)
@@ -89,8 +244,8 @@ functions below mirror the starting-sign rules of Rust `jyotish-core`
 /-- Varga segment index: `(degMilli * factor) / 30000`. -/
 def segIdx (degMilli factor : Nat) : Nat := (degMilli * factor) / 30000
 
-example : segIdx 25889 9 = 7 := by decide
-example : segIdx 25889 10 = 8 := by decide
+example : segIdx 22828 9 = 6 := by decide
+example : segIdx 22828 10 = 7 := by decide
 example : segIdx 16890 2 = 1 := by decide
 
 /-- For a degree inside the sign, the segment index is below the factor. -/
@@ -137,6 +292,18 @@ def d9Sign (signIdx seg : Nat) : Nat := (navamsaStart signIdx + seg) % 12
 theorem d9Sign_lt_12 (signIdx seg : Nat) : d9Sign signIdx seg < 12 := by
   unfold d9Sign
   omega
+
+/-- Distinct sub-12 segment offsets cannot collide modulo 12. -/
+theorem add_mod12_inj {s a b : Nat} (ha : a < 12) (hb : b < 12)
+    (h : (s + a) % 12 = (s + b) % 12) : a = b := by
+  omega
+
+/-- D9 is injective on its nine segments: two distinct navāṁśa segments of
+the same sign always land in distinct signs (no two segments are merged). -/
+theorem d9Sign_seg_inj {s a b : Nat} (ha : a < 9) (hb : b < 9)
+    (h : d9Sign s a = d9Sign s b) : a = b := by
+  unfold d9Sign at h
+  exact add_mod12_inj (by omega) (by omega) h
 
 /-- D10 (Dasamsa) sign: odd signs count from themselves, even signs from
 the 9th from themselves (`signIdx + 8`). -/
@@ -192,7 +359,7 @@ theorem d30SignEven_lt_12 (degMilli : Nat) : d30SignEven degMilli < 12 := by
         · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3, ite_eq_right h4]; omega
 
 /-! Concrete checks against GUI/PyJHora-verified chart values
-(Delhi 01/01/1990 12:34 +5:30, Lahiri): -/
+(Ujjain 01/01/1990 12:34 +5:30, Lahiri): -/
 
 -- Pisces lagna (sign 11), segment 7 -> Aquarius (10)
 example : d9Sign 11 7 = 10 := by decide
@@ -210,7 +377,7 @@ example : d30SignOdd 16890 = 8 := by decide
 example : d30SignEven 16890 = 11 := by decide
 
 #eval (d9Sign 11 7, d10Sign 11 8, d2Sign 8 1, d30SignOdd 16890, d30SignEven 16890)
-#eval (segIdx 25889 9, segIdx 25889 10, segIdx 16890 2)
+#eval (segIdx 22828 9, segIdx 22828 10, segIdx 16890 2)
 
 /-! ## Remaining varga factors (D4, D5, D6, D7, D8, D11, D12, D16, D20,
 D24, D27, D40, D45, D60)
@@ -502,37 +669,37 @@ theorem d60Sign_lt_12 (signIdx seg : Nat) : d60Sign signIdx seg < 12 := by
   omega
 
 /-! Concrete checks against Python `serializers.varga_sign` oracle values
-for the Delhi chart (Lagna 355.889° = sign 11, 25.889° in sign; Sun
+for the Ujjain chart (Lagna 352.828° = sign 11, 22.828° in sign; Sun
 256.890° = sign 8, 16.890° in sign), with segments via `segIdx`: -/
 
 -- Lagna D4: seg 3, offset 9 -> (11 + 9) % 12 = 8 (Sg)
-example : d4Sign 11 (segIdx 25889 4) = 8 := by decide
+example : d4Sign 11 (segIdx 22828 4) = 8 := by decide
 -- Lagna D5: seg 4, even sequence [1,5,11,9,7][4] = 7 (Sc)
-example : d5Sign 11 (segIdx 25889 5) = 7 := by decide
+example : d5Sign 11 (segIdx 22828 5) = 9 := by decide
 -- Lagna D6: seg 5, start 6 -> (6 + 5) % 12 = 11 (Pi)
-example : d6Sign 11 (segIdx 25889 6) = 11 := by decide
+example : d6Sign 11 (segIdx 22828 6) = 10 := by decide
 -- Lagna D7: seg 6, start (11 + 6) % 12 = 5 -> (5 + 6) % 12 = 11 (Pi)
-example : d7Sign 11 (segIdx 25889 7) = 11 := by decide
+example : d7Sign 11 (segIdx 22828 7) = 10 := by decide
 -- Lagna D8: seg 6, dual start 4 -> (4 + 6) % 12 = 10 (Aq)
-example : d8Sign 11 (segIdx 25889 8) = 10 := by decide
+example : d8Sign 11 (segIdx 22828 8) = 10 := by decide
 -- Lagna D11: seg 9, start (12 - 11) % 12 = 1 -> (1 + 9) % 12 = 10 (Aq)
-example : d11Sign 11 (segIdx 25889 11) = 10 := by decide
+example : d11Sign 11 (segIdx 22828 11) = 9 := by decide
 -- Lagna D12: seg 10 -> (11 + 10) % 12 = 9 (Cp)
-example : d12Sign 11 (segIdx 25889 12) = 9 := by decide
+example : d12Sign 11 (segIdx 22828 12) = 8 := by decide
 -- Lagna D16: seg 13, dual start 8 -> (8 + 13) % 12 = 9 (Cp)
-example : d16Sign 11 (segIdx 25889 16) = 9 := by decide
+example : d16Sign 11 (segIdx 22828 16) = 8 := by decide
 -- Lagna D20: seg 17, dual start 4 -> (4 + 17) % 12 = 9 (Cp)
-example : d20Sign 11 (segIdx 25889 20) = 9 := by decide
+example : d20Sign 11 (segIdx 22828 20) = 7 := by decide
 -- Lagna D24: seg 20, start 3 -> (3 + 20) % 12 = 11 (Pi)
-example : d24Sign 11 (segIdx 25889 24) = 11 := by decide
+example : d24Sign 11 (segIdx 22828 24) = 9 := by decide
 -- Lagna D27: seg 23, water start 9 -> (9 + 23) % 12 = 8 (Sg)
-example : d27Sign 11 (segIdx 25889 27) = 8 := by decide
+example : d27Sign 11 (segIdx 22828 27) = 5 := by decide
 -- Lagna D40: seg 34, start 6 -> (6 + 34) % 12 = 4 (Le)
-example : d40Sign 11 (segIdx 25889 40) = 4 := by decide
+example : d40Sign 11 (segIdx 22828 40) = 0 := by decide
 -- Lagna D45: seg 38, dual start 8 -> (8 + 38) % 12 = 10 (Aq)
-example : d45Sign 11 (segIdx 25889 45) = 10 := by decide
+example : d45Sign 11 (segIdx 22828 45) = 6 := by decide
 -- Lagna D60: seg 51 -> (11 + 51) % 12 = 2 (Ge)
-example : d60Sign 11 (segIdx 25889 60) = 2 := by decide
+example : d60Sign 11 (segIdx 22828 60) = 8 := by decide
 
 -- Sun D4: seg 2, offset 6 -> (8 + 6) % 12 = 2 (Ge)
 example : d4Sign 8 (segIdx 16890 4) = 2 := by decide
@@ -548,8 +715,8 @@ example : d27Sign 8 (segIdx 16890 27) = 3 := by decide
 -- D11 anti-zodiacal edge: sign 0 -> start 0
 example : d11Start 0 = 0 := by decide
 
-#eval (d4Sign 11 (segIdx 25889 4), d5Sign 11 (segIdx 25889 5),
-  d12Sign 11 (segIdx 25889 12), d60Sign 11 (segIdx 25889 60))
+#eval (d4Sign 11 (segIdx 22828 4), d5Sign 11 (segIdx 22828 5),
+  d12Sign 11 (segIdx 22828 12), d60Sign 11 (segIdx 22828 60))
 #eval (d5Sign 8 (segIdx 16890 5), d8Sign 8 (segIdx 16890 8))
 
 /-! ## Vimshottari seed: lord cycle and balance (milli-year mirror)
@@ -756,7 +923,7 @@ theorem tribhagiCycleSumMilli :
       mdYearsMilli 8) / 3 = 40000 := by
   decide
 
-/-! Concrete checks for the Delhi chart Moon (306782 milli-degrees).
+/-! Concrete checks for the Ujjain chart Moon (306782 milli-degrees).
 Cross-checked against the Python oracle fraction arithmetic
 (`vimsottari_dasha_start_date` formulas, py -3.11): nakshatra 23
 (Shatabhisha), lord position 5 = Rahu (planet id 7), period 18 years,
@@ -969,6 +1136,32 @@ theorem subPeriodMilliYears_sum_ge (parentLordPos : Nat) :
     omega
   unfold subPeriodMilliYears
   rcases h with h | h | h | h | h | h | h | h | h <;> simp [h, mdYearsMilli] <;> decide
+
+/-- Exact (unrounded) sub-period numerator: the nine products
+`parentYears * childYears` sum to `parentYears * 120000`, i.e. the exact
+rational sub-periods sum to the parent period. The floored
+`subPeriodMilliYears` above is the integer/calendar form; this theorem
+states the exact partition before per-period rounding. -/
+def subPeriodProductSum (parentLordPos : Nat) : Nat :=
+  mdYearsMilli parentLordPos * mdYearsMilli 0 +
+  mdYearsMilli parentLordPos * mdYearsMilli 1 +
+  mdYearsMilli parentLordPos * mdYearsMilli 2 +
+  mdYearsMilli parentLordPos * mdYearsMilli 3 +
+  mdYearsMilli parentLordPos * mdYearsMilli 4 +
+  mdYearsMilli parentLordPos * mdYearsMilli 5 +
+  mdYearsMilli parentLordPos * mdYearsMilli 6 +
+  mdYearsMilli parentLordPos * mdYearsMilli 7 +
+  mdYearsMilli parentLordPos * mdYearsMilli 8
+
+theorem subPeriodProductSum_exact (parentLordPos : Nat) :
+    subPeriodProductSum parentLordPos = mdYearsMilli parentLordPos * 120000 := by
+  have h : parentLordPos % 9 = 0 ∨ parentLordPos % 9 = 1 ∨ parentLordPos % 9 = 2 ∨
+      parentLordPos % 9 = 3 ∨ parentLordPos % 9 = 4 ∨ parentLordPos % 9 = 5 ∨
+      parentLordPos % 9 = 6 ∨ parentLordPos % 9 = 7 ∨ parentLordPos % 9 = 8 := by
+    omega
+  unfold subPeriodProductSum
+  rcases h with h | h | h | h | h | h | h | h | h <;>
+    simp [h, mdYearsMilli] <;> decide
 
 /-! Concrete checks, cross-verified against the Python oracle
 (jhora const lists and the `vimsottari_adhipati(nak, seed_star)`
@@ -1389,7 +1582,7 @@ theorem ashtottariBalanceMilliYears_nonneg (moonMilli : Nat) :
   Nat.zero_le _
 
 /-! Concrete checks cross-verified against the Python oracle fraction
-arithmetic (py -3.11, from the const tables read above): Delhi Moon
+arithmetic (py -3.11, from the const tables read above): Ujjain Moon
 306782 milli-degrees (nakshatra 23) and an additional longitude
 102300 milli-degrees (nakshatra 7). Wrap-segment lord assignment at
 nakshatra 0 is also checked; its balance is not asserted against the
@@ -1899,7 +2092,7 @@ theorem shastihayaniBalanceMilliYears_nonneg (moonMilli : Nat) :
   Nat.zero_le _
 
 /-! Concrete checks cross-verified against the Python oracle fraction
-replication (py -3.11): Delhi Moon 306782 milli-degrees (nakshatra 23)
+replication (py -3.11): Ujjain Moon 306782 milli-degrees (nakshatra 23)
 for all five systems, plus one additional oracle-matched longitude
 per system in nakshatra 7 (chosen to avoid milli-year-integer f64
 balances where the floored-span Nat value differs by 1; see the
@@ -2136,7 +2329,7 @@ GENERATED mapping (not the Yogini star lists): seed star 22, seed
 lord Moon (planet id 1, cycle position 0 in the Yogini cycle),
 forward walk: `((nak + 6) % 27) % 8`. The non-Sun seed handling is
 exactly Rust `generated_seed_lord` with seed_pos = position of Moon
-in the cycle (= 0), so position = walk steps % 8. (At Delhi nak 23
+in the cycle (= 0), so position = walk steps % 8. (At Ujjain nak 23
 this coincides with the Yogini star-list lord, but the mappings
 differ in general, e.g. nak 0: Shattrimsa Venus vs Yogini Mars.) -/
 def shattrimsaLordPos (nak : Nat) : Nat := ((nak + 6) % 27) % 8
@@ -2224,7 +2417,7 @@ theorem shattrimsaBalanceMilliYears_nonneg (moonMilli : Nat) :
   Nat.zero_le _
 
 /-! Concrete checks cross-verified against the Python oracle fraction
-replication (py -3.11): Delhi Moon 306782 milli-degrees (nakshatra 23)
+replication (py -3.11): Ujjain Moon 306782 milli-degrees (nakshatra 23)
 for all three systems, plus one additional oracle-matched longitude
 per system in nakshatra 7 (floor-boundary-safe choices, as in rounds
 4-5). -/
@@ -2555,7 +2748,7 @@ theorem shastihayaniLordPosSeed_default {nak : Nat} (h : nak < 27) :
 
 /-! Concrete generalized-seed checks cross-verified against the
 Python oracle walks (py -3.11): Dwadasottari reverse seed 1, Shattrimsa
-seed 1 at Delhi nakshatra, Yogini affine seed 2, and the mod-28
+seed 1 at Ujjain nakshatra, Yogini affine seed 2, and the mod-28
 segment rotations (Ashtottari seed 1 star 25 lands in Rahu under the
 Python %28 quirk, where a clean mod-27 rotation would give Venus). -/
 
