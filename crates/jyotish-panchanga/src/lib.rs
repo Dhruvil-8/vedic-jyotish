@@ -315,6 +315,44 @@ pub const OBLIQUITY_DEG: f64 = 23.4392811;
 /// oracle criterion, *not* -0.583.
 pub const SUNRISE_ALTITUDE_DEG: f64 = 0.0;
 
+/// Solar centre altitude at apparent (civil) sunrise/sunset: upper limb
+/// on the horizon with standard refraction, i.e. about -50 arcminutes.
+pub const APPARENT_SUN_ALTITUDE_DEG: f64 = -0.833_333_333_333_333_4;
+
+/// Solar rise/set convention.
+///
+/// * [`RiseSetMode::Hindu`] - PyJHora/Jagannatha Hora criterion: solar
+///   disc centre, geometric horizon, no refraction (altitude 0.0).
+/// * [`RiseSetMode::Apparent`] - civil/observational criterion: upper
+///   limb with standard refraction (centre altitude about -0.8333 deg).
+///
+/// Panchanga default is `Hindu` (PyJHora parity); API callers can select
+/// `apparent` per request for civil almanac times.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RiseSetMode {
+    Hindu,
+    Apparent,
+}
+
+impl RiseSetMode {
+    /// Solar-centre altitude target for [`find_sun_event`].
+    pub fn sun_altitude_deg(self) -> f64 {
+        match self {
+            RiseSetMode::Hindu => SUNRISE_ALTITUDE_DEG,
+            RiseSetMode::Apparent => APPARENT_SUN_ALTITUDE_DEG,
+        }
+    }
+
+    /// Parse `hindu` / `apparent` (case-insensitive).
+    pub fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "hindu" => Some(RiseSetMode::Hindu),
+            "apparent" => Some(RiseSetMode::Apparent),
+            _ => None,
+        }
+    }
+}
+
 /// Geometric altitude of the lunar disc centre at moonrise/moonset, deg.
 /// Same `SE_BIT_HINDU_RISING` criterion as the Sun (disc centre, geometric
 /// horizon, geocentric, no refraction; see [`SUNRISE_ALTITUDE_DEG`]).
@@ -1010,12 +1048,28 @@ fn find_sun_event<E: Ephemeris>(
     altitude_deg: f64,
     mode: AyanamsaMode,
     elevation_m: f64,
+    rise_mode: RiseSetMode,
 ) -> Result<f64, String> {
+    let jd_local = jd_ut + tz_hours / 24.0;
+    let day_start_ut = local_day_start_jd_local(jd_local) - tz_hours / 24.0;
+    if rise_mode == RiseSetMode::Apparent {
+        if let Some(result) =
+            eph.rise_set_apparent(day_start_ut, rising, lat_deg, lon_geo_deg, elevation_m)
+        {
+            return match result {
+                Ok(Some(jd)) => Ok(jd),
+                Ok(None) => Err(format!(
+                    "no {} on local calendar date containing JD(UT) {jd_ut} at lat {lat_deg}, lon {lon_geo_deg} \
+                     (circumpolar)",
+                    if rising { "sunrise" } else { "sunset" }
+                )),
+                Err(e) => Err(e),
+            };
+        }
+    }
     let alt_fn = |jd: f64| sun_altitude_at(eph, jd, lat_deg, lon_geo_deg, mode);
     let target = altitude_deg - horizon_dip_deg(elevation_m);
 
-    let jd_local = jd_ut + tz_hours / 24.0;
-    let day_start_ut = local_day_start_jd_local(jd_local) - tz_hours / 24.0;
     if let Some(jd) =
         find_crossing_in_window(&alt_fn, day_start_ut, day_start_ut + 1.0, rising, target)?
     {
@@ -1073,6 +1127,25 @@ pub fn sunrise_jd_ut<E: Ephemeris>(
     lon_geo_deg: f64,
     tz_hours: f64,
 ) -> Result<f64, String> {
+    sunrise_jd_ut_with_mode(
+        eph,
+        jd_ut,
+        lat_deg,
+        lon_geo_deg,
+        tz_hours,
+        RiseSetMode::Hindu,
+    )
+}
+
+/// Like [`sunrise_jd_ut`] with an explicit solar rise/set convention.
+pub fn sunrise_jd_ut_with_mode<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    lat_deg: f64,
+    lon_geo_deg: f64,
+    tz_hours: f64,
+    rise_mode: RiseSetMode,
+) -> Result<f64, String> {
     find_sun_event(
         eph,
         jd_ut,
@@ -1080,9 +1153,10 @@ pub fn sunrise_jd_ut<E: Ephemeris>(
         lon_geo_deg,
         tz_hours,
         true,
-        SUNRISE_ALTITUDE_DEG,
+        rise_mode.sun_altitude_deg(),
         AyanamsaMode::Lahiri,
         0.0,
+        rise_mode,
     )
 }
 
@@ -1095,6 +1169,25 @@ pub fn sunset_jd_ut<E: Ephemeris>(
     lon_geo_deg: f64,
     tz_hours: f64,
 ) -> Result<f64, String> {
+    sunset_jd_ut_with_mode(
+        eph,
+        jd_ut,
+        lat_deg,
+        lon_geo_deg,
+        tz_hours,
+        RiseSetMode::Hindu,
+    )
+}
+
+/// Like [`sunset_jd_ut`] with an explicit solar rise/set convention.
+pub fn sunset_jd_ut_with_mode<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    lat_deg: f64,
+    lon_geo_deg: f64,
+    tz_hours: f64,
+    rise_mode: RiseSetMode,
+) -> Result<f64, String> {
     find_sun_event(
         eph,
         jd_ut,
@@ -1102,9 +1195,10 @@ pub fn sunset_jd_ut<E: Ephemeris>(
         lon_geo_deg,
         tz_hours,
         false,
-        SUNRISE_ALTITUDE_DEG,
+        rise_mode.sun_altitude_deg(),
         AyanamsaMode::Lahiri,
         0.0,
+        rise_mode,
     )
 }
 
@@ -1131,6 +1225,7 @@ pub fn sunrise_jd_ut_with_ayanamsa<E: Ephemeris>(
         altitude_deg,
         AyanamsaMode::Constant(ayanamsa_deg),
         0.0,
+        RiseSetMode::Hindu,
     )
 }
 
@@ -1154,6 +1249,7 @@ pub fn sunset_jd_ut_with_ayanamsa<E: Ephemeris>(
         altitude_deg,
         AyanamsaMode::Constant(ayanamsa_deg),
         0.0,
+        RiseSetMode::Hindu,
     )
 }
 
@@ -1184,6 +1280,7 @@ pub fn sunrise_jd_ut_at_elevation<E: Ephemeris>(
         SUNRISE_ALTITUDE_DEG,
         AyanamsaMode::Lahiri,
         elevation_m,
+        RiseSetMode::Hindu,
     )
 }
 
@@ -1207,6 +1304,7 @@ pub fn sunset_jd_ut_at_elevation<E: Ephemeris>(
         SUNRISE_ALTITUDE_DEG,
         AyanamsaMode::Lahiri,
         elevation_m,
+        RiseSetMode::Hindu,
     )
 }
 
@@ -1543,6 +1641,7 @@ impl Panchanga {
     }
 }
 
+#[allow(clippy::too_many_arguments)] // flat JD/place/mode mirror per crate style
 fn panchanga_inner<E: Ephemeris>(
     eph: &E,
     jd_ut: f64,
@@ -1550,6 +1649,7 @@ fn panchanga_inner<E: Ephemeris>(
     lon_geo_deg: f64,
     tz_hours: f64,
     mode: AyanamsaMode,
+    rise_mode: RiseSetMode,
     elevation_m: f64,
 ) -> Result<Panchanga, String> {
     if !jd_ut.is_finite()
@@ -1576,9 +1676,10 @@ fn panchanga_inner<E: Ephemeris>(
         lon_geo_deg,
         tz_hours,
         true,
-        SUNRISE_ALTITUDE_DEG,
+        rise_mode.sun_altitude_deg(),
         mode,
         elevation_m,
+        rise_mode,
     ) {
         Ok(jd) => (jd, None),
         Err(e) => (f64::NAN, Some(e)),
@@ -1590,9 +1691,10 @@ fn panchanga_inner<E: Ephemeris>(
         lon_geo_deg,
         tz_hours,
         false,
-        SUNRISE_ALTITUDE_DEG,
+        rise_mode.sun_altitude_deg(),
         mode,
         elevation_m,
+        rise_mode,
     ) {
         Ok(jd) => (jd, None),
         Err(e) => (f64::NAN, Some(e)),
@@ -1642,6 +1744,31 @@ pub fn panchanga_at<E: Ephemeris>(
         lon_geo_deg,
         tz_hours,
         AyanamsaMode::Lahiri,
+        RiseSetMode::Hindu,
+        0.0,
+    )
+}
+
+/// Like [`panchanga_at`] but with a selectable solar rise/set convention
+/// (`Hindu` default for PyJHora parity, `Apparent` for civil almanac
+/// times). All morning/evening limbs and windows derive from the same
+/// chosen sunrise/sunset.
+pub fn panchanga_at_with_mode<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    lat_deg: f64,
+    lon_geo_deg: f64,
+    tz_hours: f64,
+    rise_mode: RiseSetMode,
+) -> Result<Panchanga, String> {
+    panchanga_inner(
+        eph,
+        jd_ut,
+        lat_deg,
+        lon_geo_deg,
+        tz_hours,
+        AyanamsaMode::Lahiri,
+        rise_mode,
         0.0,
     )
 }
@@ -1666,6 +1793,7 @@ pub fn panchanga_at_with_ayanamsa<E: Ephemeris>(
         lon_geo_deg,
         tz_hours,
         AyanamsaMode::Constant(ayanamsa_deg),
+        RiseSetMode::Hindu,
         0.0,
     )
 }
@@ -1690,6 +1818,7 @@ pub fn panchanga_at_with_elevation<E: Ephemeris>(
         lon_geo_deg,
         tz_hours,
         AyanamsaMode::Lahiri,
+        RiseSetMode::Hindu,
         elevation_m,
     )
 }
@@ -1788,6 +1917,7 @@ pub fn tithi_window_at<E: Ephemeris>(
         SUNRISE_ALTITUDE_DEG,
         AyanamsaMode::Lahiri,
         0.0,
+        RiseSetMode::Hindu,
     )?;
     let next_sunrise = find_sun_event(
         eph,
@@ -1799,6 +1929,7 @@ pub fn tithi_window_at<E: Ephemeris>(
         SUNRISE_ALTITUDE_DEG,
         AyanamsaMode::Lahiri,
         0.0,
+        RiseSetMode::Hindu,
     )?;
     let one_day_hours = (next_sunrise - sunrise) * 24.0;
     let end_delta_h = degrees_left / rel * one_day_hours;
@@ -2274,6 +2405,7 @@ fn lunar_month_inner<E: Ephemeris>(
             SUNRISE_ALTITUDE_DEG,
             mode,
             elevation_m,
+            RiseSetMode::Hindu,
         )?;
         let (ps, pm) = sun_moon_longitudes(eph, prev_jd)?;
         let (pidx, padhika) = lunar_month_core(eph, prev_sunrise, tithi_index(ps, pm))?;
@@ -2356,6 +2488,7 @@ fn lunar_month_at_with_mode<E: Ephemeris>(
         SUNRISE_ALTITUDE_DEG,
         mode,
         elevation_m,
+        RiseSetMode::Hindu,
     )?;
     let (sun, moon) = sun_moon_longitudes(eph, jd_ut)?;
     lunar_month_inner(
@@ -3096,6 +3229,7 @@ pub fn shubha_hora_windows(
     out
 }
 
+#[allow(clippy::too_many_arguments)] // flat JD/place/mode mirror per crate style
 fn panchanga_extended_inner<E: Ephemeris>(
     eph: &E,
     jd_ut: f64,
@@ -3103,6 +3237,7 @@ fn panchanga_extended_inner<E: Ephemeris>(
     lon_geo_deg: f64,
     tz_hours: f64,
     mode: AyanamsaMode,
+    rise_mode: RiseSetMode,
     elevation_m: f64,
 ) -> Result<PanchangaExtended, String> {
     let basics = panchanga_inner(
@@ -3112,6 +3247,7 @@ fn panchanga_extended_inner<E: Ephemeris>(
         lon_geo_deg,
         tz_hours,
         mode,
+        rise_mode,
         elevation_m,
     )?;
     // Partial-report semantics (module docs): sunrise/sunset presence
@@ -3129,9 +3265,10 @@ fn panchanga_extended_inner<E: Ephemeris>(
             lon_geo_deg,
             tz_hours,
             true,
-            SUNRISE_ALTITUDE_DEG,
+            rise_mode.sun_altitude_deg(),
             mode,
             elevation_m,
+            rise_mode,
         )
         .ok()
     } else {
@@ -3246,6 +3383,7 @@ fn panchanga_extended_inner<E: Ephemeris>(
                 SUNRISE_ALTITUDE_DEG,
                 mode,
                 elevation_m,
+                rise_mode,
             ) {
                 Ok(prev_sunset) => {
                     let prev_vaara = match find_sun_event(
@@ -3258,6 +3396,7 @@ fn panchanga_extended_inner<E: Ephemeris>(
                         SUNRISE_ALTITUDE_DEG,
                         mode,
                         elevation_m,
+                        rise_mode,
                     ) {
                         Ok(sr_prev) => vedic_weekday(jd_ut - 1.0, tz_hours, sr_prev),
                         Err(_) => civil_weekday(jd_ut - 1.0 + tz_hours / 24.0),
@@ -3377,6 +3516,31 @@ pub fn panchanga_extended_at<E: Ephemeris>(
         lon_geo_deg,
         tz_hours,
         AyanamsaMode::Lahiri,
+        RiseSetMode::Hindu,
+        0.0,
+    )
+}
+
+/// Like [`panchanga_extended_at`] with a selectable solar rise/set
+/// convention. The chosen sunrise/sunset drives every sun-derived limb
+/// (moonrise/set is unaffected; shubha hora and both Choghadiya tables
+/// use the chosen day/night spans).
+pub fn panchanga_extended_at_with_mode<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    lat_deg: f64,
+    lon_geo_deg: f64,
+    tz_hours: f64,
+    rise_mode: RiseSetMode,
+) -> Result<PanchangaExtended, String> {
+    panchanga_extended_inner(
+        eph,
+        jd_ut,
+        lat_deg,
+        lon_geo_deg,
+        tz_hours,
+        AyanamsaMode::Lahiri,
+        rise_mode,
         0.0,
     )
 }
@@ -3402,6 +3566,7 @@ pub fn panchanga_extended_at_with_ayanamsa<E: Ephemeris>(
         lon_geo_deg,
         tz_hours,
         AyanamsaMode::Constant(ayanamsa_deg),
+        RiseSetMode::Hindu,
         0.0,
     )
 }
@@ -3426,6 +3591,7 @@ pub fn panchanga_extended_at_with_elevation<E: Ephemeris>(
         lon_geo_deg,
         tz_hours,
         AyanamsaMode::Lahiri,
+        RiseSetMode::Hindu,
         elevation_m,
     )
 }

@@ -1,6 +1,7 @@
 # Lean Verification Summary (publishing gate evidence)
 
-Status: VERIFIED (independent verification accepted; see section 3).
+Status: VERIFIED (independent audit of the current 179-theorem state
+passed; see section 3).
 This document summarizes, with
 theorem-level traceability, what the Lean spec in `lean/LeanSpec.lean`
 machine-checks about the PyJHora-to-Rust port arithmetic core, what it
@@ -9,8 +10,8 @@ instead (parity oracle tests). It is an evidence summary for the owner
 gate "full Lean verification before publishing", with the boundary of
 "full" stated explicitly in section 5.
 
-Artifact under discussion: `lean/LeanSpec.lean` (2768 lines at time of
-writing; 170 theorems and 128 definitions by `grep -c '^theorem'` /
+Artifact under discussion: `lean/LeanSpec.lean` (2909 lines at time of
+writing; 179 theorems and 131 definitions by `grep -c '^theorem'` /
 `grep -c '^def '`), built with the pinned toolchain
 `leanprover/lean4:v4.36.0` (`lean/lean-toolchain`), core-only library
 (`lean/lakefile.lean` declares no dependencies; only Lean core tactics
@@ -32,7 +33,7 @@ Round labels follow the expansion-task sequence that produced the file.
 | Round 6 | 35 (118) | 25 | Generated-mapping clones, five systems (7 theorems + 5 defs each): Shodasottari (116y, generated seed star 8), Dwadasottari (112y, seed star 27, reverse walk), Panchottari (105y, seed star 17), Chathuraaseethi Sama (84y, seed star 15), Shastihayani (60y, block mapping counts 3,4,3,4,3,4,3,4). Per system: affine (or block-threshold) `LordPos`, `LordId` table, `MdYearsMilli` table, cycle-sum decide, `NextLordPos`, `BalanceMilliYears`, balance <= period + nonneg. |
 | Round 7 | 21 (139) | 15 | Deferred generated clones, three systems (7 theorems + 5 defs each): Sataatbika (100y, seed star 27), Dwisatpathi (72y, seed star 19), Shattrimsa Sama (36y, Yogini cycle with generated mapping seed star 22, non-Sun seed lord Moon). Same per-system pattern as round 6. |
 | Round 8 | 14 (153) | 8 | Generalized seed-star rotations: `lordPosOfNakSeedGen`/`...Rev` (euclidean walk forms mirroring Rust `generated_seed_lord`, bounds + 7 default-agreement theorems for the clone families), Ashtottari and Shastihayani Python `%28` segment-rotation forms (`ashtottariLordPosSeed`, `shastihayaniLordPosSeed`, bounds + default agreements). Defaults remain fully balance-verified by rounds 3-7. |
-| Round 9 | 17 (170) | 4 | Structural partition additions: `padaIdx_mono`, exact half-open band iff (`padaIdx_bounds_of_eq` / `padaIdx_eq_iff_bounds`); exact tithi/yoga/karana bands and soundness (`div_band`, `div_band_sound`, `tithiIdx_band`, `tithiIdx_eq_of_band`, `yogaIdx_band`, `yogaIdx_eq_of_band`, `karanaIdx_band`, `karanaIdx_eq_of_band`); modulo-12 injection and D9 segment injectivity (`add_mod12_inj`, `d9Sign_seg_inj`). Ujjain reference examples. |
+| Round 9 | 26 (179) | 7 | Structural partition additions: `padaIdx_mono`, exact half-open band iff (`padaIdx_bounds_of_eq` / `padaIdx_eq_iff_bounds`); `tithiIdx_bounds`, `yogaIdx_bounds`, `karanaIdx_bounds`; exact tithi/yoga/karana bands and soundness (`div_band`, `div_band_sound`, `tithiIdx_band`, `tithiIdx_eq_of_band`, `yogaIdx_band`, `yogaIdx_eq_of_band`, `karanaIdx_band`, `karanaIdx_eq_of_band`); modulo-12 injection and D9/D10 segment injectivity (`add_mod12_inj`, `d9Sign_seg_inj`, `d10Sign_seg_inj`); generic varga segment partition (`segIdx_mono`, `segIdx_bounds_of_eq`, `segIdx_eq_iff_bounds`, `segIdx_band_stable`); exact unrounded sub-period sum (`subPeriodProductSum_exact`) and nominal dasha-tree tiling (`subPeriodCums`, `subPeriodCums_tiling`); classical BAV totals (`bavTotals`, `bavTotals_sum` = 337) and table-derived invariant (`bavSourceCounts`, `bavSourceCounts_totals`, `savTotal_337`). Ujjain reference examples. |
 
 Total varga coverage: all 19 factors D2, D3, D4, D5, D6, D7, D8, D9,
 D10, D11, D12, D16, D20, D24, D27, D30, D40, D45, D60 (sign `< 12`
@@ -41,6 +42,19 @@ Vimshottari (+ generalized seed, + tribhagi milli/micro, + depth-2
 nominal ratios), Ashtottari, Yogini, Shodasottari, Dwadasottari,
 Panchottari, Chathuraaseethi Sama, Shastihayani, Sataatbika,
 Dwisatpathi, Shattrimsa Sama.
+
+Round 9 scope notes: the generic `segIdx` partition/interval theorems
+apply to the 18 factors with equal 30/f segments; D30 uses unequal
+Trimsamsa bands (its own `d30SignOdd`/`d30SignEven` range theorems), so
+`segIdx` does not model it. D9/D10 injectivity is proved; D2-D8, D11 and
+D12 injectivity are not proved, and factors above 12 cannot be injective
+(more segments than signs). The `subPeriodCums_tiling` theorem is the
+exact-rational nominal tiling, not the JD-anchored runtime rows.
+`bavSourceCounts` is derived from the classical benefic-house table's
+per-source counts; `savTotal_337` is the resulting fixed SAV total, not a
+per-chart positional enumeration. The counts-to-`ASHTAKA_VARGA_HOUSES`
+transcription was checked externally against the Rust table, not inside
+Lean.
 
 ## 2. Verification method
 
@@ -94,8 +108,8 @@ Dwisatpathi, Shattrimsa Sama.
   assembly) with the statement and semantics unchanged, and the
   change is documented in the LeanSpec comments and round reports.
 - Build: `& "$env:USERPROFILE\.elan\bin\lake.exe" build` with working
-  directory `lean/`. Last writer build: success, warning-free
-  (44s). Re-run commands are in section 5.
+  directory `lean/`. Last build: success, warning-free. Re-run commands
+  are in section 5.
 
 ## 3. Congruence basis and verification status
 
@@ -109,10 +123,15 @@ Sources mirrored (every definition traces to one of these):
   `seed_period * (1 - fraction_elapsed)` in `vimshottari_rows`).
 - Rust `crates/jyotish-dashas/src/graha.rs` - `moon_nak` fraction
   helper, `generated_seed_lord`/`clone_from_generated`, Yogini star
-  lists and cycle (lines 798-845), Shodasottari/Dwadasottari/
+  lists and cycle (lines 824-843), Shodasottari/Dwadasottari/
   Panchottari/Sataatbika/Chathuraaseethi/Dwisatpathi/Shastihayani/
-  Shattrimsa entries (lines 850-1033), Ashtottari segments
-  (lines 1125-1146, 1282-1335).
+  Shattrimsa entries (lines 875-1040ff), Ashtottari segments
+  (line 1162, lines 1311-1360).
+- Rust `crates/jyotish-panchanga/src/lib.rs` - tithi/yoga/karana
+  indexing conventions and the varga segment formulas mirrored by the
+  band theorems.
+- Rust `crates/jyotish-chart/src/lib.rs` - `ASHTAKA_VARGA_HOUSES`, the
+  source of the per-source counts in `bavSourceCounts`.
 - Python oracles in the vendored PyJHora tree
   (`jhora/horoscope/dhasa/graha/{vimsottari,ashtottari,yogini,shodasottari,dwadasottari,panchottari,chathuraaseethi_sama,shastihayani,sataatbika,dwisatpathi,shattrimsa_sama}.py`,
   `jhora/const.py` tables, `app/serializers.py` `varga_sign` for the
@@ -135,9 +154,15 @@ Status: VERIFIED.
   across seven seeds, plus the Ujjain balances). Two documentation-level
   notes were raised and are recorded in section 3 (a rotation-count
   wording nuance and one endpoint-derived balance not re-derived from
-  pivoted period ends); neither affects soundness. The current
-  170-theorem state adds the structural partition theorems and builds
-  green with no `sorry`.
+  pivoted period ends); neither affects soundness.
+- Independently audited current state: the 179-theorem Round 9 state was
+  re-checked by a separate auditor. Build green, warning-free, counts
+  match (179/131/2909), `sorry`/`admit`/`axiom`/`native_decide` all zero;
+  `#print axioms` shows only standard axioms; the new Round 9 statements
+  are non-vacuous. The audit confirmed the table-count transcription
+  against the Rust table externally and flagged only documentation
+  wording/traceability items, which are fixed in this revision. No proof
+  statement was weakened.
 - This file is the verification summary of record.
 
 ## 4. Explicit NON-coverage (final list)
@@ -159,9 +184,10 @@ LeanSpec and must not be described as Lean-verified:
    last-child parent-end clamping, emitted-duration rounding
    (`py_round` / Python `round_duration`), and cycle duplication
    (Yogini/Shastihayani/Shattrimsa/Dwisatpathi emission cycles,
-   tribhagi row variants). Sole exception: round 4 verifies the
-   depth-2 nominal milli-year ratios for Vimshottari (floored forms
-   and their per-parent sum bounds), not the JD-anchored rows.
+   tribhagi row variants). Exceptions: round 4 verifies the depth-2
+   nominal milli-year ratios (floored forms and per-parent sum bounds),
+   and round 9 verifies the exact-rational nominal tiling of the nine
+   children (`subPeriodCums_tiling`); neither verifies JD-anchored rows.
 4. Clock-time/event-seeded systems: Tithi Yogini and Tithi
    Ashtottari (tithi clock fraction), Karana Chathuraaseethi Sama
    (karana clock fraction), Tara/Karana clones, and the
@@ -183,21 +209,37 @@ LeanSpec and must not be described as Lean-verified:
    representation error cannot flip a rounding) and all emitted
    f64 duration rounding. These are documented arguments, not
    formal f64 proofs; the Lean spec has no f64 model.
+8. Rust refinement: there is no Aeneas/Charon translation of the Rust
+   functions and no proof that the executable f64 code refines
+   LeanSpec. `segIdx_band_stable` and the pāda interval theorems are
+   integer-model stability statements, not f64 rounding proofs.
+9. Actual JD-anchored dasha rows: `subPeriodCums_tiling` proves the
+   exact-rational nominal tiling of the nine children, but the runtime
+   timestamps are produced by true Sun crossings and remain covered by
+   the parity oracle harnesses, not by this tiling theorem.
+10. Varga injectivity scope: D9 and D10 segment injectivity are proved.
+   For factors greater than 12, injectivity is mathematically
+   impossible (more segments than signs). D2-D8, D11 and D12
+   injectivity are not proved. The generic `segIdx` partition/interval
+   theorems cover the 18 equal-segment factors; D30 uses unequal
+   Trimsamsa bands and is covered only by its own sign-range theorems.
 
 ## 5. Gate checklist mapping
 
 Interpretation of "full Lean verification before publishing" with the
-boundary above: every Nat-formalizable seed-arithmetic quantity in
-the port is machine-checked in LeanSpec (partition, all varga signs,
-the seed/balance arithmetic of Vimshottari, Ashtottari, Yogini, and
-the eight generated/block clone families, and the generalized
-seed-star lord rotations of round 8), and every remaining
-class in section 4 is covered instead by the parity oracle test
-harnesses in `parity/` (Python-oracle-generated vectors checked
-against Rust: `check_vimshottari.py`, `check_graha_dashas.py`,
+boundary above: the Nat-formalizable quantities listed below are
+machine-checked in LeanSpec: the pāda and generic equal-segment varga
+partitions, all varga sign functions (including D30's unequal bands),
+the tithi/yoga/karana partitions, the seed/balance arithmetic of
+Vimshottari, Ashtottari, Yogini and the eight generated/block clone
+families, the generalized seed-star lord rotations, the exact-rational
+nominal tiling of Vimshottari children, and the table-derived SAV total
+337. Every remaining class in section 4 is covered instead by the parity
+oracle test harnesses in `parity/` (Python-oracle-generated vectors
+checked against Rust: `check_vimshottari.py`, `check_graha_dashas.py`,
 `check_vectors.py`, `check_chart.py`, `check_ephem.py`, and the
-`gen_*.py` vector generators), plus Rust unit tests in the dashas
-crate (e.g. `ujjain_seed_balance_and_first_mahadasha`).
+`gen_*.py` vector generators), plus Rust unit tests in the dashas crate
+(e.g. `ujjain_seed_balance_and_first_mahadasha`).
 
 Pre-publish checklist (re-run at current HEAD):
 
@@ -208,17 +250,17 @@ Pre-publish checklist (re-run at current HEAD):
 - [ ] Sorry scan clean (expect no matches):
       `Select-String -Path lean\LeanSpec.lean -Pattern 'sorry|admit|axiom'`
       (or ripgrep equivalent from the repository root).
-- [ ] Counts match this document (170 theorems / 128 definitions,
-      2768 lines at time of writing; update both together if
+- [ ] Counts match this document (179 theorems / 131 definitions,
+      2909 lines at time of writing; update both together if
       LeanSpec changes):
       `(Select-String -Path lean\LeanSpec.lean -Pattern '^theorem').Count`
       `(Select-String -Path lean\LeanSpec.lean -Pattern '^def ').Count`
 - [x] Independent re-verification reported for the round-1..8 153-theorem
-      state (see section 3); the current 170-theorem additions are
-      build-verified with no `sorry`.
+      state and the current 179-theorem Round 9 state (see section 3);
+      both build-verified with no `sorry`.
 - [ ] Parity harnesses for the section-4 classes re-run green
       (`parity/check_vimshottari.py`, `parity/check_graha_dashas.py`,
       and the chart/ephemeris checks), since those classes are
       parity-covered, not Lean-covered.
 - [ ] This document updated in the same change as any LeanSpec
-      change (counts, line ranges, status).
+      change (counts, scope, status).

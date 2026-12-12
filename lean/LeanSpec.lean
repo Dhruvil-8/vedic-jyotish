@@ -222,7 +222,7 @@ theorem navamsaStart_lt (s : Nat) : navamsaStart s < 12 := by
 example : nakIdx 306782 = 23 := by decide
 example : padaNum 306782 = 1 := by decide
 
--- Lagna 352.828° → Revatī (index 26), pāda 3
+-- Lagna 352.828° → Revatī (index 26), pāda 2
 example : nakIdx 352828 = 26 := by decide
 example : padaNum 352828 = 2 := by decide
 
@@ -255,6 +255,50 @@ theorem segIdx_lt_factor {degMilli factor : Nat} (hdeg : degMilli < 30000)
     (Nat.mul_lt_mul_right hf).mpr hdeg
   unfold segIdx
   omega
+
+/-- The segment partition is monotone in the degree within a sign. -/
+theorem segIdx_mono {d1 d2 factor : Nat} (h : d1 ≤ d2) :
+    segIdx d1 factor ≤ segIdx d2 factor := by
+  unfold segIdx
+  exact Nat.div_le_div_right (Nat.mul_le_mul_right factor h)
+
+/-- Exact segment band membership: a degree whose scaled value lies in
+`[k·30000, (k+1)·30000)` has segment index `k`. This is the generic
+partition statement used by every varga factor. -/
+theorem segIdx_bounds_of_eq {degMilli factor k : Nat}
+    (h : segIdx degMilli factor = k) :
+    k * 30000 ≤ degMilli * factor ∧
+      degMilli * factor < (k + 1) * 30000 := by
+  unfold segIdx at h
+  have hm : (degMilli * factor) % 30000 < 30000 := Nat.mod_lt _ (by decide)
+  have hd : 30000 * ((degMilli * factor) / 30000) +
+      (degMilli * factor) % 30000 = degMilli * factor :=
+    Nat.div_add_mod (degMilli * factor) 30000
+  omega
+
+/-- The varga segment index is exactly the half-open interval containing
+the scaled degree (partition: disjoint + exhaustive). -/
+theorem segIdx_eq_iff_bounds {degMilli factor k : Nat} :
+    segIdx degMilli factor = k ↔
+      k * 30000 ≤ degMilli * factor ∧
+        degMilli * factor < (k + 1) * 30000 := by
+  constructor
+  · exact segIdx_bounds_of_eq
+  · intro h
+    unfold segIdx
+    exact Nat.div_eq_of_lt_le h.1 h.2
+
+/-- Two degrees in the same scaled segment have the same varga segment
+index (the integer-model stability property behind a floating-point
+boundary tolerance). -/
+theorem segIdx_band_stable {d1 d2 factor k : Nat}
+    (h1lo : k * 30000 ≤ d1 * factor)
+    (h1hi : d1 * factor < (k + 1) * 30000)
+    (h2lo : k * 30000 ≤ d2 * factor)
+    (h2hi : d2 * factor < (k + 1) * 30000) :
+    segIdx d1 factor = segIdx d2 factor := by
+  rw [segIdx_eq_iff_bounds.mpr ⟨h1lo, h1hi⟩,
+      segIdx_eq_iff_bounds.mpr ⟨h2lo, h2hi⟩]
 
 /-- D2 (Hora) sign: Leo (4, Sun hora) for an odd sign's first half or an
 even sign's second half; Cancer (3, Moon hora) otherwise. -/
@@ -313,6 +357,12 @@ def d10Sign (signIdx seg : Nat) : Nat :=
 theorem d10Sign_lt_12 (signIdx seg : Nat) : d10Sign signIdx seg < 12 := by
   unfold d10Sign
   omega
+
+/-- D10 is injective on its ten segments (ten distinct sign offsets). -/
+theorem d10Sign_seg_inj {s a b : Nat} (ha : a < 10) (hb : b < 10)
+    (h : d10Sign s a = d10Sign s b) : a = b := by
+  unfold d10Sign at h
+  exact add_mod12_inj (by omega) (by omega) h
 
 /-- D30 (Trimsamsa) sign for odd signs, by degree-in-sign in milli-degrees:
 `[0,5) -> 0 Ar, [5,10) -> 10 Aq, [10,18) -> 8 Sg, [18,25) -> 2 Ge,
@@ -672,33 +722,33 @@ theorem d60Sign_lt_12 (signIdx seg : Nat) : d60Sign signIdx seg < 12 := by
 for the Ujjain chart (Lagna 352.828° = sign 11, 22.828° in sign; Sun
 256.890° = sign 8, 16.890° in sign), with segments via `segIdx`: -/
 
--- Lagna D4: seg 3, offset 9 -> (11 + 9) % 12 = 8 (Sg)
+-- Lagna D4: seg 3 -> Sg (8)
 example : d4Sign 11 (segIdx 22828 4) = 8 := by decide
--- Lagna D5: seg 4, even sequence [1,5,11,9,7][4] = 7 (Sc)
+-- Lagna D5: seg 3 -> Cp (9)
 example : d5Sign 11 (segIdx 22828 5) = 9 := by decide
--- Lagna D6: seg 5, start 6 -> (6 + 5) % 12 = 11 (Pi)
+-- Lagna D6: seg 4 -> Aq (10)
 example : d6Sign 11 (segIdx 22828 6) = 10 := by decide
--- Lagna D7: seg 6, start (11 + 6) % 12 = 5 -> (5 + 6) % 12 = 11 (Pi)
+-- Lagna D7: seg 5 -> Aq (10)
 example : d7Sign 11 (segIdx 22828 7) = 10 := by decide
--- Lagna D8: seg 6, dual start 4 -> (4 + 6) % 12 = 10 (Aq)
+-- Lagna D8: seg 6 -> Aq (10)
 example : d8Sign 11 (segIdx 22828 8) = 10 := by decide
--- Lagna D11: seg 9, start (12 - 11) % 12 = 1 -> (1 + 9) % 12 = 10 (Aq)
+-- Lagna D11: seg 8 -> Cp (9)
 example : d11Sign 11 (segIdx 22828 11) = 9 := by decide
--- Lagna D12: seg 10 -> (11 + 10) % 12 = 9 (Cp)
+-- Lagna D12: seg 9 -> Sg (8)
 example : d12Sign 11 (segIdx 22828 12) = 8 := by decide
--- Lagna D16: seg 13, dual start 8 -> (8 + 13) % 12 = 9 (Cp)
+-- Lagna D16: seg 12 -> Sg (8)
 example : d16Sign 11 (segIdx 22828 16) = 8 := by decide
--- Lagna D20: seg 17, dual start 4 -> (4 + 17) % 12 = 9 (Cp)
+-- Lagna D20: seg 15 -> Sc (7)
 example : d20Sign 11 (segIdx 22828 20) = 7 := by decide
--- Lagna D24: seg 20, start 3 -> (3 + 20) % 12 = 11 (Pi)
+-- Lagna D24: seg 18 -> Cp (9)
 example : d24Sign 11 (segIdx 22828 24) = 9 := by decide
--- Lagna D27: seg 23, water start 9 -> (9 + 23) % 12 = 8 (Sg)
+-- Lagna D27: seg 20 -> Vi (5)
 example : d27Sign 11 (segIdx 22828 27) = 5 := by decide
--- Lagna D40: seg 34, start 6 -> (6 + 34) % 12 = 4 (Le)
+-- Lagna D40: seg 30 -> Ar (0)
 example : d40Sign 11 (segIdx 22828 40) = 0 := by decide
--- Lagna D45: seg 38, dual start 8 -> (8 + 38) % 12 = 10 (Aq)
+-- Lagna D45: seg 34 -> Li (6)
 example : d45Sign 11 (segIdx 22828 45) = 6 := by decide
--- Lagna D60: seg 51 -> (11 + 51) % 12 = 2 (Ge)
+-- Lagna D60: seg 45 -> Sg (8)
 example : d60Sign 11 (segIdx 22828 60) = 8 := by decide
 
 -- Sun D4: seg 2, offset 6 -> (8 + 6) % 12 = 2 (Ge)
@@ -1162,6 +1212,97 @@ theorem subPeriodProductSum_exact (parentLordPos : Nat) :
   unfold subPeriodProductSum
   rcases h with h | h | h | h | h | h | h | h | h <;>
     simp [h, mdYearsMilli] <;> decide
+
+/-- Cumulative exact sub-period boundaries (scaled by 120000): the nine
+children of a mahadasha tile the parent interval with no gaps and no
+overlaps in exact rational years. The endpoint is the exact product sum;
+the theorem below shows the list is strictly increasing from 0 to the
+parent total. This is the nominal schedule before calendar rounding; the
+Rust runtime uses true solar crossings for the actual timestamps. -/
+def subPeriodCums (parentLordPos : Nat) : List Nat :=
+  [0,
+   mdYearsMilli parentLordPos * mdYearsMilli 0,
+   mdYearsMilli parentLordPos * mdYearsMilli 0 +
+     mdYearsMilli parentLordPos * mdYearsMilli 1,
+   mdYearsMilli parentLordPos * mdYearsMilli 0 +
+     mdYearsMilli parentLordPos * mdYearsMilli 1 +
+     mdYearsMilli parentLordPos * mdYearsMilli 2,
+   mdYearsMilli parentLordPos * mdYearsMilli 0 +
+     mdYearsMilli parentLordPos * mdYearsMilli 1 +
+     mdYearsMilli parentLordPos * mdYearsMilli 2 +
+     mdYearsMilli parentLordPos * mdYearsMilli 3,
+   mdYearsMilli parentLordPos * mdYearsMilli 0 +
+     mdYearsMilli parentLordPos * mdYearsMilli 1 +
+     mdYearsMilli parentLordPos * mdYearsMilli 2 +
+     mdYearsMilli parentLordPos * mdYearsMilli 3 +
+     mdYearsMilli parentLordPos * mdYearsMilli 4,
+   mdYearsMilli parentLordPos * mdYearsMilli 0 +
+     mdYearsMilli parentLordPos * mdYearsMilli 1 +
+     mdYearsMilli parentLordPos * mdYearsMilli 2 +
+     mdYearsMilli parentLordPos * mdYearsMilli 3 +
+     mdYearsMilli parentLordPos * mdYearsMilli 4 +
+     mdYearsMilli parentLordPos * mdYearsMilli 5,
+   mdYearsMilli parentLordPos * mdYearsMilli 0 +
+     mdYearsMilli parentLordPos * mdYearsMilli 1 +
+     mdYearsMilli parentLordPos * mdYearsMilli 2 +
+     mdYearsMilli parentLordPos * mdYearsMilli 3 +
+     mdYearsMilli parentLordPos * mdYearsMilli 4 +
+     mdYearsMilli parentLordPos * mdYearsMilli 5 +
+     mdYearsMilli parentLordPos * mdYearsMilli 6,
+   mdYearsMilli parentLordPos * mdYearsMilli 0 +
+     mdYearsMilli parentLordPos * mdYearsMilli 1 +
+     mdYearsMilli parentLordPos * mdYearsMilli 2 +
+     mdYearsMilli parentLordPos * mdYearsMilli 3 +
+     mdYearsMilli parentLordPos * mdYearsMilli 4 +
+     mdYearsMilli parentLordPos * mdYearsMilli 5 +
+     mdYearsMilli parentLordPos * mdYearsMilli 6 +
+     mdYearsMilli parentLordPos * mdYearsMilli 7,
+   subPeriodProductSum parentLordPos]
+
+/-- Exact nominal tiling: the cumulative boundaries start at 0, end at
+the parent total, and are strictly increasing, so each child interval
+`[cum k, cum (k+1))` is non-empty and the nine intervals partition the
+parent period. -/
+theorem subPeriodCums_tiling (parentLordPos : Nat) :
+    (subPeriodCums parentLordPos).head? = some 0 ∧
+    (subPeriodCums parentLordPos).getLast? =
+      some (mdYearsMilli parentLordPos * 120000) ∧
+    (subPeriodCums parentLordPos).Pairwise (· < ·) := by
+  have h : parentLordPos % 9 = 0 ∨ parentLordPos % 9 = 1 ∨ parentLordPos % 9 = 2 ∨
+      parentLordPos % 9 = 3 ∨ parentLordPos % 9 = 4 ∨ parentLordPos % 9 = 5 ∨
+      parentLordPos % 9 = 6 ∨ parentLordPos % 9 = 7 ∨ parentLordPos % 9 = 8 := by
+    omega
+  rcases h with h | h | h | h | h | h | h | h | h <;>
+    simp [subPeriodCums, subPeriodProductSum_exact, h, mdYearsMilli] <;> decide
+
+/-- Classical fixed Bhinnashtakavarga totals by planet
+(Sun, Moon, Mars, Mercury, Jupiter, Venus, Saturn). Each BAV total is
+chart-invariant because it sums the same benefic-place contributions;
+their sum is the classical Sarvashtakavarga total 337. -/
+def bavTotals : List Nat := [48, 49, 39, 54, 56, 52, 39]
+
+theorem bavTotals_sum : bavTotals.sum = 337 := by decide
+
+/-- Per-source benefic-bindu counts taken from the classical
+`ASHTAKA_VARGA_HOUSES` table (8 sources per target; the count of listed
+benefic houses is the BAV contribution of that source across the 12
+signs). Rows are Sun, Moon, Mars, Mercury, Jupiter, Venus, Saturn. -/
+def bavSourceCounts : List (List Nat) :=
+  [ [8, 4, 8, 7, 4, 3, 8, 6],
+    [6, 7, 6, 8, 7, 7, 4, 4],
+    [5, 3, 7, 4, 4, 4, 7, 5],
+    [5, 6, 8, 8, 4, 8, 8, 7],
+    [9, 5, 7, 8, 8, 6, 4, 9],
+    [3, 9, 6, 5, 5, 9, 7, 8],
+    [7, 3, 6, 6, 4, 3, 4, 6] ]
+
+/-- The table-derived BAV totals are the classical fixed values. -/
+theorem bavSourceCounts_totals :
+    bavSourceCounts.map List.sum = [48, 49, 39, 54, 56, 52, 39] := by decide
+
+/-- Sarvashtakavarga invariant: the seven table-derived BAV totals sum
+to 337 for every chart (the contribution counts are chart-independent). -/
+theorem savTotal_337 : (bavSourceCounts.map List.sum).sum = 337 := by decide
 
 /-! Concrete checks, cross-verified against the Python oracle
 (jhora const lists and the `vimsottari_adhipati(nak, seed_star)`

@@ -1658,14 +1658,27 @@ const TITHI_NAMES_HOSTED: [&str; 15] = [
     "Purnima",
 ];
 
+fn parse_rise_set_mode(req: &Value) -> Result<jyotish_panchanga::RiseSetMode, ApiError> {
+    match req.get("rise_set_mode") {
+        None | Some(Value::Null) => Ok(jyotish_panchanga::RiseSetMode::Hindu),
+        Some(Value::String(s)) => jyotish_panchanga::RiseSetMode::parse(s)
+            .ok_or_else(|| ApiError::validation("rise_set_mode must be 'hindu' or 'apparent'")),
+        Some(_) => Err(ApiError::validation(
+            "rise_set_mode must be 'hindu' or 'apparent'",
+        )),
+    }
+}
+
 fn panchanga_value<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value, ApiError> {
     let moment = parse_place_moment(req)?;
-    let ext = jyotish_panchanga::panchanga_extended_at(
+    let rise_mode = parse_rise_set_mode(req)?;
+    let ext = jyotish_panchanga::panchanga_extended_at_with_mode(
         eph,
         moment.jd_ut,
         moment.lat,
         moment.lon,
         moment.tz,
+        rise_mode,
     )
     .map_err(|e| internal_err("PanchangaError", &e))?;
     let b = &ext.basics;
@@ -1733,12 +1746,13 @@ fn panchanga_value<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value
     // (e.g. polar day/night with no next sunrise).
     {
         let obj = out.as_object_mut().expect("panchanga object");
-        let next_sunrise_res = jyotish_panchanga::sunrise_jd_ut(
+        let next_sunrise_res = jyotish_panchanga::sunrise_jd_ut_with_mode(
             eph,
             moment.jd_ut + 1.0,
             moment.lat,
             moment.lon,
             moment.tz,
+            rise_mode,
         );
         match next_sunrise_res {
             Ok(next_sunrise) => {
@@ -1775,20 +1789,22 @@ fn panchanga_value<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value
                 );
                 let current_res: Result<jyotish_panchanga::NorthChoghadiyaCurrent, String> =
                     if moment.jd_ut < b.sunrise_jd_ut {
-                        match jyotish_panchanga::sunset_jd_ut(
+                        match jyotish_panchanga::sunset_jd_ut_with_mode(
                             eph,
                             moment.jd_ut - 1.0,
                             moment.lat,
                             moment.lon,
                             moment.tz,
+                            rise_mode,
                         ) {
                             Ok(prev_sunset) => {
-                                let prev_vaara = match jyotish_panchanga::sunrise_jd_ut(
+                                let prev_vaara = match jyotish_panchanga::sunrise_jd_ut_with_mode(
                                     eph,
                                     moment.jd_ut - 1.0,
                                     moment.lat,
                                     moment.lon,
                                     moment.tz,
+                                    rise_mode,
                                 ) {
                                     Ok(sr_prev) => jyotish_panchanga::vedic_weekday(
                                         moment.jd_ut - 1.0,
@@ -1860,6 +1876,17 @@ fn panchanga_value<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value
             }
         }
     }
+    if req.get("rise_set_mode").is_some_and(|v| !v.is_null()) {
+        if let Some(obj) = out.as_object_mut() {
+            obj.insert(
+                "rise_set_mode".into(),
+                json!(match rise_mode {
+                    jyotish_panchanga::RiseSetMode::Hindu => "hindu",
+                    jyotish_panchanga::RiseSetMode::Apparent => "apparent",
+                }),
+            );
+        }
+    }
     Ok(out)
 }
 
@@ -1872,12 +1899,14 @@ pub fn panchanga_at<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Valu
 /// `POST /api/v1/chart/muhurta` (`service.muhurta_at`).
 pub fn muhurta_at<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value, ApiError> {
     let moment = parse_place_moment(req)?;
-    let ext = jyotish_panchanga::panchanga_extended_at(
+    let rise_mode = parse_rise_set_mode(req)?;
+    let ext = jyotish_panchanga::panchanga_extended_at_with_mode(
         eph,
         moment.jd_ut,
         moment.lat,
         moment.lon,
         moment.tz,
+        rise_mode,
     )
     .map_err(|e| internal_err("PanchangaError", &e))?;
     let mut out = panchanga_value(eph, req)?;
@@ -3636,6 +3665,36 @@ mod tests {
         assert!(!periods.is_empty());
         assert!(periods[0]["lord"].is_string());
         assert!(periods[0]["start"].is_string());
+    }
+
+    #[test]
+    fn panchanga_rise_set_mode_validation_and_echo() {
+        let mut req = json!({
+            "date": "01/01/1990", "time": "12:34",
+            "lat": 28.6139, "lon": 77.209, "timezone_offset_hours": 5.5
+        });
+        req["rise_set_mode"] = json!("bogus");
+        assert!(parse_rise_set_mode(&req).is_err());
+        req["rise_set_mode"] = json!("apparent");
+        assert_eq!(
+            parse_rise_set_mode(&req).unwrap(),
+            jyotish_panchanga::RiseSetMode::Apparent
+        );
+        let apparent = panchanga_at(&LinearDelhiStub, &req).expect("apparent panchanga");
+        assert_eq!(apparent["rise_set_mode"], "apparent");
+        req.as_object_mut().unwrap().remove("rise_set_mode");
+        let hindu = panchanga_at(&LinearDelhiStub, &req).expect("hindu panchanga");
+        // The apparent (upper-limb + refraction) sunrise is earlier and
+        // sunset later than the Hindu (disc-centre, no-refraction) pair.
+        let ar = apparent["sunrise"].as_str().unwrap();
+        let hr = hindu["sunrise"].as_str().unwrap();
+        let aset = apparent["sunset"].as_str().unwrap();
+        let hset = hindu["sunset"].as_str().unwrap();
+        assert!(ar < hr, "apparent sunrise {ar} should precede hindu {hr}");
+        assert!(
+            aset > hset,
+            "apparent sunset {aset} should follow hindu {hset}"
+        );
     }
 
     #[test]

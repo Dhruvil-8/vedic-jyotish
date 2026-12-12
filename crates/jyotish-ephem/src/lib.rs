@@ -107,6 +107,23 @@ pub trait Ephemeris {
         let speed = self.planet_longitude_speed_deg_day(jd_ut, planet)?;
         Ok((lon, speed))
     }
+
+    /// Optional exact apparent sunrise/sunset (upper limb + standard
+    /// refraction), seeded at a UT Julian day. `None` means the backend
+    /// cannot provide an exact apparent event (the panchanga layer then
+    /// falls back to its altitude solver); `Some(Ok(None))` means the
+    /// event is circumpolar on that date. The Swiss backend delegates to
+    /// `swe_rise_trans` with `RiseSetOptions::standard()`.
+    fn rise_set_apparent(
+        &self,
+        _jd_ut_seed: f64,
+        _rising: bool,
+        _lat_deg: f64,
+        _lon_deg: f64,
+        _elevation_m: f64,
+    ) -> Option<Result<Option<f64>, String>> {
+        None
+    }
 }
 
 /// Placeholder used until the Swiss Ephemeris FFI backend is wired.
@@ -2124,6 +2141,28 @@ impl Ephemeris for SwissEphemeris {
     fn planet_longitude_and_speed(&self, jd_ut: f64, planet: u8) -> Result<(f64, f64), String> {
         let xx = self.calc_body(jd_ut, planet)?;
         Ok((xx[0].rem_euclid(360.0), xx[3]))
+    }
+
+    /// Exact apparent rise/set via `swe_rise_trans` with the C default
+    /// bits (upper limb, refraction, apparent position), matching the
+    /// live hosted API's `RiseSetOptions::standard()` composition.
+    fn rise_set_apparent(
+        &self,
+        jd_ut_seed: f64,
+        rising: bool,
+        lat_deg: f64,
+        lon_deg: f64,
+        elevation_m: f64,
+    ) -> Option<Result<Option<f64>, String>> {
+        Some(self.rise_set(
+            jd_ut_seed,
+            0,
+            rising,
+            lat_deg,
+            lon_deg,
+            elevation_m,
+            RiseSetOptions::standard(),
+        ))
     }
 }
 

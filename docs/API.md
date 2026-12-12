@@ -131,6 +131,15 @@ JSON numbers; wrong types are 422.
 Place-moment inputs (panchanga, muhurta, eclipse, extension place routes) use
 the flat variant: `date` (required), `time` (default `12:00`), `lat`, `lon`,
 `timezone_offset_hours`/`timezone` (required), `place_name` (optional).
+Panchanga and muhurta also accept optional `rise_set_mode`:
+
+- `hindu` (default) - PyJHora/Jagannatha Hora criterion: solar disc centre,
+  geometric horizon, no refraction.
+- `apparent` - civil/observational criterion: upper limb with standard
+  refraction (centre altitude about -0.8333 deg).
+
+The selected mode drives sunrise/sunset and every derived window (Choghadiya,
+shubha hora, muhurtas). Invalid values return 422.
 
 ### Profile (`profile`, all fields optional)
 
