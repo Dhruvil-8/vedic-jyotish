@@ -125,6 +125,64 @@ fn bisect_sun_crossing<E: Ephemeris>(
     Ok(0.5 * (lo + hi))
 }
 
+/// Solve a bracketed crossing with a safeguarded Newton iteration.
+/// Each step uses one backend call returning both longitude and exact
+/// speed ([`Ephemeris::planet_longitude_and_speed`]), so a typical
+/// crossing converges in 4-6 evaluations instead of the ~24 a pure
+/// bisection needs for the same < 1e-7 day accuracy. The bracket is
+/// maintained at every step; a non-positive/invalid speed falls back to
+/// the bracket midpoint, and an invalid initial bracket falls back to
+/// [`bisect_sun_crossing`].
+fn solve_sun_crossing<E: Ephemeris>(
+    eph: &E,
+    target_norm: f64,
+    lo: f64,
+    hi: f64,
+) -> Result<f64, String> {
+    let (mut lo, mut hi) = (lo, hi);
+    let dlo = signed_delta_deg(target_norm, sun_lon_norm(eph, lo)?);
+    let dhi = signed_delta_deg(target_norm, sun_lon_norm(eph, hi)?);
+    if !(dlo > 0.0 && dhi < 0.0) {
+        return bisect_sun_crossing(eph, target_norm, lo, hi);
+    }
+    let mut x = 0.5 * (lo + hi);
+    for _ in 0..24 {
+        let (lon, speed) = eph.planet_longitude_and_speed(x, SUN_ID)?;
+        if !lon.is_finite() || !speed.is_finite() {
+            return bisect_sun_crossing(eph, target_norm, lo, hi);
+        }
+        let d = signed_delta_deg(target_norm, lon.rem_euclid(360.0));
+        if d.abs() < 1e-10 || hi - lo < 1e-8 {
+            return Ok(x);
+        }
+        if d > 0.0 {
+            lo = x;
+        } else if d < 0.0 {
+            hi = x;
+        } else {
+            return Ok(x);
+        }
+        let mut next = if speed > 0.1 {
+            x + d / speed
+        } else {
+            0.5 * (lo + hi)
+        };
+        // The Newton step may land exactly on a bracket endpoint (that
+        // is the root when the derivative is right); only true
+        // overshoots fall back to bisection.
+        if next < lo || next > hi {
+            next = 0.5 * (lo + hi);
+        }
+        // A step below one ULP means x is already the representable
+        // root (the remaining delta is numerical noise, not error).
+        if next == x {
+            return Ok(x);
+        }
+        x = next;
+    }
+    Ok(0.5 * (lo + hi))
+}
+
 /// Find the JD (UT) at which the sidereal Sun longitude crosses
 /// `target_lon_deg`, the trait-based analogue of
 /// `swe.solcross_ut(target_lon, jd_after, flags)` as used by
@@ -146,8 +204,12 @@ fn bisect_sun_crossing<E: Ephemeris>(
 /// longitude increases, so a genuine crossing is a sign change
 /// positive → negative; a jump of ~±360° in the delta is the ±180°
 /// wrap discontinuity (Sun opposite the target) and is ignored, as is
-/// any sign change spanning such a jump. The bracket is then bisected
-/// to < 1e-7 day. Errors on non-finite input, an out-of-range
+/// any sign change spanning such a jump. The first probe jumps most of
+/// the way to the crossing using the mean solar motion (~0.9856°/day)
+/// and a 2-day safety cushion, then the remaining bracket is narrowed
+/// with [`solve_sun_crossing`] (safeguarded Newton) to well below
+/// < 1e-7 day (typically 1e-9 day or better). Errors on non-finite
+/// input, an out-of-range
 /// `direction`, ephemeris failure, or no crossing within ±400 days.
 pub fn sun_crossing_jd<E: Ephemeris>(
     eph: &E,
@@ -172,47 +234,140 @@ pub fn sun_crossing_jd<E: Ephemeris>(
     }
     const STEP_DAYS: f64 = 2.0;
     const MAX_DAYS: f64 = 400.0;
+    /// Mean tropical/sidereal solar motion in degrees per day; only
+    /// used to place the first probe, never as the answer.
+    const MEAN_SUN_DEG_PER_DAY: f64 = 0.98564736;
     if direction >= 0 {
+        // Delta is positive while the target is still ahead; the mean
+        // motion puts the probe within a couple of days of the root.
+        let jump = (delta0 / MEAN_SUN_DEG_PER_DAY).clamp(0.0, MAX_DAYS);
+        let probe = jd_approx + (jump - STEP_DAYS).max(0.0);
         let mut prev_jd = jd_approx;
         let mut prev_delta = delta0;
-        let mut step = STEP_DAYS;
-        while step <= MAX_DAYS + 1e-9 {
-            let cur_jd = jd_approx + step;
+        if probe > jd_approx {
+            let d = signed_delta_deg(target_norm, sun_lon_norm(eph, probe)?);
+            if d == 0.0 {
+                return Ok(probe);
+            }
+            if prev_delta > 0.0 && d < 0.0 && (d - prev_delta).abs() < 180.0 {
+                return solve_sun_crossing(eph, target_norm, prev_jd, probe);
+            }
+            prev_jd = probe;
+            prev_delta = d;
+        }
+        let mut offset = prev_jd - jd_approx;
+        while offset + STEP_DAYS <= MAX_DAYS + 1e-9 {
+            let cur_jd = prev_jd + STEP_DAYS;
             let cur_delta = signed_delta_deg(target_norm, sun_lon_norm(eph, cur_jd)?);
             if cur_delta == 0.0 {
                 return Ok(cur_jd);
             }
             if prev_delta > 0.0 && cur_delta < 0.0 && (cur_delta - prev_delta).abs() < 180.0 {
-                return bisect_sun_crossing(eph, target_norm, prev_jd, cur_jd);
+                return solve_sun_crossing(eph, target_norm, prev_jd, cur_jd);
             }
             prev_jd = cur_jd;
             prev_delta = cur_delta;
-            step += STEP_DAYS;
+            offset += STEP_DAYS;
         }
         Err(format!(
             "sun_crossing_jd: no forward Sun crossing of {target_norm} deg within {MAX_DAYS} days after JD(UT) {jd_approx}"
         ))
     } else {
+        let jump = (-delta0 / MEAN_SUN_DEG_PER_DAY).clamp(0.0, MAX_DAYS);
+        let probe = jd_approx - (jump - STEP_DAYS).max(0.0);
         let mut prev_jd = jd_approx;
         let mut prev_delta = delta0;
-        let mut step = STEP_DAYS;
-        while step <= MAX_DAYS + 1e-9 {
-            let cur_jd = jd_approx - step;
+        if probe < jd_approx {
+            let d = signed_delta_deg(target_norm, sun_lon_norm(eph, probe)?);
+            if d == 0.0 {
+                return Ok(probe);
+            }
+            // Scanning backward: genuine crossing is delta < 0 at the
+            // later JD (prev) to delta > 0 at the earlier JD (probe).
+            if prev_delta < 0.0 && d > 0.0 && (d - prev_delta).abs() < 180.0 {
+                return solve_sun_crossing(eph, target_norm, probe, prev_jd);
+            }
+            prev_jd = probe;
+            prev_delta = d;
+        }
+        let mut offset = jd_approx - prev_jd;
+        while offset + STEP_DAYS <= MAX_DAYS + 1e-9 {
+            let cur_jd = prev_jd - STEP_DAYS;
             let cur_delta = signed_delta_deg(target_norm, sun_lon_norm(eph, cur_jd)?);
             if cur_delta == 0.0 {
                 return Ok(cur_jd);
             }
-            // Scanning backward: genuine crossing is delta < 0 at the
-            // later JD (prev) to delta > 0 at the earlier JD (cur).
             if prev_delta < 0.0 && cur_delta > 0.0 && (cur_delta - prev_delta).abs() < 180.0 {
-                return bisect_sun_crossing(eph, target_norm, cur_jd, prev_jd);
+                return solve_sun_crossing(eph, target_norm, cur_jd, prev_jd);
             }
             prev_jd = cur_jd;
             prev_delta = cur_delta;
-            step += STEP_DAYS;
+            offset += STEP_DAYS;
         }
         Err(format!(
             "sun_crossing_jd: no backward Sun crossing of {target_norm} deg within {MAX_DAYS} days before JD(UT) {jd_approx}"
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Sun moving at a constant rate: the solver's answer must match the
+    /// analytic crossing to floating-point precision, not merely the
+    /// historical 1e-7 day bisection tolerance.
+    struct LinearEphemeris {
+        j0: f64,
+        lon0: f64,
+        rate_deg_per_day: f64,
+    }
+
+    impl Ephemeris for LinearEphemeris {
+        fn planet_longitude(&self, jd_ut: f64, _planet: u8) -> Result<f64, String> {
+            Ok((self.lon0 + self.rate_deg_per_day * (jd_ut - self.j0)).rem_euclid(360.0))
+        }
+    }
+
+    const RATE: f64 = 0.985_647_36;
+
+    #[test]
+    fn linear_crossing_forward_and_backward_are_exact() {
+        let eph = LinearEphemeris {
+            j0: 2_447_892.0,
+            lon0: 10.0,
+            rate_deg_per_day: RATE,
+        };
+        let forward = sun_crossing_jd(&eph, 100.0, eph.j0, 1).unwrap();
+        let expected_forward = eph.j0 + (100.0 - 10.0) / RATE;
+        assert!(
+            (forward - expected_forward).abs() < 1e-9,
+            "forward: expected {expected_forward}, got {forward}"
+        );
+
+        let backward = sun_crossing_jd(&eph, 100.0, eph.j0 + 200.0, -1).unwrap();
+        let expected_backward = eph.j0 + (100.0 - 10.0) / RATE;
+        assert!(
+            (backward - expected_backward).abs() < 1e-9,
+            "backward: expected {expected_backward}, got {backward}"
+        );
+    }
+
+    #[test]
+    fn linear_sidereal_year_span_is_exact() {
+        let eph = LinearEphemeris {
+            j0: 2_447_892.0,
+            lon0: 0.0,
+            rate_deg_per_day: RATE,
+        };
+        let jd = eph.j0 + 17.25;
+        let prev = sun_crossing_jd(&eph, 0.0, jd - 1e-7, -1).unwrap();
+        let next = sun_crossing_jd(&eph, 0.0, jd + 1e-7, 1).unwrap();
+        let expected = 360.0 / RATE;
+        assert!(
+            ((next - prev) - expected).abs() < 1e-9,
+            "year span: expected {expected}, got {}",
+            next - prev
+        );
     }
 }

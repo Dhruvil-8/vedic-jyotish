@@ -85,12 +85,50 @@ One workspace, 20 crates, one lockfile.
 
 ## Verification
 
-- `cargo test --workspace`: 410 passed, 26 ignored (the ignored tests need
+- `cargo test --workspace`: 418 passed, 26 ignored (the ignored tests need
   Swiss Ephemeris data files).
 - Lean: 153 theorems and 124 definitions, build green, no `sorry`.
 - Endpoint parity matrix against the hosted PyJHora service: 0 failures.
   Remaining differences are listed in [docs/API.md](docs/API.md).
 - Accuracy details and tolerances are in the API and Lean documents.
+
+## Performance
+
+Local HTTP benchmark on the same 4-core laptop (Ryzen 5 2500U), release
+build, identical payloads, medians after warm-up. Python is the hosted
+PyJHora FastAPI service (uvicorn, its own in-process chart cache); Rust is
+`jyotish-api serve` with the bundled Swiss data.
+
+| Measure | Rust | Python |
+|---|---|---|
+| Startup to first 200 OK | 0.014 s | 6.7 s |
+| `chart/full`, first request | 0.18 s | 0.42 s |
+| `chart/full`, unique charts | 0.11-0.17 s | 0.36 s |
+| `chart/full`, cached repeat | 3 ms | 40 ms |
+| `panchanga` | 46 ms | 228 ms |
+| `dasha` level 1 | 8.6 ms | 11 ms |
+| `strength` | 40 ms | 75 ms |
+| RSS at startup | 5.7 MB | 90 MB |
+| RSS after 200 unique charts | 27.5 MB | 96 MB |
+
+A 200-request sequential run plus 40 concurrent requests completed with zero
+failures. Machine load moves these numbers by tens of percent; the ratios are
+the reliable part.
+
+Two implementation details drive most of the gap:
+
+- The Swiss Ephemeris path is applied once per process/path instead of before
+  every calculation. `swe_set_ephe_path` internally calls `swe_close()`, so
+  re-applying it per calculation closed every ephemeris file and dropped its
+  caches (about 8 s per `chart/full` on this machine before the fix).
+- Solar crossings use a mean-motion seed and a safeguarded Newton solve with
+  the exact solar speed, instead of a 2-day scan plus bisection. This is both
+  faster and more accurate: crossings are solved to well below 1e-9 day,
+  versus the previous 1e-7 day bisection tolerance.
+
+`chart/full` also mirrors the hosted 1-hour, 512-entry result cache (serialized
+response bytes, so an entry costs about 90 KB rather than a parsed JSON tree).
+Requests that include live `transits` bypass the cache.
 
 ## Ephemeris data
 

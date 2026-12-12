@@ -466,17 +466,12 @@ fn compute_core<E: Ephemeris + 'static>(eph: &E, birth: &ParsedBirth) -> Result<
     })
 }
 
-/// Speed estimate (deg/day) by central finite difference over ±0.5 day —
-/// the trait exposes longitudes only. `None` when unavailable (mirrors
-/// hosted `_speed` returning None -> speed/retrograde keys omitted).
+/// Exact speed (deg/day) from the backend (Swiss `FLG_SPEED` xx[3],
+/// matching hosted `_speed`). `None` when unavailable, mirroring hosted
+/// `_speed` returning None -> speed/retrograde keys omitted.
 fn planet_speed<E: Ephemeris + 'static>(eph: &E, jd_ut: f64, planet: u8) -> Option<f64> {
-    let ahead = eph.planet_longitude(jd_ut + 0.5, planet).ok()?;
-    let behind = eph.planet_longitude(jd_ut - 0.5, planet).ok()?;
-    if !ahead.is_finite() || !behind.is_finite() {
-        return None;
-    }
-    let diff = (ahead - behind + 540.0).rem_euclid(360.0) - 180.0;
-    Some(diff)
+    let speed = eph.planet_longitude_speed_deg_day(jd_ut, planet).ok()?;
+    speed.is_finite().then_some(speed)
 }
 
 /// Serializer dignity (`app/serializers.py:dignity`), planet idx 0..6.

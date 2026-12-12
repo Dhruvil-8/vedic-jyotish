@@ -33,8 +33,8 @@ pub fn varga_sign(lon: f64, factor: u32) -> (usize, f64) {
     };
     let deg_in_part = (deg - seg as f64 * width) * factor as f64;
 
-    let odd = sign_idx % 2 == 0;
-    let movable = sign_idx % 3 == 0;
+    let odd = sign_idx.is_multiple_of(2);
+    let movable = sign_idx.is_multiple_of(3);
     let fixed = sign_idx % 3 == 1;
     let element = sign_idx % 4;
 

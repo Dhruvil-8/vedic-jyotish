@@ -11,6 +11,10 @@
 //!   (default: `samples/` next to this crate's manifest, if present).
 //! * `RATE_LIMIT_PER_MIN` — default per-IP tier limit (default 120,
 //!   mirroring the hosted `RATE_LIMIT_PER_MIN`).
+//! * `RATE_LIMIT_TIERS` — apply the hosted per-path caps
+//!   (chart/full 20/min, etc.; default `true`). `false`/`0`/`off`
+//!   applies only `RATE_LIMIT_PER_MIN` to every route, for
+//!   self-hosted deployments and load tests.
 //! * `API_KEYS` — comma list of accepted `x-api-key` values; when
 //!   non-empty the API-key gate is on (non-exempt routes require a
 //!   valid header, 401 otherwise; exempt: `/` and
@@ -37,6 +41,11 @@ pub struct Config {
     pub ephe_path: Option<PathBuf>,
     pub samples_dir: PathBuf,
     pub rate_limit_per_min: usize,
+    /// Apply the hosted per-path tier caps (chart/full 20/min, etc.).
+    /// `true` by default (hosted parity); set `RATE_LIMIT_TIERS=false`
+    /// for self-hosted deployments that want only the flat
+    /// `RATE_LIMIT_PER_MIN` limit on every route.
+    pub rate_limit_tiers: bool,
     /// API-key gate enabled (see [`parse_api_keys`]).
     pub api_key_gate: bool,
     /// Accepted `x-api-key` values when the gate is enabled (empty +
@@ -118,6 +127,12 @@ impl Config {
             .and_then(|v| v.trim().parse::<usize>().ok())
             .filter(|&n| n > 0)
             .unwrap_or(120);
+        let rate_limit_tiers = std::env::var("RATE_LIMIT_TIERS")
+            .map(|v| {
+                let v = v.trim();
+                !(v.eq_ignore_ascii_case("false") || v == "0" || v.eq_ignore_ascii_case("off"))
+            })
+            .unwrap_or(true);
         let (api_key_gate, api_keys) = parse_api_keys(
             std::env::var("API_KEYS").ok().as_deref(),
             std::env::var("REQUIRE_API_KEY").ok().as_deref(),
@@ -131,6 +146,7 @@ impl Config {
             ephe_path,
             samples_dir,
             rate_limit_per_min,
+            rate_limit_tiers,
             api_key_gate,
             api_keys,
             trusted_proxy,
@@ -144,6 +160,7 @@ impl Config {
             ephe_path: None,
             samples_dir: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("samples"),
             rate_limit_per_min: 120,
+            rate_limit_tiers: true,
             api_key_gate: false,
             api_keys: Vec::new(),
             trusted_proxy: false,

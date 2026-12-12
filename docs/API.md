@@ -41,6 +41,7 @@ bind exits with code 1.
 | `EPHE_PATH` | `./ephe` when present (bundled full Swiss set), else unset | Directory containing the Swiss Ephemeris `.se1` files. The repository ships the full data set in `ephe/`; when unset, `ephe/` (or `../ephe`) is auto-detected. If no data is found, the C library falls back to its built-in Moshier ephemeris. The live `capabilities` response reports the active path. |
 | `SAMPLES_DIR` | `<crate>/samples` | Directory served by the samples endpoints. |
 | `RATE_LIMIT_PER_MIN` | `120` | Default per-IP rate tier. Values `<= 0` fall back to 120. |
+| `RATE_LIMIT_TIERS` | `true` | Apply the hosted per-path caps below. `false`/`0`/`off` applies only `RATE_LIMIT_PER_MIN` to every route, for self-hosted deployments and load tests. |
 | `API_KEYS` | unset | Comma-separated API keys. A non-empty value enables the API-key gate and takes precedence over the `REQUIRE_API_KEY` + `API_SECRET_KEY` pair. |
 | `REQUIRE_API_KEY` | unset | `true` (case-insensitive) enables the gate using the single `API_SECRET_KEY`. Consulted only when `API_KEYS` is unset or empty. |
 | `API_SECRET_KEY` | empty | Single hosted-parity key. Empty with the gate enabled means fail-closed: no key is valid. |
@@ -51,13 +52,20 @@ bind exits with code 1.
 
 - **Body limit:** 1 MB on all routes.
 - **CORS:** any origin, GET/POST, any headers.
+- **Response compression:** gzip when the client advertises it, at the
+  fastest compression level (JSON compresses about 10x with a few
+  milliseconds of CPU on a full chart).
+- **`chart/full` cache:** successful chart-only requests (a `modules`
+  array without `transits`) are cached in-process for 1 hour, up to 512
+  entries, FIFO eviction, mirroring the hosted service. Requests that
+  include `transits` are always computed fresh and bypass the cache.
 - **Rate limiting:** per-client-IP sliding 60-second window. The client
   identity is the socket peer address. `x-forwarded-for` (first token) and
   `x-real-ip` are honored only when `TRUSTED_PROXY=true`; otherwise spoofed
   headers cannot change buckets. Requests without connect info share an
   `"unknown"` bucket. Over-limit responses are **429** with a `Retry-After`
   header and `{"detail": "Rate limit exceeded (free-tier fair use); retry shortly"}`.
-- **Rate tiers** (first prefix match wins):
+- **Rate tiers** (first prefix match wins; disabled by `RATE_LIMIT_TIERS=false`):
 
 | Tier | Routes |
 |---|---|

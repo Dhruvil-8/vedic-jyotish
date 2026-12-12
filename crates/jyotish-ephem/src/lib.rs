@@ -49,9 +49,12 @@
 //!
 //! This module serializes every configure-then-compute sequence behind
 //! one process-wide `Mutex` (the analogue of the Python service's
-//! `COMPUTE_LOCK`), re-applying the instance's settings on each call,
-//! so concurrent `planet_longitude` calls through this crate cannot
-//! interleave a settings change with another instance's calculation.
+//! `COMPUTE_LOCK`), applying the instance's settings when they differ
+//! from the C library's current globals (the path and sidereal mode are
+//! cached, because re-applying `swe_set_ephe_path` flushes every open
+//! ephemeris file), so concurrent `planet_longitude` calls through this
+//! crate cannot interleave a settings change with another instance's
+//! calculation.
 //! Nevertheless callers must serialize *profile switches*: do not run
 //! two different ayanamsa profiles from different threads expecting
 //! them to coexist, and do not call the C library through any other
@@ -91,6 +94,18 @@ pub trait Ephemeris {
         // Span is exactly 1 day, so the unwrapped difference is the
         // speed in deg/day.
         Ok((after - before + 180.0).rem_euclid(360.0) - 180.0)
+    }
+
+    /// Longitude (degrees 0..360) and speed (degrees/day) for `planet`
+    /// at `jd_ut` in one backend call when supported. The default
+    /// composes the two methods above; the Swiss backend overrides it
+    /// to use the single `swe_calc_ut` result, which already carries
+    /// both fields. The solar-crossing solver uses this to halve the
+    /// FFI calls behind every Vimshottari boundary.
+    fn planet_longitude_and_speed(&self, jd_ut: f64, planet: u8) -> Result<(f64, f64), String> {
+        let lon = self.planet_longitude(jd_ut, planet)?;
+        let speed = self.planet_longitude_speed_deg_day(jd_ut, planet)?;
+        Ok((lon, speed))
     }
 }
 
@@ -643,6 +658,40 @@ fn lock_global() -> MutexGuard<'static, ()> {
 /// for the same reason as [`lock_global`].
 fn lock_source(cell: &Mutex<Option<EphemerisSource>>) -> MutexGuard<'_, Option<EphemerisSource>> {
     cell.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// The C-library global settings this process has already applied.
+///
+/// `swe_set_ephe_path` is **not** a cheap setter: the C implementation
+/// calls `swe_close()`, closing every open ephemeris file and dropping
+/// all cached planetary data, then re-opens the lunar file and computes
+/// a J2000 Moon position to recover the DE number. Re-applying an
+/// unchanged path before every ephemeris call therefore reloads the
+/// `.se1` files (and their caches) on every request - measured at
+/// roughly 8 s for one `chart/full` on the Delhi sample versus tens of
+/// milliseconds when the path is applied once. The sidereal mode is a
+/// plain integer assignment, but it is cached the same way so a
+/// sequence of identical requests performs no C-global writes at all.
+///
+/// Invariant: only mutated while [`SWISS_GLOBAL_LOCK`] is held, so the
+/// recorded values always match the C library's globals.
+#[derive(Default)]
+struct AppliedGlobals {
+    ephe_path: Option<PathBuf>,
+    sid_mode: Option<i32>,
+}
+
+static APPLIED_GLOBALS: Mutex<AppliedGlobals> = Mutex::new(AppliedGlobals {
+    ephe_path: None,
+    sid_mode: None,
+});
+
+/// Lock [`APPLIED_GLOBALS`], recovering from poisoning like the other
+/// Swiss-state locks.
+fn lock_applied() -> MutexGuard<'static, AppliedGlobals> {
+    APPLIED_GLOBALS
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 /// Build an error string from a failed Swiss call (`rc < 0` plus the
@@ -1825,30 +1874,46 @@ impl SwissEphemeris {
         })
     }
 
-    /// Apply this instance's settings to the C library's global state.
-    /// Caller must hold [`lock_global`].
+    /// Apply this instance's settings to the C library's global state,
+    /// skipping calls that would be no-ops. Caller must hold
+    /// [`lock_global`].
     ///
-    /// The sidereal mode is (re-)set for every non-tropical mode. For
-    /// [`AyanamsaMode::Tropical`] no `swe_set_sid_mode` call is made
-    /// (there is no C tropical sidereal mode; `SEFLG_TROPICAL` is 0),
-    /// and the C global sidereal mode is left untouched - harmless
-    /// because every tropical calculation omits `SEFLG_SIDEREAL`.
-    /// The ephemeris path is set only when `ephe_path` is `Some`;
-    /// when it is `None` the C-level path is left untouched, so it
-    /// retains whatever value prior global state established (see
-    /// `SwissEphemeris::new`).
+    /// The sidereal mode is set when it differs from the recorded
+    /// global. For [`AyanamsaMode::Tropical`] no `swe_set_sid_mode`
+    /// call is made (there is no C tropical sidereal mode;
+    /// `SEFLG_TROPICAL` is 0), and the C global sidereal mode is left
+    /// untouched - harmless because every tropical calculation omits
+    /// `SEFLG_SIDEREAL`. The ephemeris path is set only when
+    /// `ephe_path` is `Some`; when it is `None` the C-level path is
+    /// left untouched, so it retains whatever value prior global state
+    /// established (see `SwissEphemeris::new`). Re-setting the same
+    /// path is skipped because `swe_set_ephe_path` closes every open
+    /// ephemeris file and discards the C library's caches (see
+    /// [`AppliedGlobals`]).
     fn apply_locked(&self) -> Result<(), String> {
+        let mut applied = lock_applied();
         if let Some(path) = &self.ephe_path {
-            let c_path = CString::new(path.display().to_string())
-                .map_err(|_| format!("ephemeris path contains a NUL byte: {}", path.display()))?;
-            // SAFETY: `c_path` is a valid NUL-terminated string that
-            // outlives the call; the C library copies the path.
-            unsafe { sweph_sys::swe_set_ephe_path(c_path.as_ptr()) };
+            if applied.ephe_path.as_deref() != Some(path.as_path()) {
+                let c_path = CString::new(path.display().to_string()).map_err(|_| {
+                    format!("ephemeris path contains a NUL byte: {}", path.display())
+                })?;
+                // SAFETY: `c_path` is a valid NUL-terminated string that
+                // outlives the call; the C library copies the path.
+                //
+                // Only reached when the path actually changed: this C
+                // call closes all ephemeris files and drops their
+                // cached data (see `AppliedGlobals`).
+                unsafe { sweph_sys::swe_set_ephe_path(c_path.as_ptr()) };
+                applied.ephe_path = Some(path.clone());
+            }
         }
         if let Some(sid_mode) = self.ayanamsa.swe_sid_mode() {
-            // SAFETY: plain-integer arguments, no pointers; t0/ayan_t0
-            // are ignored for predefined modes (documented C behaviour).
-            unsafe { sweph_sys::swe_set_sid_mode(sid_mode, 0.0, 0.0) };
+            if applied.sid_mode != Some(sid_mode) {
+                // SAFETY: plain-integer arguments, no pointers; t0/ayan_t0
+                // are ignored for predefined modes (documented C behaviour).
+                unsafe { sweph_sys::swe_set_sid_mode(sid_mode, 0.0, 0.0) };
+                applied.sid_mode = Some(sid_mode);
+            }
         }
         Ok(())
     }
@@ -2052,6 +2117,13 @@ impl Ephemeris for SwissEphemeris {
     /// between the trait override and the inherent implementation).
     fn planet_longitude_speed_deg_day(&self, jd_ut: f64, planet: u8) -> Result<f64, String> {
         SwissEphemeris::planet_longitude_speed_deg_day(self, jd_ut, planet)
+    }
+
+    /// Longitude and exact speed from a single `swe_calc_ut` call
+    /// (`FLG_SPEED` gives xx[3] alongside xx[0]).
+    fn planet_longitude_and_speed(&self, jd_ut: f64, planet: u8) -> Result<(f64, f64), String> {
+        let xx = self.calc_body(jd_ut, planet)?;
+        Ok((xx[0].rem_euclid(360.0), xx[3]))
     }
 }
 
@@ -2592,7 +2664,13 @@ mod tests {
         // Tropical: no SIDEREAL (and no TRUEPOS, matching PyJHora's
         // FLG_SWIEPH|FLG_SPEED branch); sidereal modes keep the
         // historical SWIEPH|SIDEREAL|TRUEPOS|SPEED composition.
-        let tropical = SwissEphemeris::new(AyanamsaMode::Tropical);
+        // Bind both instances to the resolved `.se1` directory: a
+        // pathless `SwissEphemeris::new` relies on process-global C
+        // state, which other tests in this binary also touch.
+        let Some(dir) = resolve_ephe_dir_for_test() else {
+            return;
+        };
+        let tropical = SwissEphemeris::with_ephe_path(AyanamsaMode::Tropical, &dir);
         let (_, flags) = tropical.calc_sidereal(JD, sweph_sys::SE_SUN).unwrap();
         assert_eq!(
             flags & sweph_sys::SEFLG_SIDEREAL,
@@ -2607,7 +2685,7 @@ mod tests {
         assert_ne!(flags & sweph_sys::SEFLG_SPEED, 0);
         assert_ne!(flags & sweph_sys::SEFLG_SWIEPH, 0);
 
-        let lahiri = SwissEphemeris::new(AyanamsaMode::Lahiri);
+        let lahiri = SwissEphemeris::with_ephe_path(AyanamsaMode::Lahiri, &dir);
         let (_, flags) = lahiri.calc_sidereal(JD, sweph_sys::SE_SUN).unwrap();
         assert_ne!(flags & sweph_sys::SEFLG_SIDEREAL, 0);
         assert_ne!(flags & sweph_sys::SEFLG_TRUEPOS, 0);

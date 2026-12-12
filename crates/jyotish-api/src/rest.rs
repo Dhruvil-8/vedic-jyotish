@@ -39,6 +39,127 @@ pub const VERSION: &str = "0.1.0";
 pub struct AppState {
     pub config: Config,
     pub limiter: Arc<RateLimiter>,
+    /// Hosted-parity `chart_full` result cache (`service.py:_cache`:
+    /// 1 h TTL, 512 entries, FIFO eviction). Only chart-only requests
+    /// (no `transits` module) are cached; live transits are always
+    /// computed fresh, exactly as hosted.
+    pub chart_cache: Arc<Mutex<ChartCache>>,
+}
+
+// ---------------------------------------------------------------------------
+// chart_full result cache (hosted `service.py` parity)
+// ---------------------------------------------------------------------------
+
+const CHART_CACHE_TTL: Duration = Duration::from_secs(3600);
+const CHART_CACHE_MAX: usize = 512;
+
+struct ChartCacheEntry {
+    inserted: Instant,
+    /// Serialized JSON response bytes (the wire payload). Storing
+    /// bytes instead of a parsed `serde_json::Value` keeps an entry at
+    /// ~90 KB for a full chart instead of ~0.9 MB of per-node Value
+    /// overhead, and makes a cache hit a memcpy rather than a deep
+    /// clone plus re-serialization.
+    value: Arc<[u8]>,
+}
+
+pub struct ChartCache {
+    entries: HashMap<String, ChartCacheEntry>,
+    order: VecDeque<String>,
+    ttl: Duration,
+    max: usize,
+}
+
+impl ChartCache {
+    pub fn new() -> Self {
+        ChartCache {
+            entries: HashMap::new(),
+            order: VecDeque::new(),
+            ttl: CHART_CACHE_TTL,
+            max: CHART_CACHE_MAX,
+        }
+    }
+
+    fn get(&mut self, key: &str) -> Option<Arc<[u8]>> {
+        let now = Instant::now();
+        match self.entries.get(key) {
+            Some(e) if now.duration_since(e.inserted) < self.ttl => Some(e.value.clone()),
+            Some(_) => {
+                self.entries.remove(key);
+                None
+            }
+            None => None,
+        }
+    }
+
+    fn put(&mut self, key: String, value: Arc<[u8]>) {
+        // Refresh-in-place must not append a duplicate order entry, or
+        // the FIFO would evict a live entry early.
+        if !self.entries.contains_key(&key) {
+            if self.entries.len() >= self.max {
+                while let Some(old) = self.order.pop_front() {
+                    if self.entries.remove(&old).is_some() {
+                        break;
+                    }
+                }
+            }
+            self.order.push_back(key.clone());
+        }
+        self.entries.insert(
+            key,
+            ChartCacheEntry {
+                inserted: Instant::now(),
+                value,
+            },
+        );
+    }
+}
+
+impl Default for ChartCache {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Recursively sort object keys so semantically identical payloads
+/// produce the same cache key regardless of JSON field order (hosted
+/// uses `json.dumps(..., sort_keys=True)`).
+fn canonical_json(v: &Value) -> Value {
+    match v {
+        Value::Object(map) => {
+            let mut keys: Vec<&String> = map.keys().collect();
+            keys.sort();
+            let mut out = Map::new();
+            for k in keys {
+                out.insert(k.clone(), canonical_json(&map[k]));
+            }
+            Value::Object(out)
+        }
+        Value::Array(items) => Value::Array(items.iter().map(canonical_json).collect()),
+        other => other.clone(),
+    }
+}
+
+/// Whether the request asks for live transits (default modules include
+/// them, so only explicitly chart-only requests are cacheable).
+fn wants_transits(req: &Value) -> bool {
+    match req.get("modules") {
+        None | Some(Value::Null) => true,
+        Some(Value::Array(items)) => items.iter().any(|m| m.as_str() == Some("transits")),
+        Some(_) => true, // malformed -> let the service return its 422
+    }
+}
+
+/// Cache key mirroring hosted `"full:" + json.dumps([birth, profile,
+/// cache_modules], sort_keys=True)`.
+fn chart_cache_key(req: &Value, modules: &Value) -> String {
+    let birth = req.get("birth_data").cloned().unwrap_or(Value::Null);
+    let profile = req.get("profile").cloned().unwrap_or_else(|| json!({}));
+    let key = json!([birth, profile, modules]);
+    format!(
+        "full:{}",
+        serde_json::to_string(&canonical_json(&key)).unwrap_or_default()
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -52,19 +173,31 @@ struct IpBucket {
 pub struct RateLimiter {
     buckets: Mutex<HashMap<String, IpBucket>>,
     default_per_min: usize,
+    tiers: bool,
 }
 
 impl RateLimiter {
     pub fn new(default_per_min: usize) -> Self {
+        Self::with_tiers(default_per_min, true)
+    }
+
+    /// `tiers = false` disables the hosted per-path caps and applies
+    /// only `default_per_min` to every route (`RATE_LIMIT_TIERS=false`
+    /// for self-hosted deployments; hosted parity stays on by default).
+    pub fn with_tiers(default_per_min: usize, tiers: bool) -> Self {
         RateLimiter {
             buckets: Mutex::new(HashMap::new()),
             default_per_min,
+            tiers,
         }
     }
 
     /// Hosted tier table (`app/main.py:_TIER_RULES`), path-prefix based.
     /// `/mcp` is counted in the dasha tier (30/min) per the wave-3 brief.
     fn limit_for(&self, path: &str) -> usize {
+        if !self.tiers {
+            return self.default_per_min;
+        }
         const TIERS: [(&str, usize); 11] = [
             ("/search_city", 60),
             ("/api/v1/chart/full", 20),
@@ -250,9 +383,51 @@ macro_rules! birth_handler {
 }
 
 // Profile-driven handlers.
-birth_handler!(chart_full_h, chart_full, |s: &AppState, r: &Value| {
-    profile_and_eph(s, r)
-});
+// `chart/full` is hand-written (not via `birth_handler!`) so it can use
+// the hosted-parity result cache; see `ChartCache`.
+fn chart_json_response(payload: Arc<[u8]>) -> Response {
+    (
+        StatusCode::OK,
+        [(
+            axum::http::header::CONTENT_TYPE,
+            axum::http::HeaderValue::from_static("application/json"),
+        )],
+        axum::body::Body::from(payload.to_vec()),
+    )
+        .into_response()
+}
+
+async fn chart_full_h(
+    State(state): State<Arc<AppState>>,
+    req: Result<Json<Value>, axum::extract::rejection::JsonRejection>,
+) -> Result<Response, ApiError> {
+    let Json(req) = req.map_err(|e| ApiError::validation(format!("invalid JSON body: {e}")))?;
+    let eph = profile_and_eph(&state, &req)?;
+    if wants_transits(&req) {
+        return Ok(Json(service::chart_full(&eph, &req)?).into_response());
+    }
+    let modules = req.get("modules").cloned().unwrap_or(Value::Null);
+    let key = chart_cache_key(&req, &modules);
+    if let Some(hit) = state
+        .chart_cache
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get(&key)
+    {
+        return Ok(chart_json_response(hit));
+    }
+    let result = service::chart_full(&eph, &req)?;
+    let bytes: Arc<[u8]> = serde_json::to_vec(&result)
+        .map_err(|e| crate::error::internal_err("SerializationError", &e.to_string()))?
+        .into();
+    state
+        .chart_cache
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .put(key, bytes.clone());
+    Ok(chart_json_response(bytes))
+}
+
 birth_handler!(chart_rasi_h, chart_rasi, |s: &AppState, r: &Value| {
     profile_and_eph(s, r)
 });
@@ -719,7 +894,11 @@ async fn not_found_h() -> (StatusCode, Json<Value>) {
 
 pub fn build_router(config: Config) -> Router {
     let state = Arc::new(AppState {
-        limiter: Arc::new(RateLimiter::new(config.rate_limit_per_min)),
+        limiter: Arc::new(RateLimiter::with_tiers(
+            config.rate_limit_per_min,
+            config.rate_limit_tiers,
+        )),
+        chart_cache: Arc::new(Mutex::new(ChartCache::new())),
         config,
     });
     Router::new()
@@ -830,6 +1009,16 @@ pub fn build_router(config: Config) -> Router {
                 .allow_headers(tower_http::cors::Any),
         )
         .layer(middleware::from_fn_with_state(state.clone(), rate_limit_mw))
+        // Outermost layer, like hosted `GZipMiddleware`: compress the
+        // final response (including error bodies) when the client
+        // advertises gzip and the body is large enough. `Fastest` keeps
+        // a full chart response at ~2 ms of CPU instead of ~10 ms at the
+        // default level, while still compressing JSON by roughly 10x.
+        .layer(
+            tower_http::compression::CompressionLayer::new()
+                .gzip(true)
+                .quality(tower_http::compression::CompressionLevel::Fastest),
+        )
         .with_state(state)
 }
 
@@ -1304,5 +1493,80 @@ mod tests {
             .unwrap();
         std::env::remove_var("PHOTON_URL");
         assert_eq!(resp.status(), StatusCode::BAD_GATEWAY);
+    }
+
+    #[test]
+    fn chart_cache_key_ignores_object_field_order() {
+        let a = json!({
+            "birth_data": {"date": "01/01/1990", "time": "12:34", "lat": 28.6139},
+            "profile": {"ayanamsa": "Lahiri", "node_type": "Mean"},
+            "modules": ["core", "vargas"]
+        });
+        let b = json!({
+            "modules": ["core", "vargas"],
+            "profile": {"node_type": "Mean", "ayanamsa": "Lahiri"},
+            "birth_data": {"lat": 28.6139, "time": "12:34", "date": "01/01/1990"}
+        });
+        assert_eq!(
+            chart_cache_key(&a, a.get("modules").unwrap()),
+            chart_cache_key(&b, b.get("modules").unwrap())
+        );
+        // Different modules are a different key.
+        assert_ne!(
+            chart_cache_key(&a, &json!(["core"])),
+            chart_cache_key(&a, &json!(["core", "dasha"]))
+        );
+    }
+
+    #[test]
+    fn chart_cache_hits_and_expires() {
+        let mut cache = ChartCache {
+            entries: HashMap::new(),
+            order: VecDeque::new(),
+            ttl: Duration::from_millis(20),
+            max: 2,
+        };
+        let v: Arc<[u8]> = Arc::from(&b"{\"x\":1}"[..]);
+        cache.put("a".into(), v);
+        assert_eq!(cache.get("a").as_deref(), Some(&b"{\"x\":1}"[..]));
+        std::thread::sleep(Duration::from_millis(30));
+        assert_eq!(cache.get("a"), None, "entry must expire after TTL");
+    }
+
+    #[test]
+    fn chart_cache_evicts_fifo_at_max() {
+        let mut cache = ChartCache {
+            entries: HashMap::new(),
+            order: VecDeque::new(),
+            ttl: Duration::from_secs(60),
+            max: 2,
+        };
+        cache.put("a".into(), Arc::from(&b"1"[..]));
+        cache.put("b".into(), Arc::from(&b"2"[..]));
+        cache.put("c".into(), Arc::from(&b"3"[..]));
+        assert_eq!(cache.get("a"), None);
+        assert_eq!(cache.get("b").as_deref(), Some(&b"2"[..]));
+        assert_eq!(cache.get("c").as_deref(), Some(&b"3"[..]));
+    }
+
+    #[test]
+    fn wants_transits_matches_service_module_rules() {
+        assert!(wants_transits(&json!({})));
+        assert!(wants_transits(&json!({"modules": null})));
+        assert!(wants_transits(&json!({"modules": ["core", "transits"]})));
+        assert!(!wants_transits(&json!({"modules": ["core", "vargas"]})));
+        // Malformed modules are passed through to the service (422),
+        // and must not be treated as cacheable.
+        assert!(wants_transits(&json!({"modules": "core"})));
+    }
+
+    #[test]
+    fn rate_limiter_tiers_toggle() {
+        let tiered = RateLimiter::new(120);
+        assert_eq!(tiered.limit_for("/api/v1/chart/full"), 20);
+        assert_eq!(tiered.limit_for("/api/v1/other"), 120);
+        let flat = RateLimiter::with_tiers(500, false);
+        assert_eq!(flat.limit_for("/api/v1/chart/full"), 500);
+        assert_eq!(flat.limit_for("/anything"), 500);
     }
 }

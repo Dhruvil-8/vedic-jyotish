@@ -999,6 +999,7 @@ fn local_day_start_jd_local(jd_local: f64) -> f64 {
 /// local date has no such event (polar day/night or a transition date
 /// whose event falls on an adjacent date) or the ephemeris fails. The
 /// crossing altitude is `altitude_deg - dip(elevation_m)`.
+#[allow(clippy::too_many_arguments)] // mirrors PyJHora's multi-parameter event helper
 fn find_sun_event<E: Ephemeris>(
     eph: &E,
     jd_ut: f64,
@@ -1034,6 +1035,7 @@ fn find_sun_event<E: Ephemeris>(
 /// local date (moon events are ~24.8 h apart), hence the 2-day search
 /// window. Errors when no event occurs in that window (e.g. circumpolar
 /// Moon at extreme latitudes) or the ephemeris fails.
+#[allow(clippy::too_many_arguments)] // mirrors PyJHora's multi-parameter event helper
 fn find_moon_event<E: Ephemeris>(
     eph: &E,
     jd_ut: f64,
@@ -2242,6 +2244,7 @@ fn lunar_month_from_signs(this_solar_raasi: u32, next_solar_raasi: u32) -> (u32,
     ((this_solar_raasi + 1) % 12, adhika)
 }
 
+#[allow(clippy::too_many_arguments)] // mirrors PyJHora's lunar-month helper
 fn lunar_month_inner<E: Ephemeris>(
     eph: &E,
     jd_ut: f64,
@@ -3482,6 +3485,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::type_complexity)] // compact oracle-vector table
     fn pure_indices_match_all_parity_vector_samples() {
         // (label, sun_lon, moon_lon, tithi, yoga, karana, nak0, pada) from
         // parity/panchanga_vectors.json: tithi_raw[0], yoga_raw[0],
@@ -3722,6 +3726,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::type_complexity)] // compact oracle-vector table
     fn sunrise_sunset_match_vectors_with_linear_sun_stub() {
         // End-to-end parity check against parity/panchanga_vectors.json.
         // The stub Sun moves at the mean rate 0.98564736 deg/day from the
@@ -4714,6 +4719,7 @@ mod tests {
     /// Run with: `cargo test -p jyotish-panchanga -- --ignored --nocapture`.
     #[test]
     #[ignore = "requires JHORA_EPHE_DIR pointing at PyJHora .se1 files"]
+    #[allow(clippy::excessive_precision)] // oracle JDs are quoted verbatim
     fn real_ephemeris_delhi_extended_matches_oracle() {
         let Ok(ephe_dir) = std::env::var("JHORA_EPHE_DIR") else {
             eprintln!("skipping: JHORA_EPHE_DIR not set");

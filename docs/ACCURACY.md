@@ -48,7 +48,15 @@ Representative API values: Delhi `chart/full` ascendant `355.888558`, Moon
 `6.782481` (hosted `6.782518`), SAV `337`; North compatibility `24.5/36`
 exact.
 
-## Endpoint matrix (2026-12-11)
+Solar-crossing boundaries (Vimshottari/graha dashas, annual and Tajaka
+charts, the true-sidereal year) are solved with a mean-motion seed plus a
+safeguarded Newton iteration using the exact solar speed. The converged
+crossing is accurate to well below `1e-9` day; the former `1e-7` day
+bisection remains only as a fallback for invalid derivatives. The dasha
+row's `0.43 h` tolerance reflects hosted year-mode/seed behavior, not solver
+error.
+
+## Endpoint matrix (2026-12-12)
 
 `parity/endpoint_matrix.json`: **27 pass, 7 documented divergences, 0 stubs,
 9 extension checks, 0 failures** (43 rows).
