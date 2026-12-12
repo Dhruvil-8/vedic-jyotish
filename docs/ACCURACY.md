@@ -47,6 +47,11 @@ and the commands to reproduce the checks. It complements
 Representative API values: Ujjain `chart/full` ascendant `352.827653`, Moon
 `306.782481`, SAV `337`; North compatibility `24.5/36` exact.
 
+The reference chart is Ujjain (Photon coordinates `23.1885131`,
+`75.7716562`, IST +5:30). Historical PyJHora parity fixtures retain their
+original Delhi-1990 vectors; those are frozen oracle data used for
+regression, not the project reference.
+
 Solar-crossing boundaries (Vimshottari/graha dashas, annual and Tajaka
 charts, the true-sidereal year) are solved with a mean-motion seed plus a
 safeguarded Newton iteration using the exact solar speed. The converged
