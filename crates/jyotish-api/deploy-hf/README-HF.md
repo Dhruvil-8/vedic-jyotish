@@ -1,11 +1,12 @@
 ---
 title: Vedic Jyotish API
-colorFrom: indigo
-colorTo: purple
+emoji: 🕉️
+colorFrom: yellow
+colorTo: red
 sdk: docker
 app_port: 7860
-pinned: false
 license: agpl-3.0
+pinned: false
 ---
 
 # vedic-jyotish -- Hugging Face Space package

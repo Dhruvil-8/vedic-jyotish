@@ -79,7 +79,7 @@ EXPOSE 7860
 USER appuser
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD-SHELL curl -fsS "http://127.0.0.1:${PORT:-7860}/" || exit 1
+    CMD curl -fsS "http://127.0.0.1:${PORT:-7860}/" || exit 1
 
 # Binary modes (crates/jyotish-api/src/main.rs): "serve" (default, REST
 # on PORT, plus the HTTP MCP transport at POST /mcp/) or "mcp" (stdio,
