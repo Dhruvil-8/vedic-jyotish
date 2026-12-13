@@ -63,6 +63,10 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: android-actions/setup-android@v3
+        with:
+          # v3 defaults to "tools platform-tools"; Google removed the obsolete
+          # "tools" package, so install only the package that still exists.
+          packages: "platform-tools"
       - name: Accept Android SDK licenses
         run: yes | sdkmanager --licenses || true
       - name: Install Android NDK
