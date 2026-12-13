@@ -17,6 +17,9 @@ Status: 0.1.0, not published yet.
   eclipses, vratha observances, Pancha Pakshi, Surya Siddhanta and Khanda
   Khaadyaka.
 - A REST + MCP service binary (`jyotish-api`).
+- One typed engine facade (`jyotish-engine`) shared by a browser WASM
+  adapter (`jyotish-wasm`) and an Android/iOS UniFFI adapter
+  (`jyotish-ffi`).
 - Library crates plus a `vedic-jyotish` umbrella crate with feature flags.
 
 ## Quick start
@@ -53,12 +56,55 @@ let (nak_idx, pada) = nakshatra_pada(306.782481);
 assert_eq!((nak_idx, pada), (23, 1));
 ```
 
-`full` enables the domain crates but not the Swiss FFI backend; add the
-`swiss` feature for that. Individual crates can also be used directly.
+`full` enables the domain crates and the typed `engine` facade but not
+the Swiss FFI backend; add the `swiss` feature for that. Individual
+crates can also be used directly.
+
+With any backend implementing `jyotish_ephem::Ephemeris`:
+
+```rust
+use vedic_jyotish::engine::Engine;
+
+let engine = Engine::new(backend);
+let out = engine.dispatch("chart/full", &request)?; // serde_json::Value
+```
+
+The same facade is what the REST, WASM and Android shells call.
+
+## Platforms: one engine, three shells
+
+The same Rust calculation core now runs in three places:
+
+- **Native REST/MCP** — `jyotish-api` (axum) with the Swiss backend.
+- **Browser WASM** — `jyotish-wasm` (`wasm-bindgen`); the page supplies
+  ephemeris values through a small JS provider (e.g. a Swiss Ephemeris
+  JS/WASM package).
+- **Android/iOS** — `jyotish-ffi` (UniFFI); Kotlin/Swift call the same
+  engine with the native Swiss backend.
+
+`jyotish-engine` is the typed facade all three call. No platform has a
+second copy of the astrology logic. See
+[docs/PLATFORMS.md](docs/PLATFORMS.md) for the contract, build
+commands, ephemeris-data strategy and licensing notes, and
+[docs/ENGINE-STABILITY.md](docs/ENGINE-STABILITY.md) for the stable
+0.1.0 surface and target matrix.
+
+```bash
+# Browser
+cargo build -p jyotish-wasm --target wasm32-unknown-unknown --release
+wasm-bindgen --target web --out-dir crates/jyotish-wasm/pkg \
+  target/wasm32-unknown-unknown/release/jyotish_wasm.wasm
+
+# Android (needs NDK + cargo-ndk)
+cargo ndk -t arm64-v8a build --release -p jyotish-ffi
+cargo run -p jyotish-ffi --bin uniffi-bindgen -- generate \
+  --library target/aarch64-linux-android/release/libjyotish_ffi.so \
+  --language kotlin --out-dir crates/jyotish-ffi/generated
+```
 
 ## Workspace
 
-One workspace, 20 crates, one lockfile.
+One workspace, 24 crates, one lockfile.
 
 | Crate | Purpose |
 |---|---|
@@ -80,12 +126,15 @@ One workspace, 20 crates, one lockfile.
 | `jyotish-khanda` | Khanda Khaadyaka ahargana |
 | `jyotish-pancha-paksha` | Pancha Pakshi |
 | `jyotish-surya-siddhanta` | Surya Siddhanta models |
-| `jyotish-api` | REST + MCP service |
+| `jyotish-api` | Pure JSON calculation layer; REST + MCP behind `server` |
+| `jyotish-engine` | Typed facade + stable endpoint dispatcher (all platforms) |
+| `jyotish-wasm` | Browser adapter (`wasm-bindgen`) |
+| `jyotish-ffi` | Android/iOS adapter (UniFFI) |
 | `vedic-jyotish` | Umbrella facade |
 
 ## Verification
 
-- `cargo test --workspace`: 423 passed, 26 ignored (the ignored tests need
+- `cargo test --workspace`: 433 passed, 26 ignored (the ignored tests need
   Swiss Ephemeris data files).
 - Lean: 179 theorems and 131 definitions, build green, no `sorry`.
 - Endpoint parity matrix against the hosted PyJHora service: 0 failures.

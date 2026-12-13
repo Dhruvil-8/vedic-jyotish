@@ -73,7 +73,44 @@ pub fn tool_defs() -> Value {
         tool(
             "calculate_full_chart",
             "Full natal chart: longitudes, vargas D1-D60, houses, ashtakavarga, jaimini arudhas/varnada, Vimshottari timeline, panchanga essentials. birth_data: {date, time, city?, lat, lon, timezone_offset_hours}; profile defaults Lahiri/Mean/WholeSign.",
+            json!({"type": "object", "properties": {
+                "birth_data": birth.clone(),
+                "profile": profile.clone(),
+                "modules": {"type": "array", "items": {"type": "string"}}
+            }, "required": ["birth_data"]})
+        ),
+        tool(
+            "get_complete_chart",
+            "Canonical aggregate chart for clients: core chart + rich panchanga + strength + doshas + yogas + sphutas + bhava-chalit + Chara dasha + Moon block in one JSON. Prefer this for web/desktop/skill ingestion; use calculate_full_chart for the hosted-parity subset.",
             json!({"type": "object", "properties": {"birth_data": birth.clone(), "profile": profile.clone()}, "required": ["birth_data"]})
+        ),
+        tool(
+            "get_rasi_chart",
+            "Rasi (D1) chart: ascendant, planetary table, houses, upagrahas, jaimini arudhas/varnada/special lagnas, ashtakavarga and panchanga essentials.",
+            json!({"type": "object", "properties": {"birth_data": birth.clone(), "profile": profile.clone()}, "required": ["birth_data"]})
+        ),
+        tool(
+            "get_varga_chart",
+            "One divisional chart (D2-D60) for the supplied birth data; division defaults to D10.",
+            json!({"type": "object", "properties": {
+                "birth_data": birth.clone(),
+                "profile": profile.clone(),
+                "division": {"type": "string", "default": "D10"}
+            }, "required": ["birth_data"]})
+        ),
+        tool(
+            "get_muhurta_windows",
+            "Panchanga at a place-moment plus amrit kaalam windows and the task echo. Use evaluate_muhurtha for the electional verdict.",
+            json!({"type": "object", "properties": {
+                "date": {"type": "string"},
+                "time": {"type": "string", "default": "12:00"},
+                "latitude": {"type": "number"},
+                "longitude": {"type": "number"},
+                "timezone_offset_hours": {"type": "number"},
+                "place_name": {"type": "string", "default": "Custom"},
+                "task": {"type": "string"},
+                "rise_set_mode": {"type": "string", "enum": ["apparent", "hindu"]}
+            }, "required": ["date", "latitude", "longitude", "timezone_offset_hours"]})
         ),
         tool(
             "get_dasha_periods",
@@ -82,6 +119,7 @@ pub fn tool_defs() -> Value {
                 "birth_data": birth.clone(),
                 "system": {"type": "string", "default": "Vimshottari"},
                 "level": {"type": "integer", "default": 3, "minimum": 1, "maximum": 3},
+                "depth": {"type": "integer", "minimum": 1, "maximum": 6},
                 "profile": profile.clone()
             }, "required": ["birth_data"]})
         ),
@@ -105,7 +143,25 @@ pub fn tool_defs() -> Value {
                 "latitude": {"type": "number"},
                 "longitude": {"type": "number"},
                 "timezone_offset_hours": {"type": "number"},
-                "place_name": {"type": "string", "default": "Custom"}
+                "place_name": {"type": "string", "default": "Custom"},
+                "rise_set_mode": {"type": "string", "enum": ["apparent", "hindu"]}
+            }, "required": ["date", "latitude", "longitude", "timezone_offset_hours"]})
+        ),
+        tool(
+            "evaluate_muhurtha",
+            "Electional verdict for a place-moment: score/quality, Tarabala, Chandrabala, Disha Shoola, positive/negative factors and recommendation. Optional birth Moon nakshatra/sign enable the personal limbs. rise_set_mode defaults to apparent (hosted-compatible); use hindu for JHora parity.",
+            json!({"type": "object", "properties": {
+                "date": {"type": "string"},
+                "time": {"type": "string", "default": "12:00"},
+                "latitude": {"type": "number"},
+                "longitude": {"type": "number"},
+                "timezone_offset_hours": {"type": "number"},
+                "place_name": {"type": "string", "default": "Custom"},
+                "activity": {"type": "string", "default": "general"},
+                "direction": {"type": "string"},
+                "birth_moon_nakshatra": {"type": "string"},
+                "birth_moon_sign": {"type": "string"},
+                "rise_set_mode": {"type": "string", "enum": ["apparent", "hindu"]}
             }, "required": ["date", "latitude", "longitude", "timezone_offset_hours"]})
         ),
         tool(
@@ -279,8 +335,47 @@ pub fn call_tool(cfg: &Config, name: &str, args: &Value) -> Result<Value, ApiErr
             let req = json!({
                 "birth_data": required(args, "birth_data")?,
                 "profile": arg(args, "profile").cloned().unwrap_or(Value::Null),
+                "modules": arg(args, "modules").cloned().unwrap_or(Value::Null),
             });
             with_profile_ephemeris(cfg, args, |eph| service::chart_full(eph, &req))
+        }
+        "get_complete_chart" => {
+            let req = json!({
+                "birth_data": required(args, "birth_data")?,
+                "profile": arg(args, "profile").cloned().unwrap_or(Value::Null),
+            });
+            with_profile_ephemeris(cfg, args, |eph| service::chart_complete(eph, &req))
+        }
+        "get_rasi_chart" => {
+            let req = json!({
+                "birth_data": required(args, "birth_data")?,
+                "profile": arg(args, "profile").cloned().unwrap_or(Value::Null),
+            });
+            with_profile_ephemeris(cfg, args, |eph| service::chart_rasi(eph, &req))
+        }
+        "get_varga_chart" => {
+            let req = json!({
+                "birth_data": required(args, "birth_data")?,
+                "profile": arg(args, "profile").cloned().unwrap_or(Value::Null),
+            });
+            let division = arg(args, "division")
+                .and_then(Value::as_str)
+                .unwrap_or("D10");
+            with_profile_ephemeris(cfg, args, |eph| service::chart_varga(eph, &req, division))
+        }
+        "get_muhurta_windows" => {
+            let req = json!({
+                "date": required(args, "date")?,
+                "time": arg(args, "time").cloned().unwrap_or_else(|| json!("12:00")),
+                "lat": required(args, "latitude")?,
+                "lon": required(args, "longitude")?,
+                "timezone_offset_hours": required(args, "timezone_offset_hours")?,
+                "place_name": arg(args, "place_name").cloned().unwrap_or_else(|| json!("Custom")),
+                "task": arg(args, "task").cloned().unwrap_or(Value::Null),
+                "rise_set_mode": arg(args, "rise_set_mode").cloned().unwrap_or(Value::Null),
+            });
+            let eph = ephemeris_lahiri(cfg);
+            service::muhurta_at(&eph, &req)
         }
         "get_dasha_periods" => {
             let req = json!({
@@ -288,6 +383,7 @@ pub fn call_tool(cfg: &Config, name: &str, args: &Value) -> Result<Value, ApiErr
                 "profile": arg(args, "profile").cloned().unwrap_or(Value::Null),
                 "system": arg(args, "system").cloned().unwrap_or_else(|| json!("Vimshottari")),
                 "level": arg(args, "level").cloned().unwrap_or_else(|| json!(3)),
+                "depth": arg(args, "depth").cloned().unwrap_or(Value::Null),
             });
             with_profile_ephemeris(cfg, args, |eph| service::dasha_periods(eph, &req))
         }
@@ -328,9 +424,27 @@ pub fn call_tool(cfg: &Config, name: &str, args: &Value) -> Result<Value, ApiErr
                 "lon": required(args, "longitude")?,
                 "timezone_offset_hours": required(args, "timezone_offset_hours")?,
                 "place_name": arg(args, "place_name").cloned().unwrap_or_else(|| json!("Custom")),
+                "rise_set_mode": arg(args, "rise_set_mode").cloned().unwrap_or(Value::Null),
             });
             let eph = ephemeris_lahiri(cfg);
             service::panchanga_at(&eph, &req)
+        }
+        "evaluate_muhurtha" => {
+            let req = json!({
+                "date": required(args, "date")?,
+                "time": arg(args, "time").cloned().unwrap_or_else(|| json!("12:00")),
+                "lat": required(args, "latitude")?,
+                "lon": required(args, "longitude")?,
+                "timezone_offset_hours": required(args, "timezone_offset_hours")?,
+                "place_name": arg(args, "place_name").cloned().unwrap_or_else(|| json!("Custom")),
+                "activity": arg(args, "activity").cloned().unwrap_or_else(|| json!("general")),
+                "direction": arg(args, "direction").cloned().unwrap_or(Value::Null),
+                "birth_moon_nakshatra": arg(args, "birth_moon_nakshatra").cloned().unwrap_or(Value::Null),
+                "birth_moon_sign": arg(args, "birth_moon_sign").cloned().unwrap_or(Value::Null),
+                "rise_set_mode": arg(args, "rise_set_mode").cloned().unwrap_or(Value::Null),
+            });
+            let eph = ephemeris_lahiri(cfg);
+            service::muhurtha_evaluate(&eph, &req)
         }
         "get_bhava_chalit_chart" => {
             let req = json!({
@@ -598,6 +712,8 @@ mod tests {
         let names: Vec<&str> = tools.iter().map(|t| t["name"].as_str().unwrap()).collect();
         for expected in [
             "calculate_full_chart",
+            "get_complete_chart",
+            "evaluate_muhurtha",
             "get_dasha_periods",
             "calculate_transits",
             "get_panchanga",

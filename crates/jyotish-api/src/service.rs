@@ -407,30 +407,28 @@ pub fn ascendant_sidereal_deg(jd_ut: f64, lat_deg: f64, lon_deg: f64) -> f64 {
     (asc_trop - lahiri_ayanamsa_deg(jd_ut)).rem_euclid(360.0)
 }
 
-/// Ascendant for the parsed birth, ayanamsa-aware when the server's
-/// concrete Swiss backend is available.
+/// Ascendant for the parsed birth, ayanamsa-aware when the backend
+/// exposes the optional `Ephemeris::houses` capability.
 ///
-/// The ephemeris trait exposes no houses/ascendant call (and adding
-/// one is on hold while the ephem crate is under active edit), so this
-/// downcasts to [`crate::config::SwissEphemeris`] and uses
-/// `jyotish_chart::ascendant_at` — `swe_houses_ex('P')` under the
-/// *instance's* configured [`jyotish_ephem::AyanamsaMode`] — exactly
-/// the hosted `drik.ascendant` call. That keeps the lagna in the same
-/// frame as the profile-selected planet longitudes (Lahiri, Raman, KP,
-/// ...). Stub backends used by unit tests (and any future non-Swiss
-/// implementor) fall back to the legacy mean-GMST **Lahiri-frame**
+/// `jyotish_chart::ascendant_at` calls `swe_houses_ex('P')` under the
+/// instance's configured [`jyotish_ephem::AyanamsaMode`] on the Swiss
+/// backend, and the equivalent houses call on a JS/Android backend.
+/// That keeps the lagna in the same frame as the profile-selected
+/// planet longitudes (Lahiri, Raman, KP, ...). Backends without a
+/// houses call fall back to the legacy mean-GMST **Lahiri-frame**
 /// approximation, which is documented as test-only/legacy: it must not
 /// be mixed with non-Lahiri planet longitudes.
 pub(crate) fn lagna_for<E: Ephemeris + 'static>(
     eph: &E,
     birth: &ParsedBirth,
 ) -> Result<f64, ApiError> {
-    if let Some(swiss) = (eph as &dyn std::any::Any).downcast_ref::<crate::config::SwissEphemeris>()
-    {
-        return jyotish_chart::ascendant_at(swiss, birth.jd_ut, birth.lat, birth.lon)
-            .map_err(|e| internal_err("AscendantError", &e));
+    // Exact houses when the backend exposes them (Swiss native, JS
+    // Swiss adapter, Android backend). Stub/legacy backends without a
+    // houses call keep the documented Lahiri-frame fallback.
+    match jyotish_chart::ascendant_at(eph, birth.jd_ut, birth.lat, birth.lon) {
+        Ok(v) => Ok(v),
+        Err(_) => Ok(ascendant_sidereal_deg(birth.jd_ut, birth.lat, birth.lon)),
     }
-    Ok(ascendant_sidereal_deg(birth.jd_ut, birth.lat, birth.lon))
 }
 
 #[derive(Debug, Clone)]
@@ -648,12 +646,10 @@ fn chart_core_value<E: Ephemeris + 'static>(
     // upagrahas endpoint exposes it).
     let upagraha_ctx =
         jyotish_sphuta::BirthCtx::new(birth.jd_ut, birth.tz, birth.lat, birth.lon, core.lagna_long);
-    // Accuracy tier: exact Swiss rise/set route when the concrete
-    // backend is available (<=4.5e-4 deg vs oracle); generic Approx
-    // fallback for stub backends / exact-route failure (circumpolar).
-    let exact_upagrahas = (eph as &dyn std::any::Any)
-        .downcast_ref::<crate::config::SwissEphemeris>()
-        .and_then(|swiss| jyotish_sphuta::upagrahas_exact(swiss, &upagraha_ctx).ok());
+    // Accuracy tier: exact rise/set route when the backend exposes it
+    // (<=4.5e-4 deg vs oracle); generic Approx fallback for backends
+    // without the capability / exact-route failure (circumpolar).
+    let exact_upagrahas = jyotish_sphuta::upagrahas_exact(eph, &upagraha_ctx).ok();
     let upagraha_entries = match exact_upagrahas {
         Some(entries) => entries,
         None => jyotish_sphuta::upagrahas(eph, &upagraha_ctx).unwrap_or_default(),
@@ -1020,6 +1016,70 @@ pub fn chart_full<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value,
         obj.insert("transits".into(), live_transits_value(eph, &birth)?);
     }
     Ok(result)
+}
+
+/// Canonical web/desktop aggregate: the core chart plus the rich
+/// panchanga, strength, doshas, yogas, sphutas, bhava-chalit and Chara
+/// dasha blocks in one JSON object.
+///
+/// This is the contract the new web UI consumes directly. It is
+/// deliberately one engine call so every platform gets the same
+/// complete payload; no client-side assembly of separate endpoints is
+/// required.
+pub fn chart_complete<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value, ApiError> {
+    let birth = birth_data_of(req)?;
+    let mut core_req = req.clone();
+    core_req["modules"] = json!(["core", "vargas", "dasha", "ashtakavarga"]);
+    let mut out = chart_full(eph, &core_req)?;
+
+    let place_req = json!({
+        "date": birth.get("date").cloned().unwrap_or(Value::Null),
+        "time": birth.get("time").cloned().unwrap_or(Value::Null),
+        "lat": birth.get("lat").cloned().unwrap_or(Value::Null),
+        "lon": birth.get("lon").cloned().unwrap_or(Value::Null),
+        "timezone_offset_hours": birth
+            .get("timezone_offset_hours")
+            .or_else(|| birth.get("timezone"))
+            .cloned()
+            .unwrap_or(Value::Null),
+        "place_name": birth.get("city").cloned().unwrap_or(Value::Null),
+    });
+    let panchanga = panchanga_at(eph, &place_req)?;
+    let strength = strength_handler(eph, req)?;
+    let doshas = doshas_block(eph, req)?;
+    let yogas = yogas_block(eph, req)?;
+    let sphutas = sphutas_block(eph, req)?;
+    let bhava_chalit = bhava_chalit(eph, req)?;
+
+    let mut chara_req = req.clone();
+    chara_req["system"] = json!("Chara");
+    chara_req["level"] = json!(3);
+    let chara_dasha = match dasha_periods(eph, &chara_req) {
+        Ok(value) => value,
+        Err(error) => json!({"error": error.detail()}),
+    };
+
+    let moon = out
+        .get("planetary_table")
+        .and_then(Value::as_array)
+        .and_then(|rows| {
+            rows.iter()
+                .find(|row| row.get("name") == Some(&json!("Moon")))
+        })
+        .cloned()
+        .unwrap_or(Value::Null);
+
+    let obj = out.as_object_mut().expect("chart object");
+    obj.insert("schema".into(), json!("vedic-jyotish/chart-complete/1"));
+    obj.insert("panchanga".into(), panchanga);
+    obj.insert("strength".into(), strength);
+    obj.insert("doshas".into(), doshas);
+    obj.insert("yogas".into(), yogas);
+    obj.insert("sphutas".into(), sphutas);
+    obj.insert("bhava_chalit".into(), bhava_chalit);
+    obj.insert("chara_dasha".into(), chara_dasha);
+    obj.insert("moon".into(), moon);
+    Ok(out)
 }
 
 /// `POST /api/v1/chart/rasi` (`service.chart_rasi`).
@@ -1612,6 +1672,13 @@ pub(crate) fn parse_place_moment(req: &Value) -> Result<ParsedBirth, ApiError> {
     make_birth(date, time, None, place_name, lat, lon, tz)
 }
 
+/// `HH:MM` form of a UT JD at a timezone offset (legacy muhurta/calendar
+/// fields use minute precision).
+pub(crate) fn fmt_local_hm(jd_ut: f64, tz: f64) -> String {
+    let s = fmt_local_time(jd_ut, tz);
+    s.get(..5).unwrap_or(&s).to_string()
+}
+
 pub(crate) fn fmt_local_time(jd_ut: f64, tz: f64) -> String {
     let (_, _, _, fh) = jyotish_core::jd_ut_to_local_tuple(jd_ut, tz);
     let total = (fh * 3600.0).round() as i64;
@@ -1626,6 +1693,7 @@ pub(crate) fn fmt_local_time(jd_ut: f64, tz: f64) -> String {
 
 /// Local ISO datetime (`YYYY-MM-DDTHH:MM:SS`) of a UT JD at `tz` —
 /// the hosted eclipse-block style.
+#[cfg(feature = "swiss")]
 pub(crate) fn iso_local_datetime(jd_ut: f64, tz: f64) -> String {
     let (y, m, d, _) = jyotish_core::jd_ut_to_local_tuple(jd_ut, tz);
     format!("{y:04}-{m:02}-{d:02}T{}", fmt_local_time(jd_ut, tz))
@@ -1660,7 +1728,11 @@ const TITHI_NAMES_HOSTED: [&str; 15] = [
 
 fn parse_rise_set_mode(req: &Value) -> Result<jyotish_panchanga::RiseSetMode, ApiError> {
     match req.get("rise_set_mode") {
-        None | Some(Value::Null) => Ok(jyotish_panchanga::RiseSetMode::Hindu),
+        // Service default: observed/civil sunrise (upper limb +
+        // standard refraction), matching the hosted HF deployment and
+        // ordinary almanac expectations. PyJHora/JHora's disc-centre
+        // convention remains available as `"hindu"`.
+        None | Some(Value::Null) => Ok(jyotish_panchanga::RiseSetMode::Apparent),
         Some(Value::String(s)) => jyotish_panchanga::RiseSetMode::parse(s)
             .ok_or_else(|| ApiError::validation("rise_set_mode must be 'hindu' or 'apparent'")),
         Some(_) => Err(ApiError::validation(
@@ -1684,6 +1756,35 @@ fn panchanga_value<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value
     let b = &ext.basics;
     let jd_local_noon = tuple_to_jd_local((moment.year, moment.month, moment.day, 12.0));
     let weekday = jyotish_panchanga::civil_weekday(jd_local_noon) as usize % 7;
+    // The Vedic clock is derived from the *same* selected rise/set mode
+    // as the sunrise/sunset fields, so `hindu` and `apparent` stay
+    // internally consistent across ghati/prahar/muhurta.
+    let next_sunrise = jyotish_panchanga::sunrise_jd_ut_with_mode(
+        eph,
+        moment.jd_ut + 1.0,
+        moment.lat,
+        moment.lon,
+        moment.tz,
+        rise_mode,
+    )
+    .ok();
+    let vedic_time = next_sunrise.and_then(|next| {
+        jyotish_panchanga::vedic_time_at(moment.jd_ut, b.sunrise_jd_ut, b.sunset_jd_ut, next)
+    });
+    let vedic_time_json = match vedic_time {
+        Some(v) => json!({
+            "ishta_ghati": v.ishta_ghati,
+            "ghati": v.ghati,
+            "vighati": v.vighati,
+            "vipal": v.vipal,
+            "prahar_num": v.prahar_num,
+            "prahar_name": v.prahar_name,
+            "prahar_sanskrit": v.prahar_sanskrit,
+            "muhurta_num": v.muhurta_num,
+            "muhurta_name": v.muhurta_name,
+        }),
+        None => Value::Null,
+    };
     let fmt_pair = |pair: (f64, f64)| {
         json!([
             fmt_local_time(pair.0, moment.tz),
@@ -1693,6 +1794,7 @@ fn panchanga_value<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value
     let mut out = json!({
         "sunrise": fmt_local_time(b.sunrise_jd_ut, moment.tz),
         "sunset": fmt_local_time(b.sunset_jd_ut, moment.tz),
+        "vedic_time": vedic_time_json,
         "tithi": {
             "index": b.tithi_index,
             "paksha": b.paksha,
@@ -1930,6 +2032,109 @@ pub fn muhurta_at<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value,
     Ok(out)
 }
 
+/// Nakshatra lords in the standard Ashwini..Revati cycle.
+const NAKSHATRA_LORDS: [&str; 9] = [
+    "Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury",
+];
+
+/// `POST /api/v1/chart/muhurtha/evaluate` (and the `muhurta/evaluate`
+/// engine endpoint): electional verdict with score, quality,
+/// Tarabala/Chandrabala, Disha Shoola and recommendation.
+///
+/// The panchanga snapshot is computed by the shared engine with the
+/// request's `rise_set_mode` (default observed/apparent), so the
+/// verdict and the displayed sunrise/sunset stay consistent.
+pub fn muhurtha_evaluate<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value, ApiError> {
+    let moment = parse_place_moment(req)?;
+    let rise_mode = parse_rise_set_mode(req)?;
+    let ext = jyotish_panchanga::panchanga_extended_at_with_mode(
+        eph,
+        moment.jd_ut,
+        moment.lat,
+        moment.lon,
+        moment.tz,
+        rise_mode,
+    )
+    .map_err(|e| internal_err("PanchangaError", &e))?;
+    let b = &ext.basics;
+
+    let activity = req
+        .get("activity")
+        .and_then(Value::as_str)
+        .unwrap_or("general")
+        .to_string();
+    let direction = req
+        .get("direction")
+        .and_then(Value::as_str)
+        .map(str::to_string);
+    let birth_moon_nakshatra = req
+        .get("birth_moon_nakshatra")
+        .and_then(Value::as_str)
+        .map(str::to_string);
+    let birth_moon_sign = req
+        .get("birth_moon_sign")
+        .and_then(Value::as_str)
+        .map(str::to_string);
+
+    let weekday = WEEKDAY_NAMES[jyotish_panchanga::civil_weekday(tuple_to_jd_local((
+        moment.year,
+        moment.month,
+        moment.day,
+        12.0,
+    ))) as usize
+        % 7]
+    .to_string();
+    let nakshatra_idx = b.nakshatra_index.saturating_sub(1) % 27;
+    let nakshatra_lord = NAKSHATRA_LORDS[nakshatra_idx % 9].to_string();
+    let brahma_start = b.sunrise_jd_ut - 96.0 / 1440.0;
+    let brahma_end = b.sunrise_jd_ut - 48.0 / 1440.0;
+    let slot = |(start, end): (f64, f64)| {
+        format!(
+            "{} - {}",
+            fmt_local_hm(start, moment.tz),
+            fmt_local_hm(end, moment.tz)
+        )
+    };
+
+    let panchanga = jyotish_muhurta::PanchangaInput {
+        tithi_index: b.tithi_index,
+        tithi_name: b.tithi_name.to_string(),
+        paksha: b.paksha.to_string(),
+        nakshatra_name: NAKSHATRA_NAMES[nakshatra_idx].to_string(),
+        nakshatra_lord,
+        vara: weekday,
+        yoga_name: b.yoga_name.to_string(),
+        karana_name: b.karana_name().to_string(),
+        rahu_kaal: slot(ext.kaala_windows.rahu_kaalam),
+        gulika_kaal: slot(ext.kaala_windows.gulikai),
+        yama_ganda: slot(ext.kaala_windows.yamagandam),
+        abhijit_muhurat: slot(ext.abhijit_muhurta),
+        brahma_muhurta: format!(
+            "{} - {}",
+            fmt_local_hm(brahma_start, moment.tz),
+            fmt_local_hm(brahma_end, moment.tz)
+        ),
+    };
+
+    let transit_moon = eph.planet_longitude(moment.jd_ut, 1).map_err(eph_err)?;
+    let transit_sign = SIGN_CODES[sign_of_longitude(transit_moon).0].to_string();
+
+    let request = jyotish_muhurta::MuhurthaRequest {
+        date: moment.date.clone(),
+        time: moment.time.clone(),
+        lat: moment.lat,
+        lon: moment.lon,
+        timezone: moment.tz,
+        activity,
+        direction,
+        birth_moon_nakshatra,
+        birth_moon_sign,
+    };
+    let verdict = jyotish_muhurta::evaluate_muhurtha(&request, &panchanga, Some(&transit_sign))
+        .map_err(|e| internal_err("MuhurthaError", &e))?;
+    serde_json::to_value(verdict).map_err(|e| internal_err("SerializationError", &e.to_string()))
+}
+
 // ---------------------------------------------------------------------------
 // Sphutas / doshas / argala (jyotish-sphuta)
 // ---------------------------------------------------------------------------
@@ -1952,12 +2157,11 @@ pub fn sphutas_block<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Val
     let lagna_long = lagna_for(eph, &birth)?;
     let ctx =
         jyotish_sphuta::BirthCtx::new(birth.jd_ut, birth.tz, birth.lat, birth.lon, lagna_long);
-    // Exact Swiss Gulika tier when the concrete backend is available
+    // Exact Gulika tier when the backend exposes exact rise/set
     // (<=4.5e-4 deg vs oracle); generic resolver (Exact/Approx/Missing)
     // otherwise or on exact-route failure (circumpolar).
-    let report = (eph as &dyn std::any::Any)
-        .downcast_ref::<crate::config::SwissEphemeris>()
-        .and_then(|swiss| jyotish_sphuta::sphutas_report_exact(swiss, &ctx).ok())
+    let report = jyotish_sphuta::sphutas_report_exact(eph, &ctx)
+        .ok()
         .unwrap_or_else(|| jyotish_sphuta::sphutas_report(eph, &ctx));
     let (values, skipped, source) = report;
     let source_label = gulika_source_label(source);
@@ -2656,6 +2860,7 @@ pub fn strength_handler<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<
 ///   the populated values are an additive extension;
 /// * lunar `partial_start_local`/`partial_end_local` are added
 ///   (hosted exposes no partial-phase fields).
+#[cfg(feature = "swiss")]
 fn eclipse_event_value(
     event: &jyotish_eclipse::EclipseEvent,
     tz_hours: f64,
@@ -2708,6 +2913,7 @@ fn eclipse_event_value(
 ///   `magnitude_penumbral` field;
 /// * global solar (no place): the C global search has no attr array,
 ///   so `magnitude` stays null (the only C-unavailable case).
+#[cfg(feature = "swiss")]
 fn apply_eclipse_magnitude(
     eph: &crate::config::SwissEphemeris,
     event: &jyotish_eclipse::EclipseEvent,
@@ -2759,6 +2965,7 @@ fn apply_eclipse_magnitude(
 /// are LOCAL to the place; lunar searches are GLOBAL (place only sets
 /// the display timezone), mirroring the hosted engine. Magnitude is
 /// filled as an additive extension (see [`apply_eclipse_magnitude`]).
+#[cfg(feature = "swiss")]
 pub fn eclipse_handler(
     eph: &crate::config::SwissEphemeris,
     req: &Value,
@@ -2807,6 +3014,7 @@ pub fn eclipse_handler(
 /// the place, `{year, count, eclipses: [...]}` with each entry in the
 /// `next_eclipse` block shape above and magnitudes filled when
 /// computable.
+#[cfg(feature = "swiss")]
 pub fn eclipses_in_year_handler(
     eph: &crate::config::SwissEphemeris,
     year: i32,
@@ -2837,7 +3045,7 @@ pub fn eclipses_in_year_handler(
 
 // `GET /search_city` is implemented in `crate::photon` (Photon proxy).
 
-#[cfg(test)]
+#[cfg(all(test, feature = "server"))]
 mod tests {
     use super::*;
     use jyotish_ephem::Ephemeris;
@@ -3683,6 +3891,12 @@ mod tests {
         let apparent = panchanga_at(&LinearDelhiStub, &req).expect("apparent panchanga");
         assert_eq!(apparent["rise_set_mode"], "apparent");
         req.as_object_mut().unwrap().remove("rise_set_mode");
+        let default = panchanga_at(&LinearDelhiStub, &req).expect("default panchanga");
+        assert_eq!(
+            default["sunrise"], apparent["sunrise"],
+            "service default must be apparent (hosted-compatible)"
+        );
+        req["rise_set_mode"] = json!("hindu");
         let hindu = panchanga_at(&LinearDelhiStub, &req).expect("hindu panchanga");
         // The apparent (upper-limb + refraction) sunrise is earlier and
         // sunset later than the Hindu (disc-centre, no-refraction) pair.
@@ -3695,6 +3909,45 @@ mod tests {
             aset > hset,
             "apparent sunset {aset} should follow hindu {hset}"
         );
+    }
+
+    #[test]
+    fn chart_complete_delhi_stub_has_new_blocks() {
+        let out = chart_complete(&LinearDelhiStub, &delhi_req()).expect("complete chart");
+        for key in [
+            "schema",
+            "panchanga",
+            "strength",
+            "doshas",
+            "yogas",
+            "sphutas",
+            "bhava_chalit",
+            "chara_dasha",
+            "moon",
+        ] {
+            assert!(out.get(key).is_some(), "missing {key}");
+        }
+        assert_eq!(out["schema"], "vedic-jyotish/chart-complete/1");
+        assert_eq!(out["moon"]["name"], "Moon");
+    }
+
+    #[test]
+    fn muhurtha_evaluate_delhi_stub() {
+        let req = json!({
+            "date": "01/01/1990", "time": "12:34",
+            "lat": 28.6139, "lon": 77.209, "timezone_offset_hours": 5.5,
+            "activity": "travel", "direction": "East",
+            "birth_moon_nakshatra": "Ashwini",
+            "birth_moon_sign": "Aries"
+        });
+        let out = muhurtha_evaluate(&LinearDelhiStub, &req).expect("muhurtha");
+        assert_eq!(out["activity"], "travel");
+        assert!(out["score"].as_u64().is_some());
+        assert!(out["quality"].as_str().is_some());
+        assert!(out["tarabala"].is_object());
+        assert!(out["chandrabala"].is_object());
+        assert!(out["recommendation"].as_str().is_some());
+        assert_eq!(out["disha_shoola"]["forbidden_direction"], "East");
     }
 
     #[test]

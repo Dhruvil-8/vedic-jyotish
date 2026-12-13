@@ -1,0 +1,21 @@
+[package]
+name = "jyotish-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Typed, transport-neutral facade over the vedic-jyotish calculation core (shared by REST, WASM and Android adapters)"
+keywords = ["jyotish", "vedic-astrology", "wasm", "android", "astrology"]
+categories = ["science"]
+include = ["src/**/*", "Cargo.toml"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+jyotish-api = { version = "0.1.0", path = "../jyotish-api", default-features = false }
+jyotish-ephem = { version = "0.1.0", path = "../jyotish-ephem", default-features = false }
+
+[features]
+default = []
+# Native/Android adapter feature: adds the concrete Swiss backend and
+# the eclipse/ext dispatch arms that need it. WASM keeps this off.
+swiss = ["jyotish-api/swiss", "jyotish-ephem/swiss"]

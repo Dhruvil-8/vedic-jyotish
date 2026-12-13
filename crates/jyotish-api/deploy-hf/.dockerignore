@@ -4,7 +4,7 @@
 # crates/jyotish-api/deploy-hf/ until the owner assembles the Space repo
 # (see README-HF.md "Sync steps").
 #
-# Goal: the context carries only the 13-crate source subset, the ephe
+# Goal: the context carries only the workspace source subset, the ephe
 # subset, LICENSE/NOTICE and this Dockerfile -- never build outputs,
 # parity harnesses, or the six crates jyotish-api does not depend on.
 

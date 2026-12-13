@@ -19,6 +19,20 @@ MCP is served over JSON-RPC 2.0 at `POST /mcp/` and is documented in
 [section 5](#5-mcp-reference). A machine-readable OpenAPI 3.1 document for the
 REST surface is available at [`docs/openapi.json`](openapi.json).
 
+### Platform adapters
+
+The REST server is one shell over the shared `jyotish-engine` facade.
+The same request/response JSON is available from:
+
+- **WASM:** `jyotish-wasm` (`WasmEngine.dispatch`, `chartFull`,
+  `panchanga`, ...), with ephemeris values supplied by a JS provider.
+- **Android/iOS:** `jyotish-ffi` (`JyotishEngine.dispatch`,
+  `chartFull`, `eclipse`, `ext/...`), with the native Swiss backend.
+
+See [`PLATFORMS.md`](PLATFORMS.md). The pure endpoint names are listed
+in `jyotish_engine::ENDPOINTS`; they are the same names used by the
+REST paths without the `/api/v1/` prefix.
+
 ---
 
 ## 1. Running the service
@@ -75,9 +89,9 @@ bind exits with code 1.
 
 | Tier | Routes |
 |---|---|
-| 20/min | `/api/v1/chart/full`, `/rasi`, `/varga`, `/tajaka` |
+| 20/min | `/api/v1/chart/full`, `/complete`, `/rasi`, `/varga`, `/tajaka` |
 | 30/min | `/api/v1/chart/dasha`, `/api/v1/match`, `/mcp` |
-| 60/min | `/search_city`, `/calculate_transits`, `/api/v1/chart/eclipse`, `/api/v1/chart/panchanga` |
+| 60/min | `/search_city`, `/calculate_transits`, `/api/v1/chart/eclipse`, `/api/v1/chart/panchanga`, `/api/v1/chart/muhurtha` |
 | 120/min (default) | every other route, including all `/api/v1/ext/` routes and samples |
 
 - **API-key gate:** when enabled, non-exempt requests must send a matching
@@ -133,13 +147,17 @@ the flat variant: `date` (required), `time` (default `12:00`), `lat`, `lon`,
 `timezone_offset_hours`/`timezone` (required), `place_name` (optional).
 Panchanga and muhurta also accept optional `rise_set_mode`:
 
-- `hindu` (default) - PyJHora/Jagannatha Hora criterion: solar disc centre,
-  geometric horizon, no refraction.
-- `apparent` - civil/observational criterion: upper limb with standard
-  refraction (centre altitude about -0.8333 deg).
+- `apparent` (default) - civil/observational criterion: upper limb with
+  standard refraction (centre altitude about -0.8333 deg). This matches the
+  hosted `https://dhruvil8-vedicjyotish.hf.space` sunrise/sunset (e.g. Ujjain
+  1990-01-01: 07:08 / 17:53) and ordinary almanac expectations.
+- `hindu` - PyJHora/Jagannatha Hora criterion: solar disc centre, geometric
+  horizon, no refraction. Select this for strict JHora parity.
 
-The selected mode drives sunrise/sunset and every derived window (Choghadiya,
-shubha hora, muhurtas). Invalid values return 422.
+The selected mode drives sunrise/sunset, the `vedic_time` ghati/prahar/muhurta
+block, and every derived window (Choghadiya, shubha hora, muhurtas). The two
+conventions differ by about 4 minutes at Ujjain; do not mix them within one
+request. Invalid values return 422.
 
 ### Profile (`profile`, all fields optional)
 
@@ -172,6 +190,7 @@ All chart endpoints take `birth_data` and an optional `profile` unless noted.
 | GET | `/readyz` | - | readiness; 503 when a configured ephemeris directory is missing |
 | GET | `/api/v1/capabilities` | - | implemented/planned features, profile support, auth state, extension inventories |
 | POST | `/api/v1/chart/full` | birth_data, profile, optional `modules` | planetary table, ascendant, houses, D2-D60, ashtakavarga, jaimini block (arudhas, varnada, 11 special lagnas, chara_karakas, karakamsa), upagrahas, panchanga summary, Vimshottari timeline, transits |
+| POST | `/api/v1/chart/complete` | birth_data, profile | canonical aggregate: core chart + rich panchanga + strength + doshas + yogas + sphutas + bhava-chalit + Chara dasha + Moon block; schema `vedic-jyotish/chart-complete/1` |
 | POST | `/api/v1/chart/rasi` | birth_data | rasi chart + arudhas |
 | POST | `/api/v1/chart/varga` | birth_data, `division` | one divisional chart (D2-D60) |
 | POST | `/api/v1/chart/bhava-chalit` | birth_data | 12 bhava spans with assigned planets |
@@ -180,8 +199,9 @@ All chart endpoints take `birth_data` and an optional `profile` unless noted.
 | POST | `/api/v1/chart/tajaka` | `target_year` | pravesh, annual lagna, planets, lord (raw or `lord_of_the_year_error`), muntha, 36 sahams, yogas |
 | POST | `/api/v1/chart/eclipse` | `kind` (solar/lunar), date/time/place, optional `backward` | found flag, eclipse type, ISO local contacts, magnitude extension (`magnitude_nasa` for local solar, `magnitude_penumbral` for lunar; null only for global solar), `raw_valid_times_local`, direction |
 | GET | `/api/v1/chart/eclipses` | `year`, place query params | `{year, count, eclipses[]}` |
-| POST | `/api/v1/chart/panchanga` | place | tithi, yoga, karana, nakshatra, rise/set times, Gauri and North Choghadiya, Durmuhurtam, Shubha Hora, Abhijit, Amrit Kaalam, samvatsara, lunar month |
+| POST | `/api/v1/chart/panchanga` | place, optional `rise_set_mode` | tithi, yoga, karana, nakshatra, rise/set times, Vedic clock (`vedic_time`: ishta ghati/ghati/vighati/vipal, prahar, muhurta), Gauri and North Choghadiya, Durmuhurtam, Shubha Hora, Abhijit, Amrit Kaalam, samvatsara, lunar month |
 | POST | `/api/v1/chart/muhurta` | place | panchanga essentials + amrit windows |
+| POST | `/api/v1/chart/muhurtha/evaluate`, `/api/v1/muhurtha/evaluate`, `/calculate_muhurtha` | place, optional `activity`, `direction`, `birth_moon_nakshatra`, `birth_moon_sign`, `rise_set_mode` | electional verdict: score/quality, Tarabala, Chandrabala, Disha Shoola, factors and recommendation |
 | POST | `/api/v1/chart/strength` | birth_data | shadbala, bhava bala, bhava drishti, panchavargeeya, dwadasavargeeya, harsha, Vimshopaka (3 hosted sets + shodhasavarga), 9x9 aspect matrix |
 | POST | `/api/v1/chart/sphutas` | birth_data | 14 sphutas with `source` labels and `gulika_source` |
 | POST | `/api/v1/chart/doshas` | birth_data | 8 dosha checks + moon nakshatra/pada |
@@ -282,14 +302,16 @@ One JSON-RPC core serves both transports.
   response; a malformed JSON body returns 422 like REST. `GET /mcp/` returns
   transport info including the live tool count.
 
-### Tools (44)
+### Tools (49)
 
-Hosted-parity tools (17): `calculate_full_chart`, `get_dasha_periods`,
-`calculate_transits`, `get_panchanga`, `get_bhava_chalit_chart`,
-`match_compatibility`, `get_sphutas`, `get_doshas`, `get_argala`,
-`get_yogas`, `get_longevity_classification`, `get_strengths`,
-`get_annual_dasha`, `get_tajaka_annual_chart`, `get_next_eclipse`,
-`list_eclipses`, `search_city`.
+Core tools (22): `calculate_full_chart`, `get_complete_chart`,
+`get_rasi_chart`, `get_varga_chart`, `get_muhurta_windows`,
+`get_dasha_periods`, `calculate_transits`, `get_panchanga`,
+`evaluate_muhurtha`, `get_bhava_chalit_chart`, `match_compatibility`,
+`get_sphutas`, `get_doshas`, `get_argala`, `get_yogas`,
+`get_longevity_classification`, `get_strengths`, `get_annual_dasha`,
+`get_tajaka_annual_chart`, `get_next_eclipse`, `list_eclipses`,
+`search_city`.
 
 Extension tools (27): `get_exact_rise_set`, `get_sign_entries`,
 `get_panchanga_windows`, `get_nakshatra_pada`, `get_vratha_observances`,

@@ -60,9 +60,22 @@
 //! them to coexist, and do not call the C library through any other
 //! binding/process copy concurrently — the lock only covers calls made
 //! through this crate.
+//!
+//! # Feature split
+//!
+//! The default `swiss` feature links `sweph-sys` and provides
+//! [`SwissEphemeris`]. `--no-default-features` is the FFI-free build:
+//! it carries the [`Ephemeris`] trait, the ayanamsa/node enums, the
+//! plain data structs and the optional `houses`/`rise_set_hindu`
+//! capabilities, with no C dependency. That is the build used by
+//! `wasm32` and by external backends (a JS Swiss provider, a remote
+//! service, test stubs).
 
+#[cfg(feature = "swiss")]
 use std::ffi::{c_char, CString};
+#[cfg(feature = "swiss")]
 use std::path::{Path, PathBuf};
+#[cfg(feature = "swiss")]
 use std::sync::{Arc, Mutex, MutexGuard};
 
 /// Source of planetary longitudes (sidereal, degrees 0..360).
@@ -117,6 +130,46 @@ pub trait Ephemeris {
     fn rise_set_apparent(
         &self,
         _jd_ut_seed: f64,
+        _rising: bool,
+        _lat_deg: f64,
+        _lon_deg: f64,
+        _elevation_m: f64,
+    ) -> Option<Result<Option<f64>, String>> {
+        None
+    }
+
+    /// Optional sidereal/tropical house calculation. `None` means the
+    /// backend cannot compute houses; callers fall back to their
+    /// documented approximation. `Some(Ok(..))` carries the same
+    /// [`HousesResult`] shape the Swiss backend returns. The Swiss
+    /// implementation delegates to `swe_houses_ex` with the instance's
+    /// ayanamsa mode, exactly as `SwissEphemeris::houses` does.
+    ///
+    /// `hsys` is the Swiss house-system byte (`b'P'` Placidus, `b'K'`
+    /// Koch, `b'A'` equal, ...). Implementations that do not support a
+    /// system should return `Some(Err(..))` rather than silently
+    /// substituting Placidus.
+    fn houses(
+        &self,
+        _jd_ut: f64,
+        _lat_deg: f64,
+        _lon_deg: f64,
+        _hsys: u8,
+    ) -> Option<Result<HousesResult, String>> {
+        None
+    }
+
+    /// Optional exact rise/set with PyJHora drik's Hindu-rising flags
+    /// (`SE_BIT_HINDU_RISING`), for any body the backend supports.
+    /// `body` follows the engine planet convention (0=Sun, 1=Moon,
+    /// 2=Mars, ...). `None` means unsupported; `Some(Ok(None))` means
+    /// circumpolar. This is the capability the panchanga/sphuta exact
+    /// tiers use, so a JS/Android backend can provide parity-grade
+    /// rise/set without exposing Swiss-specific types.
+    fn rise_set_hindu(
+        &self,
+        _jd_ut_seed: f64,
+        _body: u8,
         _rising: bool,
         _lat_deg: f64,
         _lon_deg: f64,
@@ -217,10 +270,14 @@ impl AyanamsaMode {
     pub fn swe_sid_mode(&self) -> Option<i32> {
         match self {
             AyanamsaMode::Tropical => None,
-            AyanamsaMode::FaganBradley => Some(sweph_sys::SE_SIDM_FAGAN_BRADLEY),
-            AyanamsaMode::Lahiri => Some(sweph_sys::SE_SIDM_LAHIRI),
-            AyanamsaMode::Raman => Some(sweph_sys::SE_SIDM_RAMAN),
-            AyanamsaMode::Kp => Some(sweph_sys::SE_SIDM_KRISHNAMURTI),
+            // SE_SIDM_FAGAN_BRADLEY (0), SE_SIDM_LAHIRI (1),
+            // SE_SIDM_RAMAN (3), SE_SIDM_KRISHNAMURTI (5). Kept as
+            // literals so this mapping compiles in the FFI-free build;
+            // the values are the stable C constants from swephexp.h.
+            AyanamsaMode::FaganBradley => Some(0),
+            AyanamsaMode::Lahiri => Some(1),
+            AyanamsaMode::Raman => Some(3),
+            AyanamsaMode::Kp => Some(5),
             // SE_SIDM_YUKTESHWAR
             AyanamsaMode::Yukteshwar => Some(7),
             // SE_SIDM_TRUE_CITRA (also PyJHora's "TRUE_LAHIRI" alias)
@@ -286,6 +343,7 @@ pub enum EphemerisSource {
     Other(u16),
 }
 
+#[cfg(feature = "swiss")]
 impl EphemerisSource {
     /// Decode the returned `iflag` from `swe_calc_ut` into a source,
     /// masking with `SEFLG_EPHMASK` exactly as the tests/callers do.
@@ -384,6 +442,7 @@ pub struct EclipseType {
     pub raw_bits: i32,
 }
 
+#[cfg(feature = "swiss")]
 impl EclipseType {
     fn from_retflag(rc: i32) -> Self {
         EclipseType {
@@ -464,6 +523,7 @@ pub struct EclipseMagnitude {
     pub raw_attr: [f64; 20],
 }
 
+#[cfg(feature = "swiss")]
 impl EclipseMagnitude {
     /// Build from a validated `attr` array: both magnitude slots are
     /// defined for every successful local solar search, so they are
@@ -584,6 +644,7 @@ impl RiseSetOptions {
 
     /// Compose the C `rsmi` value (`SE_CALC_RISE`/`SE_CALC_SET` plus
     /// the optional bits).
+    #[cfg(feature = "swiss")]
     fn rsmi(&self, rising: bool) -> i32 {
         // swephexp.h:336-337 (CALC bits), 346/340/349 (optional bits).
         let calc = if rising { 1 } else { 2 };
@@ -598,6 +659,7 @@ impl RiseSetOptions {
 
     /// Ephemeris flag argument, mirroring drik's `PLANET_FLAGS`
     /// (`FLG_SWIEPH | FLG_SIDEREAL | FLG_TRUEPOS | FLG_SPEED`).
+    #[cfg(feature = "swiss")]
     fn epheflag(&self) -> i32 {
         let mut f = sweph_sys::SEFLG_SWIEPH | sweph_sys::SEFLG_SIDEREAL | sweph_sys::SEFLG_SPEED;
         if self.true_positions {
@@ -614,6 +676,7 @@ impl RiseSetOptions {
 // vendored sources (`swephexp.h:855`, `swecl.c`), so it is declared
 // here with the exact C signature; the linker resolves it from the
 // same static library sweph-sys builds.
+#[cfg(feature = "swiss")]
 extern "C" {
     fn swe_sol_eclipse_when_loc(
         tjd_start: f64,
@@ -660,8 +723,10 @@ extern "C" {
 
 /// Process-wide lock serializing all access to the Swiss Ephemeris C
 /// library's global state (see the crate-level thread-safety note).
+#[cfg(feature = "swiss")]
 static SWISS_GLOBAL_LOCK: Mutex<()> = Mutex::new(());
 
+#[cfg(feature = "swiss")]
 fn lock_global() -> MutexGuard<'static, ()> {
     // Recover from poisoning: the guard only ever covers FFI calls
     // that do not panic on the Rust side, and a poisoned lock must not
@@ -673,6 +738,7 @@ fn lock_global() -> MutexGuard<'static, ()> {
 
 /// Lock a per-instance `last_source` cell, recovering from poisoning
 /// for the same reason as [`lock_global`].
+#[cfg(feature = "swiss")]
 fn lock_source(cell: &Mutex<Option<EphemerisSource>>) -> MutexGuard<'_, Option<EphemerisSource>> {
     cell.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
@@ -692,12 +758,14 @@ fn lock_source(cell: &Mutex<Option<EphemerisSource>>) -> MutexGuard<'_, Option<E
 ///
 /// Invariant: only mutated while [`SWISS_GLOBAL_LOCK`] is held, so the
 /// recorded values always match the C library's globals.
+#[cfg(feature = "swiss")]
 #[derive(Default)]
 struct AppliedGlobals {
     ephe_path: Option<PathBuf>,
     sid_mode: Option<i32>,
 }
 
+#[cfg(feature = "swiss")]
 static APPLIED_GLOBALS: Mutex<AppliedGlobals> = Mutex::new(AppliedGlobals {
     ephe_path: None,
     sid_mode: None,
@@ -705,6 +773,7 @@ static APPLIED_GLOBALS: Mutex<AppliedGlobals> = Mutex::new(AppliedGlobals {
 
 /// Lock [`APPLIED_GLOBALS`], recovering from poisoning like the other
 /// Swiss-state locks.
+#[cfg(feature = "swiss")]
 fn lock_applied() -> MutexGuard<'static, AppliedGlobals> {
     APPLIED_GLOBALS
         .lock()
@@ -714,6 +783,7 @@ fn lock_applied() -> MutexGuard<'static, AppliedGlobals> {
 /// Build an error string from a failed Swiss call (`rc < 0` plus the
 /// C `serr` buffer). Used by the eclipse, phenomenon and rise/set
 /// wrappers.
+#[cfg(feature = "swiss")]
 fn swiss_call_err(what: &str, rc: i32, serr: &[c_char], jd_ut: f64) -> String {
     // SAFETY: caller passes the writable, NUL-terminated-on-error
     // 256-byte serr buffer used for the call.
@@ -730,6 +800,7 @@ fn swiss_call_err(what: &str, rc: i32, serr: &[c_char], jd_ut: f64) -> String {
 
 /// Assemble an `EclipseTimes` from a successful search, verifying the
 /// exposed time slots are finite.
+#[cfg(feature = "swiss")]
 fn eclipse_times(rc: i32, times_jd_ut: Vec<f64>) -> Result<EclipseTimes, String> {
     for t in &times_jd_ut {
         if !t.is_finite() {
@@ -777,6 +848,7 @@ fn eclipse_times(rc: i32, times_jd_ut: Vec<f64>) -> Result<EclipseTimes, String>
 /// [`SwissEphemeris::last_source`]; [`SwissEphemeris::planet_longitude_strict`]
 /// turns a non-Swiss (e.g. silently substituted Moshier) source into an
 /// error for parity-critical callers.
+#[cfg(feature = "swiss")]
 #[derive(Debug)]
 pub struct SwissEphemeris {
     ayanamsa: AyanamsaMode,
@@ -788,6 +860,7 @@ pub struct SwissEphemeris {
 // Manual `Clone` rather than deriving through the `Arc` (which would
 // share the cell): a clone gets its own last-source cell initialised
 // from the source instance's current value, and diverges thereafter.
+#[cfg(feature = "swiss")]
 impl Clone for SwissEphemeris {
     fn clone(&self) -> Self {
         SwissEphemeris {
@@ -799,6 +872,7 @@ impl Clone for SwissEphemeris {
     }
 }
 
+#[cfg(feature = "swiss")]
 impl SwissEphemeris {
     /// Create a backend with the given ayanamsa mode and no explicit
     /// ephemeris path (default [`NodeMode::Mean`]; use
@@ -2106,6 +2180,7 @@ impl SwissEphemeris {
     }
 }
 
+#[cfg(feature = "swiss")]
 impl Default for SwissEphemeris {
     /// Lahiri ayanamsa, mean node mode, no explicit ephemeris path.
     fn default() -> Self {
@@ -2113,6 +2188,7 @@ impl Default for SwissEphemeris {
     }
 }
 
+#[cfg(feature = "swiss")]
 impl Ephemeris for SwissEphemeris {
     /// Longitude in degrees `0..360` (sidereal, or tropical for
     /// [`AyanamsaMode::Tropical`]).
@@ -2164,9 +2240,41 @@ impl Ephemeris for SwissEphemeris {
             RiseSetOptions::standard(),
         ))
     }
+
+    /// Exact houses via `swe_houses_ex` under this instance's ayanamsa.
+    fn houses(
+        &self,
+        jd_ut: f64,
+        lat_deg: f64,
+        lon_deg: f64,
+        hsys: u8,
+    ) -> Option<Result<HousesResult, String>> {
+        Some(SwissEphemeris::houses(self, jd_ut, lat_deg, lon_deg, hsys))
+    }
+
+    /// Exact drik Hindu-rising rise/set for Sun/Moon/planets.
+    fn rise_set_hindu(
+        &self,
+        jd_ut_seed: f64,
+        body: u8,
+        rising: bool,
+        lat_deg: f64,
+        lon_deg: f64,
+        elevation_m: f64,
+    ) -> Option<Result<Option<f64>, String>> {
+        Some(self.rise_set(
+            jd_ut_seed,
+            body,
+            rising,
+            lat_deg,
+            lon_deg,
+            elevation_m,
+            RiseSetOptions::hindu(),
+        ))
+    }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "swiss"))]
 mod tests {
     use super::*;
 

@@ -15,7 +15,10 @@ include = ["src/**/*", "Cargo.toml"]
 [dependencies]
 jyotish-core = { version = "0.1.0", path = "../jyotish-core" }
 jyotish-dashas = { version = "0.1.0", path = "../jyotish-dashas" }
-jyotish-ephem = { version = "0.1.0", path = "../jyotish-ephem" }
+jyotish-ephem = { version = "0.1.0", path = "../jyotish-ephem", default-features = false }
 jyotish-chart = { version = "0.1.0", path = "../jyotish-chart" }
 jyotish-longevity = { version = "0.1.0", path = "../jyotish-longevity" }
 jyotish-panchanga = { version = "0.1.0", path = "../jyotish-panchanga" }
+
+[dev-dependencies]
+jyotish-ephem = { path = "../jyotish-ephem", features = ["swiss"] }

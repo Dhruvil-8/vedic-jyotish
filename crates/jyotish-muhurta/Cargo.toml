@@ -1,0 +1,13 @@
+[package]
+name = "jyotish-muhurta"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Pure Muhurtha (electional astrology) evaluator: score, Tarabala, Chandrabala, Disha Shoola, recommendation"
+keywords = ["jyotish", "vedic-astrology", "muhurta", "electional", "astrology"]
+categories = ["science"]
+include = ["src/**/*", "Cargo.toml"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+jyotish-core = { version = "0.1.0", path = "../jyotish-core" }

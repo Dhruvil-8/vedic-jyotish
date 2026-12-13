@@ -37,8 +37,9 @@
 //! | `khanda` | `khanda` | `jyotish-khanda` |
 //! | `pancha-paksha` | `pancha_paksha` | `jyotish-pancha-paksha` |
 //! | `surya-siddhanta` | `surya_siddhanta` | `jyotish-surya-siddhanta` |
+//! | `engine` | `engine` | `jyotish-engine` typed facade |
 //! | `swiss` | `ephem` | `jyotish-ephem` (Swiss Ephemeris FFI) |
-//! | `full` | - | every domain feature except `swiss` |
+//! | `full` | - | every domain feature + `engine`, except `swiss` |
 //! | `wasm` | - | `panchanga` + `chart` + `dashas` |
 //!
 //! The `match` feature is re-exported as `matching` because `match` is a
@@ -47,10 +48,11 @@
 //!
 //! # wasm note
 //!
-//! `wasm` selects the default domain crates for wasm builds. It is NOT an
-//! FFI-free build: the engine crates currently depend on `jyotish-ephem`
-//! for the `Ephemeris` trait, so a true FFI-free wasm target requires the
-//! pending move of that trait into `jyotish-core`.
+//! `wasm` selects the default domain crates for wasm builds. It is
+//! FFI-free: the domain crates depend on `jyotish-ephem` with
+//! `default-features = false`, so `sweph-sys` is only linked when the
+//! `swiss` feature is enabled. The browser adapter lives in the
+//! separate `jyotish-wasm` crate; Android/iOS use `jyotish-ffi`.
 
 pub use jyotish_core as core;
 
@@ -101,6 +103,9 @@ pub use jyotish_pancha_paksha as pancha_paksha;
 
 #[cfg(feature = "surya-siddhanta")]
 pub use jyotish_surya_siddhanta as surya_siddhanta;
+
+#[cfg(feature = "engine")]
+pub use jyotish_engine as engine;
 
 #[cfg(feature = "swiss")]
 pub use jyotish_ephem as ephem;

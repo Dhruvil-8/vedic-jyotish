@@ -27,6 +27,12 @@ dist/
 parity/_tmp*
 parity/*.tmp
 
+# Generated platform bindings (rebuilt by the documented commands)
+crates/jyotish-wasm/pkg/
+crates/jyotish-wasm/pkg-node/
+crates/jyotish-ffi/generated/
+crates/jyotish-ffi/generated-python/
+
 # Transient parity harness logs
 parity/_check_all_server_stderr*.txt
 parity/*_regen.json

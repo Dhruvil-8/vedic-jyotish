@@ -174,7 +174,7 @@
 use std::collections::BTreeMap;
 
 use jyotish_core::{nakshatra_pada, sign_of_longitude, NAKSHATRA_NAMES, SIGN_CODES};
-use jyotish_ephem::{Ephemeris, SwissEphemeris};
+use jyotish_ephem::Ephemeris;
 
 /// `const.sphuta_list` verbatim (including the continuation line):
 /// `["tri","chatur","pancha","prana","deha","mrityu","sookshma_tri",
@@ -430,7 +430,7 @@ pub fn sphutas_report<E: Ephemeris>(eph: &E, ctx: &BirthCtx) -> SphutaReport {
 /// the generic [`sphutas_report`] there is no `Missing` fallback,
 /// because the caller explicitly opted into the exact tier. Use the
 /// generic entry point when graceful degradation is preferred.
-pub fn sphutas_report_exact(eph: &SwissEphemeris, ctx: &BirthCtx) -> Result<SphutaReport, String> {
+pub fn sphutas_report_exact<E: Ephemeris>(eph: &E, ctx: &BirthCtx) -> Result<SphutaReport, String> {
     let gulika = gulika_longitude_exact(eph, ctx)?;
     Ok(sphutas_report_with_gulika(
         eph,
@@ -595,7 +595,7 @@ pub fn gulika_longitude_internal<E: Ephemeris>(eph: &E, ctx: &BirthCtx) -> Resul
 /// `ctx.gulika_deg` is ignored (this function always computes).
 /// Errors when the exact events are unavailable (polar) or the
 /// backend rise/set search fails.
-pub fn gulika_longitude_exact(eph: &SwissEphemeris, ctx: &BirthCtx) -> Result<f64, String> {
+pub fn gulika_longitude_exact<E: Ephemeris>(eph: &E, ctx: &BirthCtx) -> Result<f64, String> {
     let info = exact_upagraha_info(eph, ctx)?;
     Ok(ascendant_apparent_deg(
         info.part_start_jd_ut,
@@ -611,7 +611,7 @@ pub fn gulika_longitude_exact(eph: &SwissEphemeris, ctx: &BirthCtx) -> Result<f6
 /// generic [`upagrahas`] equivalent is the Approx-tier internal
 /// route. Errors when the exact events are unavailable (polar) or
 /// the backend rise/set search fails.
-pub fn maandi_longitude_exact(eph: &SwissEphemeris, ctx: &BirthCtx) -> Result<f64, String> {
+pub fn maandi_longitude_exact<E: Ephemeris>(eph: &E, ctx: &BirthCtx) -> Result<f64, String> {
     let info = exact_upagraha_info(eph, ctx)?;
     Ok(ascendant_apparent_deg(
         info.part_start_jd_ut + 0.5 * info.part_duration_days,
@@ -767,7 +767,10 @@ pub fn upagrahas<E: Ephemeris>(eph: &E, ctx: &BirthCtx) -> Result<Vec<UpagrahaVa
 /// `BirthCtx::gulika_deg` is ignored here -- this function always
 /// computes; use [`upagrahas`] or [`sphutas_report`] when a
 /// caller-supplied Gulika should win.
-pub fn upagrahas_exact(eph: &SwissEphemeris, ctx: &BirthCtx) -> Result<Vec<UpagrahaValue>, String> {
+pub fn upagrahas_exact<E: Ephemeris>(
+    eph: &E,
+    ctx: &BirthCtx,
+) -> Result<Vec<UpagrahaValue>, String> {
     let lagna_sign_idx = if ctx.lagna_deg.is_finite() {
         Some(sign_of_longitude(ctx.lagna_deg).0)
     } else {
@@ -1165,8 +1168,8 @@ fn part_info_from_events(
 /// elevation 0.0 -- inert under those flags) and delegates to the
 /// shared [`part_info_from_events`] arithmetic (identical hour-float
 /// night branches, no duplicated logic).
-fn exact_upagraha_info(
-    eph: &SwissEphemeris,
+fn exact_upagraha_info<E: Ephemeris>(
+    eph: &E,
     ctx: &BirthCtx,
 ) -> Result<InternalUpagrahaInfo, String> {
     validate_upagraha_ctx(ctx).ok_or_else(|| {

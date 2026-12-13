@@ -15,9 +15,10 @@ include = ["src/**/*", "Cargo.toml"]
 [dependencies]
 jyotish-core = { version = "0.1.0", path = "../jyotish-core" }
 jyotish-dashas = { version = "0.1.0", path = "../jyotish-dashas" }
-jyotish-ephem = { version = "0.1.0", path = "../jyotish-ephem" }
+jyotish-ephem = { version = "0.1.0", path = "../jyotish-ephem", default-features = false }
 jyotish-panchanga = { version = "0.1.0", path = "../jyotish-panchanga" }
 
 [dev-dependencies]
+jyotish-ephem = { path = "../jyotish-ephem", features = ["swiss"] }
 # Depth-3 parity test reads parity/annual_depth3_vectors.json.
 serde_json = "1"

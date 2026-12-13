@@ -13,5 +13,8 @@ include = ["src/**/*", "Cargo.toml"]
 # older toolchain.
 
 [dependencies]
-jyotish-ephem = { version = "0.1.0", path = "../jyotish-ephem" }
+jyotish-ephem = { version = "0.1.0", path = "../jyotish-ephem", default-features = false }
 jyotish-panchanga = { version = "0.1.0", path = "../jyotish-panchanga" }
+
+[dev-dependencies]
+jyotish-ephem = { path = "../jyotish-ephem", features = ["swiss"] }

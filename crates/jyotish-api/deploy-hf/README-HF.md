@@ -18,7 +18,7 @@ an additive extension surface under `/api/v1/ext/`.
 
 ## What the Space serves
 
-- REST: chart, dasha, panchanga, strength, sphutas, doshas, argala, yogas,
+- REST: chart (full/complete/rasi/varga), dasha, panchanga, muhurtha verdict, strength, sphutas, doshas, argala, yogas,
   compatibility, longevity, transits, Tajaka, eclipses, samples, and the
   extension endpoints.
 - MCP over HTTP at `POST /mcp/` (JSON-RPC 2.0) and transport info at
@@ -102,11 +102,23 @@ curl -fsS -X POST https://<space>.hf.space/api/v1/chart/full \
   -d @crates/jyotish-api/samples/chart_full.json
 # expect Moon Aquarius 6.782481, SAV total 337
 
+# canonical aggregate (new web/desktop/skill contract)
+curl -fsS -X POST https://<space>.hf.space/api/v1/chart/complete \
+  -H 'Content-Type: application/json' \
+  -d @crates/jyotish-api/samples/chart_full.json
+# expect schema "vedic-jyotish/chart-complete/1", panchanga, strength, doshas, yogas, moon
+
 # panchanga
 curl -fsS -X POST https://<space>.hf.space/api/v1/chart/panchanga \
   -H 'Content-Type: application/json' \
   -d '{"date":"01/01/1990","time":"12:34","lat":28.6139,"lon":77.209,"timezone_offset_hours":5.5}'
-# expect tithi 5, nakshatra Shatabhisha, sunrise near 07:18
+# expect tithi 5, nakshatra Shatabhisha, observed sunrise near 07:18, vedic_time
+
+# muhurtha verdict
+curl -fsS -X POST https://<space>.hf.space/api/v1/chart/muhurtha/evaluate \
+  -H 'Content-Type: application/json' \
+  -d '{"date":"01/01/1990","time":"12:34","lat":28.6139,"lon":77.209,"timezone_offset_hours":5.5,"activity":"travel","direction":"East"}'
+# expect score, quality, tarabala/chandrabala when birth Moon is supplied, recommendation
 
 # MCP over HTTP
 curl -fsS -X POST https://<space>.hf.space/mcp/ \

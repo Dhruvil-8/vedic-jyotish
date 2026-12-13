@@ -14,5 +14,5 @@ include = ["src/**/*", "tests/**", "Cargo.toml"]
 
 [dependencies]
 jyotish-core = { version = "0.1.0", path = "../jyotish-core" }
-jyotish-ephem = { version = "0.1.0", path = "../jyotish-ephem" }
+jyotish-ephem = { version = "0.1.0", path = "../jyotish-ephem", default-features = false }
 jyotish-sphuta = { version = "0.1.0", path = "../jyotish-sphuta" }

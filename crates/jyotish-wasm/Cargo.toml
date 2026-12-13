@@ -1,0 +1,22 @@
+[package]
+name = "jyotish-wasm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Browser WASM adapter for the vedic-jyotish engine (wasm-bindgen, JS ephemeris provider)"
+keywords = ["jyotish", "vedic-astrology", "wasm", "astrology"]
+categories = ["science"]
+include = ["src/**/*", "Cargo.toml", "js/**/*", "www/**/*"]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2.130"
+js-sys = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde-wasm-bindgen = "0.6"
+console_error_panic_hook = "0.1"
+jyotish-engine = { version = "0.1.0", path = "../jyotish-engine", default-features = false }
+jyotish-ephem = { version = "0.1.0", path = "../jyotish-ephem", default-features = false }

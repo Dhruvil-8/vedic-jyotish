@@ -8,10 +8,18 @@
 //! * anything else -> **500** `{detail: "Internal error (<Type>)"}` —
 //!   sanitised, never leaking a bare message/traceback to clients
 //!   (the underlying message is logged to stderr instead).
+//!
+//! The type is transport-neutral: `status_u16()` and `detail()` are
+//! available in the FFI-free build, while the axum `IntoResponse` impl
+//! is behind the `server` feature.
 
+#[cfg(feature = "server")]
 use axum::http::StatusCode;
+#[cfg(feature = "server")]
 use axum::response::{IntoResponse, Response};
+#[cfg(feature = "server")]
 use axum::Json;
+#[cfg(feature = "server")]
 use serde_json::json;
 
 /// Service-layer error. The `Internal` variant stores only a type label
@@ -53,6 +61,19 @@ impl ApiError {
         ApiError::Upstream(msg.into())
     }
 
+    /// Transport-neutral status code, usable from WASM/FFI adapters
+    /// that do not link axum.
+    pub fn status_u16(&self) -> u16 {
+        match self {
+            ApiError::Validation(_) => 422,
+            ApiError::NotFound(_) => 404,
+            ApiError::NotIntegrated(_) => 501,
+            ApiError::Upstream(_) => 502,
+            ApiError::Internal(_) => 500,
+        }
+    }
+
+    #[cfg(feature = "server")]
     pub fn status_code(&self) -> StatusCode {
         match self {
             ApiError::Validation(_) => StatusCode::UNPROCESSABLE_ENTITY,
@@ -83,6 +104,7 @@ impl std::fmt::Display for ApiError {
 
 impl std::error::Error for ApiError {}
 
+#[cfg(feature = "server")]
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let status = self.status_code();

@@ -199,9 +199,10 @@ impl RateLimiter {
         if !self.tiers {
             return self.default_per_min;
         }
-        const TIERS: [(&str, usize); 11] = [
+        const TIERS: [(&str, usize); 13] = [
             ("/search_city", 60),
             ("/api/v1/chart/full", 20),
+            ("/api/v1/chart/complete", 20),
             ("/api/v1/chart/rasi", 20),
             ("/api/v1/chart/varga", 20),
             ("/api/v1/chart/tajaka", 20),
@@ -211,6 +212,7 @@ impl RateLimiter {
             ("/calculate_transits", 60),
             ("/api/v1/chart/eclipse", 60),
             ("/api/v1/chart/panchanga", 60),
+            ("/api/v1/chart/muhurtha", 60),
         ];
         for (prefix, limit) in TIERS {
             if path.starts_with(prefix) {
@@ -467,6 +469,11 @@ async fn chart_full_h(
     Ok(chart_json_response(bytes))
 }
 
+birth_handler!(
+    chart_complete_h,
+    chart_complete,
+    |s: &AppState, r: &Value| { profile_and_eph(s, r) }
+);
 birth_handler!(chart_rasi_h, chart_rasi, |s: &AppState, r: &Value| {
     profile_and_eph(s, r)
 });
@@ -520,6 +527,14 @@ birth_handler!(muhurta_h, muhurta_at, |s: &AppState,
     crate::config::SwissEphemeris,
     ApiError,
 > { Ok(ephemeris_lahiri(&s.config)) });
+birth_handler!(muhurtha_evaluate_h, muhurtha_evaluate, |s: &AppState,
+                                                        _r: &Value|
+ -> Result<
+    crate::config::SwissEphemeris,
+    ApiError,
+> {
+    Ok(ephemeris_lahiri(&s.config))
+});
 birth_handler!(eclipse_h, eclipse_handler, |s: &AppState,
                                             _r: &Value|
  -> Result<
@@ -742,6 +757,10 @@ pub fn capabilities_value(config: &Config) -> Value {
         "implemented": [
             implemented_entry("birth_chart_core", "/api/v1/chart/full, /api/v1/chart/rasi, /api/v1/chart/varga",
                 "Sidereal longitudes via Swiss Ephemeris, whole-sign houses, D1-D60 (ALL_VARGAS) with lagna degrees per varga; ashtakavarga (jyotish-chart); upagrahas Maandi/Gulika via jyotish-sphuta (exact Swiss rise/set tier when the concrete backend is available, else the generic day/night route; entries omitted only when no route yields a value); jaimini arudhas + varnada lagnas (V1-V12) + HL/GL/SL/IL/BL/VL/PP/BBL/AL/UL/VaL special lagnas (BBL follows the instance node mode; hosted drik always uses the true node, so Mean-profile BBL differs by ~0.6-0.8deg). Ascendant is the exact Swiss houses_ex('P') ascendant under the profile's ayanamsa (same frame as the planets). Profile ayanamsas include Lahiri, Raman, KP, Yukteshwar, TrueChitra, TruePushya, Fagan, Tropical, SuryaSiddhanta and SsCitra; True-Lahiri is an alias of TrueChitra (PyJHora TRUE_LAHIRI = SIDM_TRUE_CITRA)."),
+            implemented_entry("complete_chart", "/api/v1/chart/complete",
+                "Canonical web/desktop/skill aggregate: core chart + rich panchanga + strength + doshas + yogas + sphutas + bhava-chalit + Chara dasha + Moon block in one JSON. Schema marker: vedic-jyotish/chart-complete/1."),
+            implemented_entry("muhurtha_verdict", "/api/v1/chart/muhurtha/evaluate, /api/v1/muhurtha/evaluate, /calculate_muhurtha",
+                "Electional verdict from the pure jyotish-muhurta engine: score/quality, Tarabala, Chandrabala, Disha Shoola, positive/negative factors and recommendation. Uses the same rise_set_mode as panchanga (default apparent; hindu for JHora parity)."),
             implemented_entry("vimshottari_dasha", "/api/v1/chart/dasha",
                 "Vimshottari (+Tribhagi) mahadasha/antardasha/pratyantardasha (level 1-3) and the jyotish-dashas graha dispatcher for the other graha systems. profile.dasha_year is applied to Vimshottari and graha systems via DashaYearMode (Sidereal365.256363004 default, Savana360, Tropical365.2422, MeanSidereal365.256364, Lunar354.36707); the default alias is bit-identical to the previous Sidereal behaviour."),
             implemented_entry("panchanga", "/api/v1/chart/panchanga",
@@ -988,6 +1007,7 @@ pub fn build_router(config: Config) -> Router {
         .route("/readyz", get(readyz_h))
         .route("/api/v1/capabilities", get(capabilities_h))
         .route("/api/v1/chart/full", post(chart_full_h))
+        .route("/api/v1/chart/complete", post(chart_complete_h))
         .route("/api/v1/chart/rasi", post(chart_rasi_h))
         .route("/api/v1/chart/varga", post(chart_varga_h))
         .route("/api/v1/chart/bhava-chalit", post(bhava_h))
@@ -998,6 +1018,9 @@ pub fn build_router(config: Config) -> Router {
         .route("/api/v1/chart/eclipses", get(eclipses_h))
         .route("/api/v1/chart/panchanga", post(panchanga_h))
         .route("/api/v1/chart/muhurta", post(muhurta_h))
+        .route("/api/v1/chart/muhurtha/evaluate", post(muhurtha_evaluate_h))
+        .route("/api/v1/muhurtha/evaluate", post(muhurtha_evaluate_h))
+        .route("/calculate_muhurtha", post(muhurtha_evaluate_h))
         .route("/api/v1/chart/strength", post(strength_h))
         .route("/api/v1/chart/sphutas", post(sphutas_h))
         .route("/api/v1/chart/doshas", post(doshas_h))
@@ -1385,7 +1408,7 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         let v: Value = serde_json::from_slice(&bytes).unwrap();
         let tools = v["result"]["tools"].as_array().unwrap();
-        assert_eq!(tools.len(), 44, "tools: {tools:?}");
+        assert_eq!(tools.len(), 49, "tools: {tools:?}");
         assert!(tools.iter().any(|t| t["name"] == "get_panchanga"));
     }
 

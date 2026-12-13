@@ -1609,12 +1609,12 @@ pub fn bhava_shifted_positions(
 // ---------------------------------------------------------------------------
 // jd+place cusp computation via jyotish-ephem (drik.bhaava_madhya_kp /
 // bhaava_madhya_swe, drik.py:1658-1700; charts.py:258-397 conversions).
-// The concrete `SwissEphemeris` type is taken (not the `Ephemeris`
-// trait) because house calculation exists only as an inherent method
-// on it (`SwissEphemeris::houses`); the trait exposes no houses call.
+// These helpers are generic over the `Ephemeris` trait and use its
+// optional `houses` capability, so the same code runs on the Swiss
+// backend and on a browser/Android backend that supplies houses.
 // ---------------------------------------------------------------------------
 
-use jyotish_ephem::SwissEphemeris;
+use jyotish_ephem::Ephemeris;
 
 fn planet_longitudes_from_positions(positions: &[PosEntry]) -> Vec<(u8, f64)> {
     positions
@@ -1633,13 +1633,16 @@ fn planet_longitudes_from_positions(positions: &[PosEntry]) -> Vec<(u8, f64)> {
 /// (drik.py:1718-1731; the Hindu-rising flag bits drik adds are
 /// measured inert in `swe_houses_ex`, see the ephem crate docs).
 /// Errors from `houses()` validation/C library propagate.
-pub fn ascendant_at(
-    eph: &SwissEphemeris,
+pub fn ascendant_at<E: Ephemeris>(
+    eph: &E,
     jd_ut: f64,
     lat_deg: f64,
     lon_deg: f64,
 ) -> Result<f64, String> {
-    Ok(eph.houses(jd_ut, lat_deg, lon_deg, b'P')?.ascendant_deg)
+    let houses = eph
+        .houses(jd_ut, lat_deg, lon_deg, b'P')
+        .ok_or_else(|| "ephemeris backend does not provide houses".to_string())??;
+    Ok(houses.ascendant_deg)
 }
 
 /// KP bhava spans computed from jd+place: Placidus cusps via
@@ -1651,15 +1654,17 @@ pub fn ascendant_at(
 /// are `PosEntry` values (planet 9 = Lagna entry is carried through
 /// as the ascendant token). `ascendant_is_middle` mirrors Python's
 /// flag of the same name (default `True` in charts.py).
-pub fn bhava_spans_kp_at(
-    eph: &SwissEphemeris,
+pub fn bhava_spans_kp_at<E: Ephemeris>(
+    eph: &E,
     jd_ut: f64,
     lat_deg: f64,
     lon_deg: f64,
     positions: &[PosEntry],
     ascendant_is_middle: bool,
 ) -> Result<Vec<BhavaSpan>, String> {
-    let houses = eph.houses(jd_ut, lat_deg, lon_deg, b'P')?;
+    let houses = eph
+        .houses(jd_ut, lat_deg, lon_deg, b'P')
+        .ok_or_else(|| "ephemeris backend does not provide houses".to_string())??;
     let planets = planet_longitudes_from_positions(positions);
     Ok(bhava_spans_from_kp_cusps(
         houses.cusps_deg,
@@ -1694,8 +1699,8 @@ pub fn bhava_spans_kp_at(
 ///
 /// Errors from `houses()` (unknown system byte, `b'G'`, |lat| ≥ 90,
 /// non-finite inputs) propagate unchanged.
-pub fn bhava_spans_from_houses_system(
-    eph: &SwissEphemeris,
+pub fn bhava_spans_from_houses_system<E: Ephemeris>(
+    eph: &E,
     jd_ut: f64,
     lat_deg: f64,
     lon_deg: f64,
@@ -1703,7 +1708,9 @@ pub fn bhava_spans_from_houses_system(
     positions: &[PosEntry],
     ascendant_is_middle: bool,
 ) -> Result<Vec<BhavaSpan>, String> {
-    let houses = eph.houses(jd_ut, lat_deg, lon_deg, system)?;
+    let houses = eph
+        .houses(jd_ut, lat_deg, lon_deg, system)
+        .ok_or_else(|| "ephemeris backend does not provide houses".to_string())??;
     let planets = planet_longitudes_from_positions(positions);
     Ok(match system {
         b'A' | b'E' => {
@@ -1718,8 +1725,6 @@ pub fn bhava_spans_from_houses_system(
 // Extended special lagnas + Karakamsa (facade audit G3; drik.py
 // special_ascendant family 2056-2239, house.py chara_karakas 192-205).
 // ---------------------------------------------------------------------------
-
-use jyotish_ephem::Ephemeris as _;
 
 /// A special lagna position: sign index, degree within the sign and
 /// full longitude — the `{sign, sign_degree, longitude_deg}` record
@@ -1961,8 +1966,8 @@ fn local_clock_hours(jd_ut_plus_tz: f64) -> f64 {
 /// ephemeris instance's node mode (Python's global mode switch is
 /// the analogue). Errors from the sunrise solver / ephemeris
 /// propagate.
-pub fn extended_special_lagnas_at(
-    eph: &SwissEphemeris,
+pub fn extended_special_lagnas_at<E: Ephemeris>(
+    eph: &E,
     jd_ut: f64,
     lat_deg: f64,
     lon_deg: f64,
@@ -2008,8 +2013,8 @@ pub fn extended_special_lagnas_at(
 
 /// Sree Lagna at jd_ut/place (drik.sree_lagna, drik.py:2219-2231):
 /// Moon longitude + ascendant from the ephemeris; no sunrise input.
-pub fn sree_lagna_at(
-    eph: &SwissEphemeris,
+pub fn sree_lagna_at<E: Ephemeris>(
+    eph: &E,
     jd_ut: f64,
     lat_deg: f64,
     lon_deg: f64,
@@ -2022,8 +2027,8 @@ pub fn sree_lagna_at(
 }
 
 /// Indu Lagna at jd_ut/place (drik.indu_lagna, drik.py:2176-2194).
-pub fn indu_lagna_at(
-    eph: &SwissEphemeris,
+pub fn indu_lagna_at<E: Ephemeris>(
+    eph: &E,
     jd_ut: f64,
     lat_deg: f64,
     lon_deg: f64,
@@ -2039,7 +2044,7 @@ pub fn indu_lagna_at(
 /// node body via `const._RAHU` even under Mean profiles (see the
 /// module docs), so pass a `NodeMode::True` instance to reproduce
 /// `drik.bhrigu_bindhu_lagna` under service profiles.
-pub fn bhrigu_bindhu_at(eph: &SwissEphemeris, jd_ut: f64) -> Result<SpecialLagna, String> {
+pub fn bhrigu_bindhu_at<E: Ephemeris>(eph: &E, jd_ut: f64) -> Result<SpecialLagna, String> {
     let moon = eph.planet_longitude(jd_ut, 1)?;
     let rahu = eph.planet_longitude(jd_ut, 7)?;
     Ok(SpecialLagna::from_longitude(bhrigu_bindhu_longitude(
@@ -3696,7 +3701,7 @@ mod tests {
 
     #[test]
     fn houses_wrappers_propagate_validation_errors() {
-        use jyotish_ephem::AyanamsaMode;
+        use jyotish_ephem::{AyanamsaMode, SwissEphemeris};
         let eph = SwissEphemeris::new(AyanamsaMode::Lahiri);
         let jd_ut = 2447892.7944444446;
         let pos = delhi_positions();
@@ -3729,7 +3734,7 @@ mod tests {
     #[test]
     #[ignore = "requires Swiss ephemeris files; set JHORA_EPHE_DIR"]
     fn houses_wrappers_kp_ascendant_and_systems_match_python_oracle() {
-        use jyotish_ephem::AyanamsaMode;
+        use jyotish_ephem::{AyanamsaMode, SwissEphemeris};
         let Ok(dir) = std::env::var("JHORA_EPHE_DIR") else {
             eprintln!("skipping: JHORA_EPHE_DIR not set");
             return;
@@ -3942,7 +3947,7 @@ mod tests {
     #[test]
     #[ignore = "requires Swiss ephemeris files; set JHORA_EPHE_DIR"]
     fn extended_special_lagnas_at_matches_python_oracle() {
-        use jyotish_ephem::{AyanamsaMode, NodeMode};
+        use jyotish_ephem::{AyanamsaMode, NodeMode, SwissEphemeris};
         let Ok(dir) = std::env::var("JHORA_EPHE_DIR") else {
             eprintln!("skipping: JHORA_EPHE_DIR not set");
             return;

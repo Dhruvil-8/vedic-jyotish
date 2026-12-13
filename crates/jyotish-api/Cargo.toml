@@ -8,36 +8,57 @@ description = "REST + MCP stdio service skeleton for the Rust PyJHora port (mirr
 [[bin]]
 name = "jyotish-api"
 path = "src/main.rs"
+required-features = ["server"]
 
 [dependencies]
-axum = "0.8"
-tokio = { version = "1", features = ["full"] }
+axum = { version = "0.8", optional = true }
+tokio = { version = "1", features = ["full"], optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tower-http = { version = "0.6", features = ["cors", "compression-gzip", "catch-panic"] }
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
-tzf-rs = { version = "2", default-features = false, features = ["bundled"] }
-chrono = { version = "0.4", default-features = false, features = ["clock"] }
-chrono-tz = "0.10"
+tower-http = { version = "0.6", features = ["cors", "compression-gzip", "catch-panic"], optional = true }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"], optional = true }
+tzf-rs = { version = "2", default-features = false, features = ["bundled"], optional = true }
+chrono = { version = "0.4", default-features = false, features = ["clock"], optional = true }
+chrono-tz = { version = "0.10", optional = true }
 
 jyotish-core = { path = "../jyotish-core" }
-jyotish-ephem = { path = "../jyotish-ephem" }
+jyotish-ephem = { path = "../jyotish-ephem", default-features = false }
 jyotish-panchanga = { path = "../jyotish-panchanga" }
 jyotish-dashas = { path = "../jyotish-dashas" }
 jyotish-chart = { path = "../jyotish-chart" }
 jyotish-sphuta = { path = "../jyotish-sphuta" }
 jyotish-match = { path = "../jyotish-match" }
+jyotish-muhurta = { path = "../jyotish-muhurta" }
 jyotish-yogas = { path = "../jyotish-yogas" }
 jyotish-longevity = { path = "../jyotish-longevity" }
 jyotish-strengths = { path = "../jyotish-strengths" }
 jyotish-rasi-dashas = { path = "../jyotish-rasi-dashas" }
 jyotish-annual = { path = "../jyotish-annual" }
 jyotish-tajaka = { path = "../jyotish-tajaka" }
-jyotish-eclipse = { path = "../jyotish-eclipse" }
+jyotish-eclipse = { path = "../jyotish-eclipse", optional = true }
 jyotish-vratha = { path = "../jyotish-vratha" }
 jyotish-pancha-paksha = { path = "../jyotish-pancha-paksha" }
 jyotish-surya-siddhanta = { path = "../jyotish-surya-siddhanta" }
 jyotish-khanda = { path = "../jyotish-khanda" }
+
+[features]
+# `server` is the native REST/MCP binary. It implies `swiss` because
+# the server's profile handling, eclipse endpoints and exact-tier
+# extensions need the Swiss backend. `default-features = false` gives
+# the FFI-free pure calculation layer used by `jyotish-engine`,
+# `jyotish-wasm` and `jyotish-ffi`.
+default = ["server"]
+server = [
+    "swiss",
+    "dep:axum",
+    "dep:tokio",
+    "dep:tower-http",
+    "dep:reqwest",
+    "dep:tzf-rs",
+    "dep:chrono",
+    "dep:chrono-tz",
+]
+swiss = ["jyotish-ephem/swiss", "dep:jyotish-eclipse"]
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

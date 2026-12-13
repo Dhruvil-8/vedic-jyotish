@@ -69,8 +69,8 @@ only. It is not solver error.
 
 Highlight: `GET /search_city` now passes (`timezone_offset_hours 5.5`),
 `chart/sphutas` moved from divergence to pass after the exact-Swiss tier was
-adopted (max diff 0.000264 deg), and MCP advertises 44 tools (14 hosted-shape
-+ 3 hosted add-ons + 27 extensions) on both transports.
+adopted (max diff 0.000264 deg), and MCP advertises 49 tools (22 core
++ 27 extensions) on both transports.
 
 ## Documented divergences (truth-side choices, not defects)
 

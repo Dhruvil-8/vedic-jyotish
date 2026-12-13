@@ -19,6 +19,7 @@ jyotish-annual = { version = "0.1.0", path = "../jyotish-annual", optional = tru
 jyotish-chart = { version = "0.1.0", path = "../jyotish-chart", optional = true }
 jyotish-dashas = { version = "0.1.0", path = "../jyotish-dashas", optional = true }
 jyotish-eclipse = { version = "0.1.0", path = "../jyotish-eclipse", optional = true }
+jyotish-engine = { version = "0.1.0", path = "../jyotish-engine", optional = true }
 jyotish-ephem = { version = "0.1.0", path = "../jyotish-ephem", optional = true }
 jyotish-khanda = { version = "0.1.0", path = "../jyotish-khanda", optional = true }
 jyotish-longevity = { version = "0.1.0", path = "../jyotish-longevity", optional = true }
@@ -51,6 +52,7 @@ vratha = ["dep:jyotish-vratha"]
 khanda = ["dep:jyotish-khanda"]
 pancha-paksha = ["dep:jyotish-pancha-paksha"]
 surya-siddhanta = ["dep:jyotish-surya-siddhanta"]
+engine = ["dep:jyotish-engine"]
 swiss = ["dep:jyotish-ephem"]
 full = [
     "panchanga",
@@ -69,9 +71,9 @@ full = [
     "khanda",
     "pancha-paksha",
     "surya-siddhanta",
+    "engine",
 ]
-# Selection of domain crates for wasm builds, NOT an FFI-free build:
-# the engine crates currently depend on jyotish-ephem for the Ephemeris
-# trait, so a true FFI-free wasm target needs the pending move of that
-# trait into jyotish-core.
+# Domain-crate selection for wasm builds. This is now FFI-free: the
+# domain crates depend on jyotish-ephem with default-features = false,
+# so sweph-sys is only linked when the `swiss` feature is enabled.
 wasm = ["panchanga", "chart", "dashas"]

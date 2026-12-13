@@ -3,7 +3,7 @@ name = "jyotish-ephem"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Ephemeris backend trait + Swiss Ephemeris implementation (sweph-sys FFI)"
+description = "Ephemeris backend trait + optional Swiss Ephemeris implementation (sweph-sys FFI)"
 keywords = ["jyotish", "vedic-astrology", "ephemeris", "swiss-ephemeris", "astrology"]
 categories = ["science"]
 include = ["src/**/*", "Cargo.toml"]
@@ -13,4 +13,12 @@ include = ["src/**/*", "Cargo.toml"]
 # older toolchain.
 
 [dependencies]
-sweph-sys = "0.3.0"
+sweph-sys = { version = "0.3.0", optional = true }
+
+[features]
+# The FFI-free build (`--no-default-features`) carries the Ephemeris
+# trait, ayanamsa/node enums and the plain data structs only. It is the
+# build used by wasm32 and by any external backend (JS Swiss adapter,
+# remote service, test stubs).
+default = ["swiss"]
+swiss = ["dep:sweph-sys"]

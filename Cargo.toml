@@ -7,10 +7,13 @@ members = [
     "crates/jyotish-core",
     "crates/jyotish-dashas",
     "crates/jyotish-eclipse",
+    "crates/jyotish-engine",
     "crates/jyotish-ephem",
+    "crates/jyotish-ffi",
     "crates/jyotish-khanda",
     "crates/jyotish-longevity",
     "crates/jyotish-match",
+    "crates/jyotish-muhurta",
     "crates/jyotish-pancha-paksha",
     "crates/jyotish-panchanga",
     "crates/jyotish-rasi-dashas",
@@ -20,6 +23,7 @@ members = [
     "crates/jyotish-surya-siddhanta",
     "crates/jyotish-tajaka",
     "crates/jyotish-vratha",
+    "crates/jyotish-wasm",
     "crates/jyotish-yogas",
 ]
 default-members = [
@@ -29,10 +33,13 @@ default-members = [
     "crates/jyotish-core",
     "crates/jyotish-dashas",
     "crates/jyotish-eclipse",
+    "crates/jyotish-engine",
     "crates/jyotish-ephem",
+    "crates/jyotish-ffi",
     "crates/jyotish-khanda",
     "crates/jyotish-longevity",
     "crates/jyotish-match",
+    "crates/jyotish-muhurta",
     "crates/jyotish-pancha-paksha",
     "crates/jyotish-panchanga",
     "crates/jyotish-rasi-dashas",
@@ -42,6 +49,7 @@ default-members = [
     "crates/jyotish-surya-siddhanta",
     "crates/jyotish-tajaka",
     "crates/jyotish-vratha",
+    "crates/jyotish-wasm",
     "crates/jyotish-yogas",
 ]
 

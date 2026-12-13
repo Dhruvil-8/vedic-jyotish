@@ -7,7 +7,7 @@
 #   ephe/semo_18.se1
 #   Cargo.toml                  (workspace root)
 #   Cargo.lock                  (required by --locked)
-#   crates/                     (all workspace members: 19 engine/platform
+#   crates/                     (all workspace members: 24 engine/platform
 #                                crates, jyotish-api and the umbrella)
 #   LICENSE, NOTICE
 #

@@ -95,10 +95,10 @@
 //!
 //! # Exact Swiss rise/set path (parity-preferred)
 //!
-//! [`rise_set_exact`] and the [`sunrise_jd_ut_exact`] family take the
-//! concrete [`SwissEphemeris`] and call its `swe_rise_trans` engine
-//! with PyJHora drik's exact flag composition
-//! ([`jyotish_ephem::RiseSetOptions::hindu`]), seeded at local
+//! [`rise_set_exact`] and the [`sunrise_jd_ut_exact`] family use the
+//! backend's optional `Ephemeris::rise_set_hindu` capability. The
+//! Swiss backend maps it to `swe_rise_trans` with PyJHora drik's exact
+//! flag composition ([`jyotish_ephem::RiseSetOptions::hindu`]), seeded at local
 //! midnight ([`exact_rise_set_seed_jd_ut`]). This reproduces
 //! `drik.sunrise`/`sunset`/`moonrise`/`moonset`'s underlying C call
 //! bit-for-bit (env-guarded test: 0.0 day diff at Delhi 1990) and is
@@ -299,7 +299,7 @@
 //!   intended `str(drik.samvatsara(...))` (decimal index); the name is
 //!   available from [`samvatsara_name`].
 
-use jyotish_ephem::{Ephemeris, SwissEphemeris};
+use jyotish_ephem::Ephemeris;
 
 /// Planet ID for the Sun in [`Ephemeris::planet_longitude`].
 pub const SUN_ID: u8 = 0;
@@ -326,8 +326,10 @@ pub const APPARENT_SUN_ALTITUDE_DEG: f64 = -0.833_333_333_333_333_4;
 /// * [`RiseSetMode::Apparent`] - civil/observational criterion: upper
 ///   limb with standard refraction (centre altitude about -0.8333 deg).
 ///
-/// Panchanga default is `Hindu` (PyJHora parity); API callers can select
-/// `apparent` per request for civil almanac times.
+/// The crate-level functions default to `Hindu` (PyJHora parity); the
+/// REST/engine request default is `apparent` (matches the hosted
+/// service's civil sunrise/sunset). Callers can select either mode
+/// explicitly.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RiseSetMode {
     Hindu,
@@ -351,6 +353,153 @@ impl RiseSetMode {
             _ => None,
         }
     }
+}
+
+/// Traditional Vedic clock values derived from sunrise/sunset.
+///
+/// This is the same derivation the hosted service exposes as
+/// `vedic_time`: `ishta_ghati` is the time since the applicable sunrise
+/// in ghatis (1 ghati = 24 minutes), split into ghati/vighati/vipal;
+/// the day is split into 4 prahars and 15 muhurtas, the night into the
+/// next 4 prahars and 15 muhurtas. It is a pure function of the three
+/// event instants, so it is computed once in the engine and rendered by
+/// every client.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct VedicTime {
+    /// Time since the applicable sunrise in ghatis, rounded to 4 dp.
+    pub ishta_ghati: f64,
+    pub ghati: u32,
+    pub vighati: u32,
+    pub vipal: u32,
+    /// 1..=8 (day 1-4, night 5-8).
+    pub prahar_num: u8,
+    pub prahar_name: &'static str,
+    /// Devanagari prahar name (the hosted service's field; emitted as
+    /// proper Unicode here rather than the service's mojibake).
+    pub prahar_sanskrit: &'static str,
+    /// 1..=30 (day 1-15, night 16-30).
+    pub muhurta_num: u8,
+    pub muhurta_name: &'static str,
+}
+
+/// Eight prahar names, in day/night order. The English labels follow
+/// the live hosted service; the Devanagari labels follow the classical
+/// names.
+pub const PRAHAR_NAMES: [(&str, &str); 8] = [
+    ("Pratah Prahar (Dawn to Morning)", "पूर्वाह्न"),
+    ("Madhyahna Prahar (Midday / Noon)", "मध्याह्न"),
+    ("Aparahna Prahar (Afternoon)", "अपराह्न"),
+    ("Sayahna Prahar (Late Afternoon to Sunset)", "सायाह्न"),
+    ("Pradosha Prahar (Early Evening)", "प्रदोष"),
+    ("Nishitha Prahar (Midnight)", "निशीथ"),
+    ("Triyama Prahar (Late Night)", "त्रियामा"),
+    ("Usha Prahar (Pre-dawn / Brahma)", "उषा"),
+];
+
+/// Thirty muhurta names (15 day + 15 night), matching the hosted
+/// service's table.
+pub const MUHURTA_NAMES: [&str; 30] = [
+    "Rudra",
+    "Ahi",
+    "Mitra",
+    "Pitr",
+    "Vasu",
+    "Varaha",
+    "Vishwa",
+    "Vidhi",
+    "Sutamukhi",
+    "Puruhuta",
+    "Vahni",
+    "Naktanchara",
+    "Varuna",
+    "Aryama",
+    "Bhaga",
+    "Girisha",
+    "Ajapada",
+    "Ahirbudhnya",
+    "Pushan",
+    "Ashwini",
+    "Yama",
+    "Agni",
+    "Vidhatr",
+    "Chanda",
+    "Aditi",
+    "Jiva",
+    "Vishnu",
+    "Dyumani",
+    "Brahma",
+    "Samudram",
+];
+
+fn round4(value: f64) -> f64 {
+    (value * 10_000.0).round() / 10_000.0
+}
+
+/// Compute the Vedic clock for `jd_ut` given the local date's sunrise,
+/// sunset and the next sunrise. Returns `None` when the event instants
+/// are not finite/ordered (polar partial report, missing rise/set).
+///
+/// The before-sunrise branch intentionally mirrors the hosted service:
+/// the elapsed time is measured from the *previous* sunrise estimated
+/// as `sunrise - 1 day`, and the night start is `sunrise - (1 day -
+/// day_length)`.
+pub fn vedic_time_at(
+    jd_ut: f64,
+    sunrise_jd_ut: f64,
+    sunset_jd_ut: f64,
+    next_sunrise_jd_ut: f64,
+) -> Option<VedicTime> {
+    if !jd_ut.is_finite()
+        || !sunrise_jd_ut.is_finite()
+        || !sunset_jd_ut.is_finite()
+        || !next_sunrise_jd_ut.is_finite()
+    {
+        return None;
+    }
+    let day_len = sunset_jd_ut - sunrise_jd_ut;
+    let night_len = next_sunrise_jd_ut - sunset_jd_ut;
+    if day_len <= 0.0 || night_len <= 0.0 {
+        return None;
+    }
+
+    let ishta_days = if jd_ut >= sunrise_jd_ut {
+        jd_ut - sunrise_jd_ut
+    } else {
+        jd_ut - (sunrise_jd_ut - 1.0)
+    };
+    let ishta_ghati_total = (ishta_days * 60.0).rem_euclid(60.0);
+    let ghati = ishta_ghati_total.floor() as u32;
+    let rem_vi = (ishta_ghati_total - ishta_ghati_total.floor()) * 60.0;
+    let vighati = rem_vi.floor() as u32;
+    let vipal = ((rem_vi - rem_vi.floor()) * 60.0).floor() as u32;
+
+    let (prahar_num, muhurta_num) = if jd_ut >= sunrise_jd_ut && jd_ut < sunset_jd_ut {
+        let p = (((jd_ut - sunrise_jd_ut) / (day_len / 4.0)).floor() as usize).min(3);
+        let m = (((jd_ut - sunrise_jd_ut) / (day_len / 15.0)).floor() as usize).min(14);
+        ((p + 1) as u8, (m + 1) as u8)
+    } else {
+        let night_start = if jd_ut < sunrise_jd_ut {
+            sunrise_jd_ut - (1.0 - day_len)
+        } else {
+            sunset_jd_ut
+        };
+        let p = 4 + (((jd_ut - night_start) / (night_len / 4.0)).floor() as usize).min(3);
+        let m = 15 + (((jd_ut - night_start) / (night_len / 15.0)).floor() as usize).min(14);
+        ((p + 1) as u8, (m + 1) as u8)
+    };
+
+    let (prahar_name, prahar_sanskrit) = PRAHAR_NAMES[(prahar_num - 1) as usize];
+    Some(VedicTime {
+        ishta_ghati: round4(ishta_ghati_total),
+        ghati,
+        vighati,
+        vipal,
+        prahar_num,
+        prahar_name,
+        prahar_sanskrit,
+        muhurta_num,
+        muhurta_name: MUHURTA_NAMES[(muhurta_num - 1) as usize],
+    })
 }
 
 /// Geometric altitude of the lunar disc centre at moonrise/moonset, deg.
@@ -1458,7 +1607,7 @@ pub fn moonset_jd_ut_at_elevation<E: Ephemeris>(
 /// `floor(jd_ut + tz/24 + 0.5) - 0.5 - tz/24`. This is the convention
 /// of `drik.sunrise`/`sunset`/`moonrise`/`moonset` (drik.py:517-520,
 /// 577-597, 598-632: `gregorian_to_jd(Date(y, m, d)) - tz/24`).
-/// Passing this value to the [`SwissEphemeris`] rise/set methods makes
+/// Passing this value to the backend's `rise_set_hindu` call makes
 /// the C search return the first event at/after local midnight - the
 /// local date's event, or (for the Moon, whose events are ~24.8 h
 /// apart) the next one, matching drik's `(+1)` display convention.
@@ -1498,50 +1647,54 @@ pub struct ExactRiseSet {
 /// with drik, but it is inert under these flags; use the geometric
 /// [`sunrise_jd_ut_at_elevation`] when a physical horizon dip is
 /// wanted instead.
-pub fn sunrise_jd_ut_exact(
-    eph: &SwissEphemeris,
+pub fn sunrise_jd_ut_exact<E: Ephemeris>(
+    eph: &E,
     jd_ut_seed: f64,
     lat_deg: f64,
     lon_deg: f64,
     elevation_m: f64,
 ) -> Result<Option<f64>, String> {
-    eph.sunrise_jd_ut(jd_ut_seed, lat_deg, lon_deg, elevation_m)
+    eph.rise_set_hindu(jd_ut_seed, 0, true, lat_deg, lon_deg, elevation_m)
+        .ok_or_else(|| "ephemeris backend does not provide exact rise/set".to_string())?
 }
 
 /// Exact sunset counterpart of [`sunrise_jd_ut_exact`]
 /// (`SE_CALC_SET | SE_BIT_HINDU_RISING`).
-pub fn sunset_jd_ut_exact(
-    eph: &SwissEphemeris,
+pub fn sunset_jd_ut_exact<E: Ephemeris>(
+    eph: &E,
     jd_ut_seed: f64,
     lat_deg: f64,
     lon_deg: f64,
     elevation_m: f64,
 ) -> Result<Option<f64>, String> {
-    eph.sunset_jd_ut(jd_ut_seed, lat_deg, lon_deg, elevation_m)
+    eph.rise_set_hindu(jd_ut_seed, 0, false, lat_deg, lon_deg, elevation_m)
+        .ok_or_else(|| "ephemeris backend does not provide exact rise/set".to_string())?
 }
 
 /// Exact moonrise counterpart of [`sunrise_jd_ut_exact`] (Moon body,
 /// drik.py:598-614).
-pub fn moonrise_jd_ut_exact(
-    eph: &SwissEphemeris,
+pub fn moonrise_jd_ut_exact<E: Ephemeris>(
+    eph: &E,
     jd_ut_seed: f64,
     lat_deg: f64,
     lon_deg: f64,
     elevation_m: f64,
 ) -> Result<Option<f64>, String> {
-    eph.moonrise_jd_ut(jd_ut_seed, lat_deg, lon_deg, elevation_m)
+    eph.rise_set_hindu(jd_ut_seed, 1, true, lat_deg, lon_deg, elevation_m)
+        .ok_or_else(|| "ephemeris backend does not provide exact rise/set".to_string())?
 }
 
 /// Exact moonset counterpart of [`sunrise_jd_ut_exact`]
 /// (drik.py:616-632).
-pub fn moonset_jd_ut_exact(
-    eph: &SwissEphemeris,
+pub fn moonset_jd_ut_exact<E: Ephemeris>(
+    eph: &E,
     jd_ut_seed: f64,
     lat_deg: f64,
     lon_deg: f64,
     elevation_m: f64,
 ) -> Result<Option<f64>, String> {
-    eph.moonset_jd_ut(jd_ut_seed, lat_deg, lon_deg, elevation_m)
+    eph.rise_set_hindu(jd_ut_seed, 1, false, lat_deg, lon_deg, elevation_m)
+        .ok_or_else(|| "ephemeris backend does not provide exact rise/set".to_string())?
 }
 
 /// All four exact rise/set instants for the local calendar date
@@ -1552,8 +1705,8 @@ pub fn moonset_jd_ut_exact(
 /// [`sunrise_jd_ut_exact`] for the elevation note and the
 /// parity-preferred rationale.
 #[allow(clippy::too_many_arguments)] // flat JD/place mirror per crate style
-pub fn rise_set_exact(
-    eph: &SwissEphemeris,
+pub fn rise_set_exact<E: Ephemeris>(
+    eph: &E,
     jd_ut: f64,
     tz_hours: f64,
     lat_deg: f64,
@@ -5300,5 +5453,39 @@ mod tests {
                 moonset_jd_ut: None,
             }
         );
+    }
+
+    #[test]
+    fn vedic_clock_splits_day_and_night_like_the_hosted_service() {
+        // Synthetic local day: 0.45 day length, 0.55 night length.
+        let sunrise = 1000.0;
+        let sunset = 1000.45;
+        let next_sunrise = 1001.0;
+
+        // 0.25 day after sunrise = 15 ghatis; day prahar 3, muhurta 9.
+        let day = vedic_time_at(sunrise + 0.25, sunrise, sunset, next_sunrise).unwrap();
+        assert_eq!(day.ghati, 15);
+        assert_eq!(day.prahar_num, 3);
+        assert_eq!(day.muhurta_num, 9);
+        assert_eq!(day.prahar_name, "Aparahna Prahar (Afternoon)");
+        assert_eq!(day.muhurta_name, "Sutamukhi");
+
+        // Before sunrise: elapsed from the previous sunrise estimate
+        // (54 ghatis), night prahar 8, night muhurta 28.
+        let pre = vedic_time_at(sunrise - 0.099, sunrise, sunset, next_sunrise).unwrap();
+        assert_eq!(pre.ghati, 54);
+        assert_eq!(pre.prahar_num, 8);
+        assert_eq!(pre.muhurta_num, 28);
+        assert_eq!(pre.prahar_name, "Usha Prahar (Pre-dawn / Brahma)");
+        assert_eq!(pre.muhurta_name, "Dyumani");
+
+        // After sunset (0.05 day = 72 min into a 53-min night muhurta):
+        // night prahar 5, second night muhurta (17).
+        let night = vedic_time_at(sunset + 0.05, sunrise, sunset, next_sunrise).unwrap();
+        assert_eq!(night.prahar_num, 5);
+        assert_eq!(night.muhurta_num, 17);
+        assert_eq!(night.muhurta_name, "Ajapada");
+
+        assert!(vedic_time_at(sunrise, sunrise, sunset, f64::NAN).is_none());
     }
 }

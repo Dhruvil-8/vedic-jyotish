@@ -12,18 +12,37 @@
 //!   `tools/list`/`tools/call`) advertising only the tools backed by
 //!   real implementations in this service; same pure core as HTTP.
 //!
-//! Detached crate (empty `[workspace]`); the parent workspace strips
-//! that table and adds membership at integration. See `service.rs`
-//! module docs for the wiring/stub matrix and profile limits, and
-//! `rest.rs` capabilities output for the runtime-advertised version.
+//! # Feature split
+//!
+//! `service` (always) is the pure calculation layer: it takes a parsed
+//! JSON request and an [`jyotish_ephem::Ephemeris`], and returns the
+//! hosted JSON shape. It has no HTTP, async-runtime, filesystem or FFI
+//! dependency, so the same code runs in the native server, the
+//! browser WASM adapter and the Android UniFFI adapter.
+//!
+//! `swiss` (default) adds the concrete Swiss backend, profile
+//! construction (`config`), eclipse endpoints and the extended
+//! endpoints that need a per-profile backend (`ext`).
+//!
+//! `server` (default) adds the axum/tokio REST and MCP transports.
+//! `--no-default-features` is the FFI-free pure build used by
+//! `jyotish-engine` and the platform adapters.
 
-pub mod config;
 pub mod error;
-pub mod ext;
-pub mod mcp;
-pub mod photon;
-pub mod rest;
 pub mod service;
 
+#[cfg(feature = "swiss")]
+pub mod config;
+#[cfg(feature = "swiss")]
+pub mod ext;
+
+#[cfg(feature = "server")]
+pub mod mcp;
+#[cfg(feature = "server")]
+pub mod photon;
+#[cfg(feature = "server")]
+pub mod rest;
+
+#[cfg(feature = "swiss")]
 pub use config::Config;
 pub use error::ApiError;
