@@ -1,6 +1,6 @@
 # Accuracy and parity
 
-Version 0.1.0 - last updated 2026-12-11.
+Version 0.1.0 - last updated 2026-12-18.
 
 This document records how the Rust engine was verified against PyJHora and
 the Swiss Ephemeris oracle, the measured parity, the intentional deviations,
@@ -92,6 +92,30 @@ adopted (max diff 0.000264 deg), and MCP advertises 49 tools (22 core
 8. **Samvatsara and Mesha pravesh** - the engine uses the intended algorithm
    and the exact solar crossing where the hosted code raises or is
    phase-dependent near the boundary.
+9. **D11 Rudramsa method 5** - the engine implements the documented Somanatha
+   Parivritti Alternate. PyJHora's `D11_CHART_METHOD` aliases values 4 and 5,
+   so an explicit `chart_method=5` raises and falls back to method 1.
+10. **D30 Trimsamsa boundaries** - the engine uses half-open classical bands
+    `[lo, hi)` matching PyJHora's `_d30_ruler_index`. PyJHora
+    `trimsamsa_chart` uses inclusive `<=` first-match bounds, so only exact
+    boundary degrees (5/10/18/25 odd, 5/12/20/25 even) differ.
+11. **Bhava shifted signs at low ascendant degree** - the engine keeps the
+    Lagna sign fixed for the old `bhava_chart_houses`-style shift, matching
+    the geometry of `_bhaava_madhya_new`/`bhava_chart`. PyJHora assigns `L`
+    to `asc_house - 1` when the ascendant degree is below 15°, offsetting
+    every relative house in `bhava_houses` by one.
+12. **Ayana bala declinations** - the engine wraps sidereal + ayanamsa modulo
+    360° before the north/south sign class and bhujamsa. PyJHora's
+    `declination_of_planets` compares the unnormalised sum against
+    `[0, 180)`, flipping the declination sign when the sum crosses 360°
+    (for example Mumbai-2000 Mars); the strengths parity checker applies the
+    documented correction delta to the affected raw oracle rows.
+13. **Drik divisional helper for dvf > 1** - the engine's varga sign/degree
+    calculations follow the per-factor PyJHora `charts.py` rules and scale
+    the degree inside the amsa. PyJHora `drik.dasavarga_from_long` /
+    `dhasavarga` with `divisional_chart_factor > 1` is cyclic-only and leaves
+    the degree unscaled; `charts.divisional_chart` already avoids it by
+    computing dvf > 1 charts in `charts.py`.
 
 ## Caveats
 

@@ -80,10 +80,14 @@
 //!   seconds of a tribhaga/hora boundary.
 //! * `_ayana_bala` declinations are the oracle's classical
 //!   bhujamsa/Lagrange interpolation (`drik.declination_of_planets`),
-//!   ported arithmetically; the ayanamsa added to sidereal longitudes
-//!   is the linear Lahiri formula above instead of
-//!   `drik.get_ayanamsa_value` (Swiss Lahiri). Difference ~0.005 deg
-//!   at the Delhi epoch, i.e. <0.02 shashtiamsa in ayana bala.
+//!   ported arithmetically. The sidereal + ayanamsa longitude is
+//!   normalized mod 360 before the north/south sign class and bhujamsa
+//!   are taken; PyJHora compares the unnormalised sum against
+//!   `[0, 180)`, which flips the sign when the sum crosses 360° (e.g.
+//!   Sun in late Pisces) — Rust follows the intended uninterrupted
+//!   circle (documented correctness divergence). The ayanamsa added to
+//!   sidereal longitudes is the exact backend ayanamsa (linear Lahiri
+//!   fallback only for backends that do not expose one).
 //! * All Python `round(x, 2)` sites are mirrored with a round-half-even
 //!   helper ([`py_round2`]); Python floats would rarely differ.
 //! * Python quirks are mirrored literally where they affect values,
@@ -1410,13 +1414,18 @@ fn inverse_lagrange(x: &[f64], y: &[f64], ya: f64) -> f64 {
 }
 
 /// Classical (`declination_of_planets`) declinations, Sun..Saturn.
+///
+/// The tropical longitude is wrapped to `[0, 360)` once before both the
+/// north/south sign class and bhujamsa reduction so a sidereal longitude
+/// in late Pisces whose ayanamsa addition crosses 360° keeps the correct
+/// sign (PyJHora's `declination_of_planets` tests the unnormalised sum
+/// and flips the sign; documented correctness divergence).
 fn classical_declinations(ctx: &Ctx) -> [f64; 7] {
     let ayanamsa = ctx.ayanamsa;
     let mut bhujas = [0.0f64; 7];
     let mut sign = [1.0f64; 7];
     for p in 0..7 {
-        // Oracle works on the UNNORMALISED sidereal+ayanamsa longitude.
-        let p_long = ctx.lons[p] + ayanamsa;
+        let p_long = (ctx.lons[p] + ayanamsa).rem_euclid(360.0);
         if (0.0..180.0).contains(&p_long) {
             sign[p] = -1.0;
             if [SUN, MARS, JUPITER, VENUS].contains(&p) {
@@ -1428,7 +1437,7 @@ fn classical_declinations(ctx: &Ctx) -> [f64; 7] {
                 sign[p] = 1.0;
             }
         }
-        let mut b = p_long.rem_euclid(360.0);
+        let mut b = p_long;
         if p_long > 90.0 && p_long < 180.0 {
             b = 180.0 - p_long;
         } else if p_long > 180.0 && p_long < 270.0 {
@@ -2829,6 +2838,46 @@ mod tests {
         assert!(shadbala(&eph, f64::NAN, TZ, LAT, LON, LAGNA).is_err());
         assert!(shadbala(&eph, JD_UT, TZ, 91.0, LON, LAGNA).is_err());
         assert!(pancha_vargeeya_bala(&eph, f64::INFINITY).is_err());
+    }
+
+    #[test]
+    fn ayana_declinations_wrap_tropical_longitude_mod_360() {
+        // Sun/Moon near the end of Pisces with Lahiri-like ayanamsa:
+        // sidereal 342.23 + 22.67 = 364.90 => tropical 4.90 North.
+        // Must agree with evaluating 4.90 deg with zero ayanamsa.
+        let wrapped = Ctx {
+            jd_ut: 0.0,
+            jd_local: 0.0,
+            tz_hours: 0.0,
+            lat_deg: 0.0,
+            lon_deg: 0.0,
+            lagna_deg: 0.0,
+            lons: [11.0 * 30.0 + 12.23; 9],
+            ayanamsa: 22.67,
+        };
+        let reference = Ctx {
+            jd_ut: 0.0,
+            jd_local: 0.0,
+            tz_hours: 0.0,
+            lat_deg: 0.0,
+            lon_deg: 0.0,
+            lagna_deg: 0.0,
+            lons: [4.90; 9],
+            ayanamsa: 0.0,
+        };
+        let got = classical_declinations(&wrapped);
+        let exp = classical_declinations(&reference);
+        for p in 0..7 {
+            assert!(
+                (got[p] - exp[p]).abs() < 1e-12,
+                "planet {p}: wrapped {} vs reference {}",
+                got[p],
+                exp[p]
+            );
+        }
+        // Sun is in [0,180) -> positive sign; Moon negative sign.
+        assert!((got[0] - 1.9810420564140974).abs() < 1e-9, "Sun {}", got[0]);
+        assert!((got[1] + 1.9810420564140974).abs() < 1e-9, "Moon {}", got[1]);
     }
 
     /// Oracle spot values (service.py strength_block / strength.py

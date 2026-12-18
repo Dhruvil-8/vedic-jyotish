@@ -165,10 +165,24 @@ mod tests {
         assert_eq!(varga_sign(36.0, 30).0, 5);
         // Even sign (Taurus), degree 26: last bound (Scorpio).
         assert_eq!(varga_sign(56.0, 30).0, 7);
-        // Inclusive bounds take the first matching interval, matching PyJHora.
-        assert_eq!(varga_sign(5.0, 30).0, 0); // odd 5.0 -> first interval
-        assert_eq!(varga_sign(10.0, 30).0, 10); // odd 10.0 -> second interval
-        assert_eq!(varga_sign(35.0, 30).0, 1); // even Taurus 5.0 -> first interval
+        // Half-open [lo, hi) bands match PyJHora's `_d30_ruler_index`
+        // (`longitude < bound`) and classical boundary convention.
+        assert_eq!(varga_sign(5.0, 30).0, 10); // Aries 5.0 -> second band
+        assert_eq!(varga_sign(10.0, 30).0, 8); // Aries 10.0 -> third band
+        assert_eq!(varga_sign(18.0, 30).0, 2); // Aries 18.0 -> fourth band
+        assert_eq!(varga_sign(25.0, 30).0, 6); // Aries 25.0 -> fifth band
+        assert_eq!(varga_sign(35.0, 30).0, 5); // Taurus 5.0 -> second band
+        assert_eq!(varga_sign(42.0, 30).0, 11); // Taurus 12.0 -> third band
+        assert_eq!(varga_sign(50.0, 30).0, 9); // Taurus 20.0 -> fourth band
+        assert_eq!(varga_sign(55.0, 30).0, 7); // Taurus 25.0 -> fifth band
+    }
+
+    #[test]
+    fn d9_scales_degree_inside_part_audit_example() {
+        // Taurus 2.0 deg (absolute 32 deg) is the first D9 part
+        // (Capricorn 9) with scaled 2.0 * 9 = 18.0 deg — not the
+        // cyclic/unscaled D9 result from `drik.dasavarga_from_long`.
+        assert_eq!(varga_sign(32.0, 9), (9, 18.0));
     }
 
     #[test]

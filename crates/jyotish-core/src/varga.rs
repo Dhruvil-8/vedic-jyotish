@@ -157,8 +157,12 @@ pub fn varga_in_sign(sign_idx: usize, deg: f64, factor: u32) -> (usize, f64) {
             _ => 9,
         },
         30 => {
-            // PyJHora `trimsamsa_chart` uses inclusive bounds and takes the
-            // first matching interval. Keep that exact boundary behaviour.
+            // Classical Trimsamsa bands are half-open [lo, hi):
+            // matches PyJHora `_d30_ruler_index` (`longitude < bound`).
+            // `trimsamsa_chart` itself uses inclusive `<=` with first
+            // match, which puts exact boundary degrees in the previous
+            // band; Rust uses the intended half-open partition
+            // (documented correctness divergence at exact boundaries).
             let bounds: [(f64, f64, usize); 5] = if odd {
                 [
                     (0.0, 5.0, 0),
@@ -176,9 +180,9 @@ pub fn varga_in_sign(sign_idx: usize, deg: f64, factor: u32) -> (usize, f64) {
                     (25.0, 30.0, 7),
                 ]
             };
-            let mut chosen = bounds[0].2;
+            let mut chosen = bounds[4].2;
             for (lo, hi, sign) in bounds {
-                if deg >= lo && deg <= hi {
+                if deg >= lo && deg < hi {
                     chosen = sign;
                     break;
                 }

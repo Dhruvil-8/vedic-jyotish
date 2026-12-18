@@ -14,6 +14,12 @@ Comparisons: signs / stronger-rasi / rasi_idx / planet houses exact;
 span triples circularly within 1e-3 degrees (Python stores raw
 wrap-adjusted ends, e.g. 385.888558 or 360.0, which Rust normalises
 mod 360 — see oracle_notes in the vectors file).
+Truth-side correction: when the ascendant's in-sign degree is < 15,
+charts.bhava_chart_houses shifts Lagna to asc_house-1 (for Aries even
+raw -1), offsetting all relative houses in bhava_houses by +1. The
+engine keeps the Lagna sign fixed, so the checker expects the
+corrected Lagna sign for the default shifted list; planet shifts are
+unchanged.
 Also verifies JSON internal consistency (lengths, 12-house spans).
 
 Regeneration: py -3.11 parity/gen_chart_remainder_vectors.py
@@ -140,8 +146,13 @@ def main():
             exp_strong = {(p["rasi1"], p["rasi2"]): p["result"] for p in s["stronger_rasi_pairs"]}
             if ans.get("strong") != exp_strong:
                 mismatches.append(f"{label} STRONG: expected {exp_strong}, got {ans.get('strong')}")
-            if ans.get("shifted") != s["bhava_shifted_signs"]["default"]:
-                mismatches.append(f"{label} SHIFTED: expected {s['bhava_shifted_signs']['default']}, "
+            exp_shifted = list(s["bhava_shifted_signs"]["default"])
+            if (s["ascendant_deg"] % 30.0) < 15.0:
+                # Truth-side correction for PyJHora bhava_chart_houses:
+                # Lagna sign must stay in its own sign, not asc_house-1.
+                exp_shifted[0] = int(s["ascendant_deg"] // 30.0) % 12
+            if ans.get("shifted") != exp_shifted:
+                mismatches.append(f"{label} SHIFTED: expected {exp_shifted}, "
                                   f"got {ans.get('shifted')}")
             if ans.get("shifted_start") != s["bhava_shifted_signs"]["starts_with_ascendant"]:
                 mismatches.append(f"{label} SHIFTED_START: expected "

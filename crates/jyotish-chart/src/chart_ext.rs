@@ -124,8 +124,10 @@
 //!   shared by all builders, including its per-method `rasi_idx`
 //!   source (mid for methods 1/5, start otherwise). Also ported: the
 //!   bhava-chart planet-shift rule of `charts.bhava_chart_houses`
-//!   (charts.py:403-438) as [`bhava_shifted_positions`] (its
-//!   jd/place progression inputs belong to the ephemeris layer).
+//!   (charts.py:403-438) as [`bhava_shifted_positions`], corrected to
+//!   keep the Lagna sign fixed when the ascendant degree is < 15°
+//!   (PyJHora shifts `L` by one sign there and offsets relative houses;
+//!   its jd/place progression inputs belong to the ephemeris layer).
 //! * Omitted, with reasons: `drik._bhaava_madhya_new`
 //!   (drik.py:1581-1642), a superseded duplicate of the charts.py
 //!   implementation whose numbering differs (its method 2 = charts
@@ -229,15 +231,19 @@
 //! degree uses Python's `(deg * factor) % 30` formula. Method
 //! resolution mirrors each Python function's
 //! `try: ENUM(method) except: default` pattern — every factor's
-//! const default is method 1 (const.py:1830-1974). Two divergences,
-//! both documented at their sites: D2 method 5 (Kashinatha hora)
-//! falls back to traditional Le/Cn hora (in the arudha context
-//! Python raises `KeyError: 'L'`, probed directly); D30 traditional
-//! uses Python's
-//! first-matching-interval bounds (core `varga_sign` takes the
-//! last matching bound at exact boundaries). Non-standard factors
-//! in the mixed twin pass through unchanged here (Python raises
-//! `KeyError`).
+//! const default is method 1 (const.py:1830-1974), with intended
+//! per-factor enum ranges (the upstream `varga_option_dict` counts for
+//! D9/D11/D27/D81 are stale relative to the actual enums). Correctness
+//! divergences, documented at their sites: D2 method 5 (Kashinatha
+//! hora) falls back to traditional Le/Cn hora here because Python
+//! raises `KeyError: 'L'` on arudha pseudo-positions (the full chart
+//! path supports Kashinatha); D11 method 5 uses the documented
+//! Somanatha Parivritti Alternate (PyJHora's enum aliases 4/4 making
+//! method 5 raise and fall back to method 1); D30 traditional uses
+//! half-open bands matching `_d30_ruler_index` (PyJHora
+//! `trimsamsa_chart` uses inclusive first-match bounds, so only exact
+//! boundary degrees differ). Non-standard factors in the mixed twin
+//! pass through unchanged here (Python raises `KeyError`).
 
 /// Two-letter sign codes, Aries first (`serializers.SIGN_CODES`).
 pub const SIGN_CODES: [&str; 12] = [
@@ -1556,15 +1562,22 @@ pub fn sripathi_cusps(placidus_cusps: [f64; 12]) -> [f64; 12] {
 /// `charts.bhava_chart_houses` (charts.py:403-438): planets are
 /// re-signed by the bhava-chalit convention around the ascendant's
 /// in-sign degree. With `starts_with_ascendant = false` (Python
-/// default) the window is asc_degree ±15°: if asc_degree < 15 the
-/// ascendant itself moves to the previous sign and planets beyond
-/// asc_degree+15 move one sign forward; otherwise planets below
-/// asc_degree−15 move one sign back. With `true` the window is
-/// [asc_degree, asc_degree+30] and planets below the ascendant
-/// degree move one sign back. Degrees within the sign are
+/// default) the window is asc_degree ±15°: if asc_degree < 15,
+/// planets beyond asc_degree+15 move one sign forward; otherwise
+/// planets below asc_degree−15 move one sign back. With `true` the
+/// window is [asc_degree, asc_degree+30] and planets below the
+/// ascendant degree move one sign back. Degrees within the sign are
 /// unchanged; entry order is preserved. The Lagna entry (planet 9,
-/// else the first entry) supplies the ascendant sign/degree. The
-/// progressed rasi chart Python computes from jd+place
+/// else the first entry) supplies the ascendant sign/degree.
+///
+/// Correctness divergence: the Lagna sign stays fixed for the whole
+/// zodiac, matching the geometry of `_bhaava_madhya_new`/`bhava_chart`.
+/// PyJHora's old `bhava_chart_houses` assigns `L` to `asc_house - 1`
+/// when `asc_longitude < 15°` (for Aries that even yields raw sign
+/// `-1`), which offsets every relative house number in `bhava_houses`
+/// by one. Rust follows the intended fixed-Lagna behaviour.
+///
+/// The progressed rasi chart Python computes from jd+place
 /// (years/months/sixty-hours) is the caller's input here.
 pub fn bhava_shifted_positions(
     positions: &[PosEntry],
@@ -1574,7 +1587,6 @@ pub fn bhava_shifted_positions(
         return Vec::new();
     }
     let lagna_idx = positions.iter().position(|e| e.planet == 9).unwrap_or(0);
-    let asc_sign = positions[lagna_idx].sign_idx % 12;
     let asc_degree = if positions[lagna_idx].degree.is_finite() {
         positions[lagna_idx].degree
     } else {
@@ -1591,9 +1603,7 @@ pub fn bhava_shifted_positions(
         .map(|(i, e)| {
             let mut shifted = *e;
             if i == lagna_idx {
-                if asc_start < 0.0 {
-                    shifted.sign_idx = (asc_sign + 11) % 12;
-                }
+                // Keep the Lagna in its own sign (see doc comment).
             } else if asc_start < 0.0 {
                 if e.degree > asc_end {
                     shifted.sign_idx = (e.sign_idx + 1) % 12;
@@ -2085,16 +2095,18 @@ const MAX_DHASAVARGA_FACTOR: u32 = 300; // const.py:863
 /// Resolve a Python chart_method: valid enum members pass through,
 /// anything else (None, out of range) falls back to the factor's
 /// const default — every factor's default is method 1
-/// (const.py:1830-1974). Valid ranges are the per-factor
-/// `Advaitin`-style enums (D2:1-6, D3:1-5, D4:1-4, D5:1-4, D6:1-4,
-/// D7:1-6, D8:1-4, D9:1-6, D10:1-6, D11:1-4 (enum duplicates 4),
+/// (const.py:1830-1974). Valid ranges are the actual per-factor
+/// enums, not the stale upstream `const.varga_option_dict` counts:
+/// D2:1-6, D3:1-5, D4:1-4, D5:1-4, D6:1-4, D7:1-6, D8:1-4, D9:1-6,
+/// D10:1-6, D11:1-5 (intended; PyJHora aliases member values 4/4),
 /// D12:1-5, D16:1-4, D20:1-4, D24:1-3, D27:1-3, D30:1-5, D40:1-4,
-/// D45:1-4, D60:1-4, D81:1-4, D108:1-4, D144:1-4, D150:1-8).
+/// D45:1-4, D60:1-4, D81:1-4, D108:1-4, D144:1-4, D150:1-8.
 fn resolve_chart_method(factor: u32, method: Option<i32>) -> i32 {
     let valid: &[i32] = match factor {
         2 | 7 | 9 | 10 => &[1, 2, 3, 4, 5, 6],
         3 | 12 | 30 => &[1, 2, 3, 4, 5],
-        11 | 16 | 20 | 40 | 45 | 60 | 81 | 108 | 144 => &[1, 2, 3, 4],
+        11 => &[1, 2, 3, 4, 5],
+        16 | 20 | 40 | 45 | 60 | 81 | 108 | 144 => &[1, 2, 3, 4],
         24 | 27 => &[1, 2, 3],
         150 => &[1, 2, 3, 4, 5, 6, 7, 8],
         _ => &[1, 2, 3, 4],
@@ -2125,8 +2137,9 @@ fn is_even_sign(sign: usize) -> bool {
 
 /// Default (method-1) projection via `jyotish_core::varga_in_sign`,
 /// using the parsed sign and degree directly to avoid full-longitude
-/// round-trip precision loss. Core D30 uses the same inclusive
-/// first-matching-interval bounds as PyJHora.
+/// round-trip precision loss. Core D30 uses half-open classical bands
+/// matching PyJHora's `_d30_ruler_index` (correctness divergence from
+/// `trimsamsa_chart`'s inclusive bounds at exact boundaries).
 fn project_traditional(sign: usize, deg: f64, factor: u32) -> (usize, f64) {
     jyotish_core::varga_in_sign(sign % 12, deg, factor)
 }
@@ -2437,6 +2450,11 @@ fn project_standard(sign: usize, deg: f64, factor: u32, method: i32) -> (usize, 
             }
             3 => project_parivritti(Parivritti::Cyclic, s, deg, factor),
             4 => project_parivritti(Parivritti::EvenReverse, s, deg, factor),
+            // Intended method 5 (Somanatha Parivritti Alternate).
+            // PyJHora's D11 enum aliases method 4 and 5 to the same
+            // value, so Python falls back to method 1 for explicit 5;
+            // Rust implements the documented method instead.
+            5 => project_parivritti(Parivritti::Alternate, s, deg, factor),
             _ => trad(s, deg, factor),
         },
         12 => match method {
@@ -2671,6 +2689,9 @@ const PLANET_HORA_DICT: [(usize, usize); 9] = [
 /// from the sign owner, which for Scorpio/Aquarius depends on the whole
 /// D1 chart. This is why a pure `(sign, deg)` projector cannot implement
 /// method 5; the service-level projection must pass all positions.
+/// Every supplied position is projected (no non-planet slicing drop,
+/// unlike PyJHora's `[:planet_count]` truncation); the public varga API
+/// currently supplies Lagna + the nine grahas.
 fn project_d2_kashinatha(
     lagna_longitude_deg: f64,
     planet_longitudes_deg: &[f64],
@@ -2801,8 +2822,9 @@ fn project_arudha_longitudes(
 /// (1 = identity; 0 = Python `None`, identity; >300 identity).
 /// `chart_method` mirrors the Python per-factor method parameter
 /// (`None` → the factor's const default, all of which are method 1);
-/// see the module docs for the dispatch and the two documented
-/// divergences (D2 method 5 Kashinatha fallback, D30 bounds edge).
+/// see the module docs for the dispatch and correctness divergences
+/// (D2 method 5 Kashinatha arudha fallback, D11 method 5 Alternate,
+/// D30 half-open bounds edge).
 pub fn arudha_lagna_longitudes_varga(
     ascendant_deg: f64,
     positions: &[PosEntry],
@@ -3489,6 +3511,53 @@ mod tests {
     }
 
     #[test]
+    fn bhava_shifted_positions_low_ascendant_keeps_lagna_sign() {
+        // Synthetic low-ascendant chart (Lagna Aries 11.854°). The old
+        // PyJHora `bhava_chart_houses` assigns Lagna sign -1 here,
+        // offsetting relative houses by +1 (Sun in Scorpio becomes
+        // house 9 instead of house 8). Rust keeps the Lagna in Aries;
+        // planets beyond asc_degree+15 still shift forward.
+        let pos = vec![
+            PosEntry {
+                planet: 9,
+                sign_idx: 0,
+                degree: 11.854,
+            }, // Lagna Aries
+            PosEntry {
+                planet: 0,
+                sign_idx: 7,
+                degree: 10.0,
+            }, // Sun Scorpio -> house 8
+            PosEntry {
+                planet: 1,
+                sign_idx: 11,
+                degree: 28.0,
+            }, // Moon Pisces 28 > 26.854 -> Aries
+            PosEntry {
+                planet: 2,
+                sign_idx: 0,
+                degree: 28.0,
+            }, // Mars Aries 28 -> Taurus
+            PosEntry {
+                planet: 3,
+                sign_idx: 11,
+                degree: 10.0,
+            }, // Mercury Pisces 10 -> stays Pisces
+        ];
+        let shifted = bhava_shifted_positions(&pos, false);
+        let signs: Vec<usize> = shifted.iter().map(|e| e.sign_idx).collect();
+        assert_eq!(signs, vec![0, 7, 0, 1, 11]);
+        let rel = |planet_sign: usize, asc_sign: usize| (planet_sign + 12 - asc_sign) % 12 + 1;
+        assert_eq!(rel(signs[1], signs[0]), 8); // Sun in house 8, not 9
+        assert_eq!(rel(signs[2], signs[0]), 1);
+        assert_eq!(rel(signs[3], signs[0]), 2);
+        assert_eq!(rel(signs[4], signs[0]), 12);
+        // starts_with_ascendant=true was unaffected by the bug.
+        let shifted_start = bhava_shifted_positions(&pos, true);
+        assert_eq!(shifted_start[0].sign_idx, 0);
+    }
+
+    #[test]
     fn chart_remainder_sparse_inputs_are_defensive() {
         assert!(graha_arudhas(&[]).is_empty());
         assert!(graha_arudha_signs(&[]).is_empty());
@@ -3704,6 +3773,52 @@ mod tests {
             let got = arudha_lagna_longitudes_varga(LAGNA_LON, &pos, 60, Some(*m));
             assert_varga_signs(&got, signs, &format!("D60 M{m}"));
         }
+    }
+
+    #[test]
+    fn d11_method5_and_method_ranges_and_d2_kashinatha_full_chart() {
+        // Synthetic chart: Lagna Aries 16°, planets 0..8 in
+        // Aries..Sagittarius at 16°. Oracle D11 methods 1-4 from
+        // charts.rudramsa_chart; method 5 is the documented intended
+        // Somanatha Parivritti Alternate (PyJHora enum alias makes
+        // explicit 5 fall back to method 1).
+        let planet_lons: Vec<f64> = (0..9).map(|s| s as f64 * 30.0 + 16.0).collect();
+        let expected: [(i32, [usize; 10]); 5] = [
+            (1, [5, 5, 4, 3, 2, 1, 0, 11, 10, 9]),
+            (2, [6, 6, 7, 8, 9, 10, 11, 0, 1, 2]),
+            (3, [5, 5, 4, 3, 2, 1, 0, 11, 10, 9]),
+            (4, [5, 5, 4, 3, 2, 1, 0, 11, 10, 9]),
+            (5, [5, 5, 6, 4, 7, 3, 8, 2, 9, 1]),
+        ];
+        for (m, signs) in expected {
+            let (l, ps) = divisional_positions(16.0, &planet_lons, 11, Some(m), None, false);
+            let mut got = vec![l.sign_idx];
+            got.extend(ps.iter().map(|p| p.sign_idx));
+            assert_eq!(got, signs, "D11 method {m}");
+            // D11 method 5 scales the within-part degree normally.
+            let alt = project_standard(0, 16.0, 11, m);
+            assert!((alt.1 - 26.0).abs() < 1e-12);
+        }
+        // Out-of-range method still falls back to default method 1.
+        assert_eq!(resolve_chart_method(11, Some(9)), 1);
+        // Actual enum method counts (upstream varga_option_dict is stale
+        // for D9/D11/D27/D81): D9=6, D11=5 intended, D27=3, D81=4.
+        assert_eq!(resolve_chart_method(9, Some(6)), 6);
+        assert_eq!(resolve_chart_method(11, Some(5)), 5);
+        assert_eq!(resolve_chart_method(27, Some(3)), 3);
+        assert_eq!(resolve_chart_method(27, Some(4)), 1);
+        assert_eq!(resolve_chart_method(81, Some(4)), 4);
+
+        // D2 method 5 (Kashinatha) full-chart oracle on the same
+        // synthetic positions (Lagna + planets all at 10°): signs and
+        // scaled 20° degrees match charts.hora_chart(chart_method=5).
+        let planet_lons: Vec<f64> = (0..9).map(|s| s as f64 * 30.0 + 10.0).collect();
+        let (l, ps) = divisional_positions(10.0, &planet_lons, 2, Some(5), None, false);
+        let mut signs = vec![l.sign_idx];
+        signs.extend(ps.iter().map(|p| p.sign_idx));
+        assert_eq!(signs, vec![7, 7, 1, 5, 3, 4, 2, 6, 4, 11]);
+        assert!((l.degree - 20.0).abs() < 1e-12);
+        assert!(ps.iter().all(|p| (p.degree - 20.0).abs() < 1e-12));
     }
 
     #[test]
