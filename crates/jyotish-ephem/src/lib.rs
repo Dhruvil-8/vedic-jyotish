@@ -4290,7 +4290,18 @@ mod tests {
         // Trait dispatch must reach the inherent exact FLG_SPEED
         // method (no recursion into the default central difference):
         // values are bit-identical to the inherent call.
-        let eph = SwissEphemeris::new(AyanamsaMode::Lahiri);
+        //
+        // Pin an explicit ephemeris path: this test binary runs in
+        // parallel with Moshier-fallback tests that change the C
+        // library's process-global ephemeris path. A pathless
+        // `SwissEphemeris::new` inherits whatever global path was last
+        // set, so one of the two calls could read `.se1` files and the
+        // other fall back to Moshier, making the bit-equality check
+        // scheduling-dependent. An explicit instance path is re-applied
+        // under the global lock before every call, keeping both dispatch
+        // paths deterministic regardless of interleaving.
+        let dir = resolve_ephe_dir_for_test().unwrap_or_else(std::env::temp_dir);
+        let eph = SwissEphemeris::with_ephe_path(AyanamsaMode::Lahiri, &dir);
         for planet in [0u8, 1, 3, 7, 8] {
             let via_trait = Ephemeris::planet_longitude_speed_deg_day(&eph, JD, planet).unwrap();
             let via_inherent = eph.planet_longitude_speed_deg_day(JD, planet).unwrap();
