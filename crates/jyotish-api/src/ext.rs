@@ -315,13 +315,39 @@ fn vratha_observance_json(v: &jyotish_vratha::VrathaObservance) -> Value {
 pub fn vratha_observances(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
     let moment = service::parse_place_moment(req)?;
     let eph = ephemeris_lahiri(cfg);
-    let rows =
-        jyotish_vratha::vrathas_for_date(&eph, moment.jd_ut, moment.tz, moment.lat, moment.lon)
-            .map_err(|e| internal_err("VrathaError", &e))?;
+    // Default matches PyJHora `special_vratha_dates` day-search semantics
+    // (tithi rules sampled at sunrise+0.5h incl. the next same-day tithi,
+    // srartha yoga at local midnight). `mode: "instant"` keeps the
+    // single-instant evaluation at the request time as an extension.
+    let mode = req
+        .get("mode")
+        .and_then(|v| v.as_str())
+        .unwrap_or("day")
+        .to_ascii_lowercase();
+    let rows = match mode.as_str() {
+        "day" | "date" => jyotish_vratha::vrathas_for_day(
+            &eph,
+            (moment.year, moment.month as u32, moment.day as u32),
+            moment.tz,
+            moment.lat,
+            moment.lon,
+        )
+        .map_err(|e| internal_err("VrathaError", &e))?,
+        "instant" => jyotish_vratha::vrathas_for_date(
+            &eph, moment.jd_ut, moment.tz, moment.lat, moment.lon,
+        )
+        .map_err(|e| internal_err("VrathaError", &e))?,
+        other => {
+            return Err(ApiError::validation(format!(
+                "unsupported vratha observances mode: {other} (day, instant)"
+            )))
+        }
+    };
     Ok(json!({
+        "mode": mode,
         "date": moment.date,
         "observances": rows.iter().map(vratha_observance_json).collect::<Vec<_>>(),
-        "note": "Engine vratha rules for the local date (jyotish-vratha; Python vratha.py parity).",
+        "note": "Engine vratha rules for the local date (jyotish-vratha; Python vratha.py day-search parity by default).",
     }))
 }
 
@@ -380,7 +406,8 @@ pub fn vratha_tithi_pravesha(cfg: &Config, req: &Value) -> Result<Value, ApiErro
             let parts: Vec<&str> = s.split(':').collect();
             let h: f64 = parts.first().and_then(|x| x.parse().ok()).unwrap_or(0.0);
             let m: f64 = parts.get(1).and_then(|x| x.parse().ok()).unwrap_or(0.0);
-            h + m / 60.0
+            let sec: f64 = parts.get(2).and_then(|x| x.parse().ok()).unwrap_or(0.0);
+            h + m / 60.0 + sec / 3600.0
         })
         .unwrap_or(0.0);
     let year_number = req.get("year_number").and_then(|v| v.as_i64());
@@ -469,7 +496,7 @@ pub fn vratha_nakshatra_dates(cfg: &Config, req: &Value) -> Result<Value, ApiErr
         "start_date": date_json(start),
         "nakshatra_indices": indices,
         "dates": out,
-        "note": "Nakshatra-segment dates (jyotish-vratha nakshathra_dates); indices empty = all 27.",
+        "note": "Nakshatra-segment dates (jyotish-vratha nakshathra_dates); indices empty = no dates (PyJHora parity), pass [1..27] for all.",
     }))
 }
 
@@ -479,7 +506,7 @@ pub fn vratha_sankalpa(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
     let ritu_per_solar = req
         .get("ritu_per_solar_tamil_month")
         .and_then(|v| v.as_bool())
-        .unwrap_or(false);
+        .unwrap_or(true);
     let eph = ephemeris_lahiri(cfg);
     let m = jyotish_vratha::sankalpa_mantra(
         &eph,
@@ -562,12 +589,14 @@ pub fn vratha_conjunctions(cfg: &Config, req: &Value) -> Result<Value, ApiError>
 
 fn pakshi_bird(name: &str) -> Option<jyotish_pancha_paksha::PakshiBird> {
     use jyotish_pancha_paksha::PakshiBird;
+    // Names (case-insensitive) or PyJHora's 1-based bird indices
+    // (1=vulture, 2=owl, 3=crow, 4=cock, 5=peacock).
     Some(match name.trim().to_ascii_lowercase().as_str() {
-        "vulture" | "0" => PakshiBird::Vulture,
-        "owl" | "1" => PakshiBird::Owl,
-        "crow" | "2" => PakshiBird::Crow,
-        "cock" | "3" => PakshiBird::Cock,
-        "peacock" | "4" => PakshiBird::Peacock,
+        "vulture" | "1" => PakshiBird::Vulture,
+        "owl" | "2" => PakshiBird::Owl,
+        "crow" | "3" => PakshiBird::Crow,
+        "cock" | "4" => PakshiBird::Cock,
+        "peacock" | "5" => PakshiBird::Peacock,
         _ => return None,
     })
 }
@@ -746,13 +775,38 @@ pub fn chart_bhava_spans(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
         .and_then(|v| v.as_bool())
         .unwrap_or(true);
     let spans = match method.as_str() {
-        "1" | "kn_rao" | "knrao" => jyotish_chart::bhava_madhya_kn_rao(lagna, &planets),
+        "1" | "kn_rao" | "knrao" => {
+            if asc_middle {
+                jyotish_chart::bhava_madhya_kn_rao(lagna, &planets)
+            } else {
+                jyotish_chart::bhava_spans_kn_rao_start_at_ascendant(lagna, &planets)
+            }
+        }
         "1_start" | "kn_rao_start" | "knrao_start" => {
             jyotish_chart::bhava_spans_kn_rao_start_at_ascendant(lagna, &planets)
         }
         "2" | "whole_sign" | "wholesign" => {
             jyotish_chart::bhava_spans_whole_sign(lagna, &planets)
         }
+        "3" => jyotish_chart::bhava_spans_kp_at(
+            &eph,
+            birth.jd_ut,
+            birth.lat,
+            birth.lon,
+            &entries,
+            asc_middle,
+        )
+        .map_err(|e| internal_err("BhavaError", &e))?,
+        "4" => jyotish_chart::bhava_spans_from_houses_system(
+            &eph,
+            birth.jd_ut,
+            birth.lat,
+            birth.lon,
+            b'S',
+            &entries,
+            asc_middle,
+        )
+        .map_err(|e| internal_err("BhavaError", &e))?,
         "5" | "nakshatra_pada" | "nakshatrapada" => {
             jyotish_chart::bhava_spans_nakshatra_pada(lagna, &planets, asc_middle)
         }
@@ -766,6 +820,16 @@ pub fn chart_bhava_spans(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
             asc_middle,
         )
         .map_err(|e| internal_err("BhavaError", &e))?,
+        "sripathi" => jyotish_chart::bhava_spans_from_houses_system(
+            &eph,
+            birth.jd_ut,
+            birth.lat,
+            birth.lon,
+            b'O',
+            &entries,
+            asc_middle,
+        )
+        .map_err(|e| internal_err("BhavaError", &e))?,
         "from_mids" | "from-mids" => {
             let mids: [f64; 12] = std::array::from_fn(|i| lagna + 30.0 * i as f64);
             jyotish_chart::bhava_spans_from_mids(mids, &planets, asc_middle)
@@ -775,9 +839,31 @@ pub fn chart_bhava_spans(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
             jyotish_chart::bhava_spans_from_equal_cusps(cusps, &planets, asc_middle)
         }
         other => {
-            return Err(ApiError::validation(format!(
-                "unsupported bhava-span method: {other} (1, 1_start, 2, 5, vehlow, kp, from_mids, equal)"
-            )))
+            // Single-letter PyJHora western/special house codes
+            // (P,K,A,E,O,S,W,V,B,C,R,M,H,T,X) go through the shared
+            // houses-system conversion; numeric aliases above cover the
+            // Indian methods.
+            let code = other.to_ascii_uppercase();
+            let mut chars = code.chars();
+            match (chars.next(), chars.next()) {
+                (Some(c), None) if "PEAKOSWVBCRMHTX".contains(c) => {
+                    jyotish_chart::bhava_spans_from_houses_system(
+                        &eph,
+                        birth.jd_ut,
+                        birth.lat,
+                        birth.lon,
+                        c as u8,
+                        &entries,
+                        asc_middle,
+                    )
+                    .map_err(|e| internal_err("BhavaError", &e))?
+                }
+                _ => {
+                    return Err(ApiError::validation(format!(
+                        "unsupported bhava-span method: {other} (Indian 1..5, kp, sripathi, vehlow, from_mids, equal, or PyJHora western codes P,K,A,E,O,S,W,V,B,C,R,M,H,T,X)"
+                    )))
+                }
+            }
         }
     };
     Ok(json!({
@@ -849,6 +935,11 @@ pub fn chart_arudha_varga(cfg: &Config, req: &Value) -> Result<Value, ApiError> 
         return Err(ApiError::validation("factor must be >= 1"));
     }
     let method = req.get("method").and_then(|v| v.as_i64()).map(|m| m as i32);
+    if factor == 2 && method == Some(5) {
+        return Err(ApiError::validation(
+            "D2 chart_method 5 (Kashinatha) requires the full planetary chart and is not available for arudha pseudo-positions; use /api/v1/chart/varga?division=D2&method=5",
+        ));
+    }
     let rows = jyotish_chart::arudha_lagna_longitudes_varga(lagna, &entries, factor, method);
     let out: Vec<Value> = rows
         .iter()
@@ -1024,26 +1115,57 @@ pub fn upagrahas_exact(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
     let birth = service::parse_birth(service::birth_data_of(req)?)?;
     let lagna = service::lagna_for(&eph, &birth)?;
     let ctx = jyotish_sphuta::BirthCtx::new(birth.jd_ut, birth.tz, birth.lat, birth.lon, lagna);
+    let up_json = |u: &jyotish_sphuta::UpagrahaValue| {
+        json!({
+            "name": u.name,
+            "sign": u.sign,
+            "sign_degree": r6(u.sign_degree),
+            "longitude_deg": r6(u.longitude_deg),
+            "nakshatra": u.nakshatra,
+            "nakshatra_pada": u.nakshatra_pada,
+            "house": u.house,
+            "source": service::gulika_source_label(u.source),
+        })
+    };
     let rows =
         jyotish_sphuta::upagrahas_exact(&eph, &ctx).map_err(|e| internal_err("SphutaError", &e))?;
-    let out: Vec<Value> = rows
-        .iter()
-        .map(|u| {
+    let out: Vec<Value> = rows.iter().map(up_json).collect();
+    // Additive extension: all six drik upagrahas (Kaala / Mrityu /
+    // Artha Praharaka / Yama Ghantaka / Gulika / Maandi) and the five
+    // Sun-derived upagrahas, mirroring PyJHora's direct drik APIs.
+    let all_drik = jyotish_sphuta::drik_upagrahas_exact(&eph, &ctx)
+        .map_err(|e| internal_err("SphutaError", &e))?;
+    let vyatipada_method = req
+        .get("vyatipada_method")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(1) as u8;
+    let sun_lon = jyotish_ephem::Ephemeris::planet_longitude(&eph, birth.jd_ut, 0)
+        .map_err(|e| internal_err("EphemerisError", &e))?;
+    let lagna_sign_idx = sign_of_longitude(lagna).0 as usize;
+    let solar: Vec<Value> = jyotish_sphuta::solar_upagraha_longitudes(sun_lon, vyatipada_method)
+        .into_iter()
+        .map(|(name, lon)| {
+            let lon = lon.rem_euclid(360.0);
+            let (s_idx, deg) = sign_of_longitude(lon);
+            let (nak, pada) = nakshatra_pada(lon);
             json!({
-                "name": u.name,
-                "sign": u.sign,
-                "sign_degree": r6(u.sign_degree),
-                "longitude_deg": r6(u.longitude_deg),
-                "nakshatra": u.nakshatra,
-                "nakshatra_pada": u.nakshatra_pada,
-                "house": u.house,
-                "source": service::gulika_source_label(u.source),
+                "name": name,
+                "sign": SIGN_CODES[s_idx],
+                "sign_degree": r6(deg),
+                "longitude_deg": r6(lon),
+                "nakshatra": NAKSHATRA_NAMES[nak],
+                "nakshatra_pada": pada,
+                "house": ((s_idx + 12 - (lagna_sign_idx % 12)) % 12 + 1) as u8,
+                "source": "SolarFormula",
             })
         })
         .collect();
     Ok(json!({
         "upagrahas": out,
-        "note": "Exact-tier Maandi/Gulika (Swiss rise_trans; source ExactSwiss).",
+        "drik_upagrahas": all_drik.iter().map(up_json).collect::<Vec<_>>(),
+        "solar_upagrahas": solar,
+        "vyatipada_method": vyatipada_method,
+        "note": "Exact-tier Maandi/Gulika (Swiss rise_trans; source ExactSwiss), plus additive all-six drik upagrahas and five solar upagrahas matching PyJHora drik APIs.",
     }))
 }
 
@@ -1157,7 +1279,7 @@ pub fn eclipse_magnitude(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
                 "imcce": mag.imcce,
                 "nasa": mag.nasa,
                 "raw_attr": mag.raw_attr,
-                "peak_jd_ut": times.times_jd_ut[0],
+                "peak_jd_ut": times.times_jd_ut.get(1).copied().unwrap_or(times.times_jd_ut[0]),
                 "event": event.as_ref().map(|e| json!({
                     "eclipse_type": e.eclipse_type,
                     "start": opt_iso(e.start_jd_ut, moment.tz),

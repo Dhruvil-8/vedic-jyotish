@@ -28,7 +28,7 @@ and the commands to reproduce the checks. It complements
 | Lunar nodes (mean/true) | exact; 0.000000 deg at 6 dp |
 | Ascendant | Lahiri `352.827653` (identical to hosted at Ujjain); Raman identical; apparent helper <= 0.0005 deg |
 | Houses | `swe_houses_ex` 0.000000 deg at 6 dp (Placidus and Koch verified) |
-| Divisional charts D2-D60 | 19/19 varga Lagna signs exact on Ujjain, Mumbai, Sydney |
+| Divisional charts D2-D60 + D81/D108/D144/D150 | standard 19 factors plus the four extra factors (23 total) verified field-by-field against official PyJHora `charts.py` methods/defaults, including D2 (Uma Shambhu default and method-aware overrides) |
 | Arudhas, varnada, special lagnas | D1 arudhas 12/12 exact; V1-V12 exact; extended lagnas sign-exact (rate-amplified sunrise family <= 0.05 deg) |
 | Ashtakavarga | BAV/SAV exact; SAV total 337 on the Ujjain sample; reverse/consolidate/Rules A-F: 40/40 checksums exact |
 | Shadbala and strengths | components <= 0.02; Bhava <= 0.02; Vimshopaka 0.000000 vs the live service |
@@ -97,12 +97,14 @@ adopted (max diff 0.000264 deg), and MCP advertises 49 tools (22 core
 
 - Some vector comparisons use JDs rounded to 6 dp, which explains ~2e-4 deg
   ascendant deltas. This is input precision, not formula error.
-- The geometric sunrise solver differs from Swiss `rise_trans` by about
-  0.3-1 s; the exact path is bit-identical (0.0 day).
-- Only the WholeSign house system is supported; other divisions are exposed
-  through the bhava-span extension endpoint.
-- `dasha_year` applies to Vimshottari and graha dashas; the rasi and annual
-  crates keep their fixed year model in this release.
+- Panchanga/sunrise/sunset default to PyJHora Hindu-rising flags using exact
+  Swiss `swe_rise_trans` (frame-invariant across ayanamsa modes); the
+  `rise_set_mode=apparent` option exposes the civil upper-limb convention.
+- Charts use whole-sign houses; all PyJHora bhava methods are exposed through
+  the bhava-span extension endpoint.
+- `dasha_year` applies to Vimshottari and graha dashas (Savana360 uses the
+  dynamic sunrise-to-sunrise savana year for duration denominators); the rasi
+  and annual crates keep their fixed year model in this release.
 - Lean covers the discrete seed and varga arithmetic. JD dating and period
   emission are covered by oracle parity tests instead (see
   `LEAN-VERIFICATION.md`).

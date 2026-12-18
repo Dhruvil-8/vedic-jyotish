@@ -27,7 +27,7 @@
 //! | `patyayini` | `get_dhasa_bhukthi(next_solar_date(jd, place, yc, 1, 1), place)` | epoch = solar return for `yc` (fast path: `yc=1` → birth JD exactly) |
 //! | `varsha_narayana` | `varsha_narayana_dhasa_bhukthi(dob, tob, place, years=yc+1)` | **inclusive**: engine years = `yc+1` (`yc=0` → `years=1` → birth JD epoch) |
 //!
-//! `years_completed` is validated at every public entry to 1..=1000
+//! `years_completed` is validated at every public entry to 0..=1000
 //! ([`validate_years_completed`]); values outside return `Err` naming
 //! the parameter (the hosted API maps this to HTTP 422). The Python
 //! engine itself also accepts 0 (birth year — the parity vectors
@@ -205,8 +205,11 @@ const ONE_STAR_DEG: f64 = 360.0 / 27.0;
 
 /// Python `round(x, ndigits)` with half-to-even at `digits` places.
 fn py_round(x: f64, digits: i32) -> f64 {
-    let scale = 10f64.powi(digits);
-    (x * scale).round_ties_even() / scale
+    if !x.is_finite() {
+        return x;
+    }
+    let nd = digits.max(0) as usize;
+    format!("{x:.*}", nd).parse::<f64>().unwrap_or(x)
 }
 
 /// Service-style system normalisation (`service._norm_system`):
@@ -241,13 +244,31 @@ enum LagnaInput {
     Place { lat_deg: f64, lon_deg: f64 },
 }
 
+/// Sidereal ascendant at `jd_ut` in the backend's own ayanamsa frame.
+/// Uses the backend's exact Swiss `swe_houses_ex` (`hsys='P'`, matching
+/// `drik.ascendant`) when available; falls back to the panchanga
+/// apparent-frame Lahiri helper for FFI-free/test backends.
+fn ascendant_for_eph<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    lat_deg: f64,
+    lon_deg: f64,
+) -> f64 {
+    if let Some(Ok(h)) = eph.houses(jd_ut, lat_deg, lon_deg, b'P') {
+        if h.ascendant_deg.is_finite() {
+            return h.ascendant_deg.rem_euclid(360.0);
+        }
+    }
+    ascendant_deg_sidereal_lahiri_apparent(jd_ut, lat_deg, lon_deg)
+}
+
 impl LagnaInput {
     /// Ascendant longitude (deg, 0..360) of the chart at `jd_ut`.
-    fn deg_at(&self, jd_ut: f64) -> f64 {
+    fn deg_at<E: Ephemeris>(&self, eph: &E, jd_ut: f64) -> f64 {
         match *self {
             LagnaInput::NatalDeg(deg) => deg,
             LagnaInput::Place { lat_deg, lon_deg } => {
-                ascendant_deg_sidereal_lahiri_apparent(jd_ut, lat_deg, lon_deg)
+                ascendant_for_eph(eph, jd_ut, lat_deg, lon_deg)
             }
         }
     }
@@ -496,7 +517,7 @@ fn patyayini_rows<E: Ephemeris>(
     let mut entries: Vec<PatyayiniEntry> = Vec::with_capacity(8);
     entries.push(PatyayiniEntry {
         lord: "L".to_string(),
-        deg_in_sign: sign_of_longitude(lagna.deg_at(epoch_ut)).1,
+        deg_in_sign: sign_of_longitude(lagna.deg_at(eph, epoch_ut)).1,
     });
     for id in 0..=6u8 {
         let lon = planet_lon_norm(eph, epoch_ut, id, "patyayini")?;
@@ -1053,7 +1074,7 @@ fn varsha_narayana_rows<E: Ephemeris>(
     // Annual chart at the epoch; its ascendant sign (via LagnaInput)
     // is the "natal_lagna" of _varsha_naryana_seed (rasi_chart at
     // jd_at_years, the same next_solar_date epoch).
-    let chart = Chart::at(eph, epoch_ut, lagna.deg_at(epoch_ut), "varsha_narayana")?;
+    let chart = Chart::at(eph, epoch_ut, lagna.deg_at(eph, epoch_ut), "varsha_narayana")?;
 
     // _varsha_naryana_seed (factor 1): house owner of
     // (lagna_sign_at_epoch + years_engine - 1) in the annual chart,
@@ -1282,12 +1303,14 @@ pub fn annual_dasha_rows_at_place<E: Ephemeris>(
 /// points (hosted `annual-dasha` exposes depth 2 periods).
 pub const DEFAULT_ANNUAL_DEPTH: u32 = 2;
 
-/// Accepted `years_completed` range, inclusive: 1..=1000. The hosted
-/// API's `parse_years_completed` already rejects values below 1; the
-/// upper bound keeps `years+1` (Varsha Narayana engine years) and
-/// `vim_id+years` (Mudda seed index) far from any overflow and
-/// bounds the epoch arithmetic to ~1000 solar returns.
-pub const YEARS_COMPLETED_MIN: i64 = 1;
+/// Accepted `years_completed` range, inclusive: 0..=1000. Direct
+/// PyJHora modules and `service.annual_dasha` accept 0 (birth-year
+/// rows; Patyayini epoch = previous solar return), while the hosted
+/// `/chart/dasha` Pydantic model separately requires >= 1. The upper
+/// bound keeps `years+1` (Varsha Narayana engine years) and
+/// `vim_id+years` (Mudda seed index) far from any overflow and bounds
+/// the epoch arithmetic to ~1000 solar returns.
+pub const YEARS_COMPLETED_MIN: i64 = 0;
 /// See [`YEARS_COMPLETED_MIN`].
 pub const YEARS_COMPLETED_MAX: i64 = 1000;
 
@@ -1597,7 +1620,7 @@ pub fn sudarsana_rows_at_place<E: Ephemeris>(
         ));
     }
     let (lat_deg, lon_deg) = check_place(lat_deg, lon_deg, "sudarsana_rows_at_place")?;
-    let lagna_deg = ascendant_deg_sidereal_lahiri_apparent(jd_ut, lat_deg, lon_deg);
+    let lagna_deg = ascendant_for_eph(eph, jd_ut, lat_deg, lon_deg);
     sudarsana_rows(eph, jd_ut, tz_hours, lagna_deg)
 }
 
@@ -1618,7 +1641,7 @@ pub fn sudarsana_rows_at_place_depth<E: Ephemeris>(
         ));
     }
     let (lat_deg, lon_deg) = check_place(lat_deg, lon_deg, "sudarsana_rows_at_place_depth")?;
-    let lagna_deg = ascendant_deg_sidereal_lahiri_apparent(jd_ut, lat_deg, lon_deg);
+    let lagna_deg = ascendant_for_eph(eph, jd_ut, lat_deg, lon_deg);
     sudarsana_rows_depth(eph, jd_ut, tz_hours, lagna_deg, depth)
 }
 
@@ -2129,7 +2152,7 @@ mod tests {
     fn years_completed_bounds_are_validated() {
         let eph = stub();
         let jd = birth_jd_ut();
-        for bad in [0i64, -1, 1001, i64::MAX, i64::MIN] {
+        for bad in [-1i64, 1001, i64::MAX, i64::MIN] {
             let err = annual_dasha_rows(&eph, jd, TZ, LAGNA_DEG, "mudda", bad).unwrap_err();
             assert!(err.contains("years_completed"), "names parameter: {err}");
             assert!(err.contains(&bad.to_string()), "echoes value: {err}");
@@ -2159,8 +2182,8 @@ mod tests {
             )
             .is_err());
         }
-        // Bounds accepted (inclusive).
-        for ok in [1i64, 1000] {
+        // Bounds accepted (inclusive; 0 is the birth-year case).
+        for ok in [0i64, 1, 1000] {
             let rows = annual_dasha_rows(&eph, jd, TZ, LAGNA_DEG, "mudda", ok).unwrap();
             assert_eq!(rows.len(), 81, "years_completed={ok}");
         }

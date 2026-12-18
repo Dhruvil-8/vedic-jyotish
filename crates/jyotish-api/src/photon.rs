@@ -44,6 +44,20 @@ fn finder() -> &'static tzf_rs::EmbeddedFinder {
     F.get_or_init(tzf_rs::EmbeddedFinder::new)
 }
 
+fn http_client() -> Result<&'static reqwest::blocking::Client, String> {
+    static CLIENT: OnceLock<Result<reqwest::blocking::Client, String>> = OnceLock::new();
+    CLIENT
+        .get_or_init(|| {
+            reqwest::blocking::Client::builder()
+                .timeout(TIMEOUT)
+                .user_agent(USER_AGENT)
+                .build()
+                .map_err(|e| format!("Photon client init failed ({})", classify(&e)))
+        })
+        .as_ref()
+        .map_err(|e| e.clone())
+}
+
 fn base_url() -> String {
     std::env::var("PHOTON_URL")
         .ok()
@@ -96,11 +110,7 @@ pub fn search_with_base(base: &str, q: &str, limit: usize) -> Result<Vec<Value>,
         .append_pair("limit", &limit.to_string())
         .append_pair("lang", "en");
 
-    let client = reqwest::blocking::Client::builder()
-        .timeout(TIMEOUT)
-        .user_agent(USER_AGENT)
-        .build()
-        .map_err(|e| format!("Photon client init failed ({})", classify(&e)))?;
+    let client = http_client()?;
 
     let mut last_error = String::from("Request");
     let mut payload: Option<Value> = None;

@@ -643,20 +643,62 @@ pub fn sun_altitude_deg(jd_ut: f64, lat_deg: f64, lon_deg: f64, sun_lon_sidereal
     sin_alt.clamp(-1.0, 1.0).asin().to_degrees()
 }
 
-/// Night test replacing PyJHora's sunrise/sunset clock comparison:
-/// the Sun is geometrically at/below the horizon at `jd_ut`.
-/// `saham.is_night_time_birth` compares the local fractional hour
-/// against that day's sunrise/sunset hours, which is the same
-/// geometric condition up to refraction/definition details the
-/// panchanga crate validates at the ±0.012° level.
+/// Sidereal ascendant at `jd_ut` in the backend's own ayanamsa frame.
+/// Uses the backend's exact Swiss `swe_houses_ex` (`hsys='P'`, matching
+/// `drik.ascendant`) when available; falls back to the analytic
+/// Lahiri apparent-frame formula for FFI-free/test backends.
+fn lagna_longitude_for_eph<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    lat_deg: f64,
+    lon_deg: f64,
+) -> f64 {
+    if let Some(Ok(h)) = eph.houses(jd_ut, lat_deg, lon_deg, b'P') {
+        if h.ascendant_deg.is_finite() {
+            return h.ascendant_deg.rem_euclid(360.0);
+        }
+    }
+    lagna_longitude_deg(jd_ut, lat_deg, lon_deg)
+}
+
+/// Night test at a known place/timezone, matching PyJHora's
+/// `tajaka.lord_of_the_year` / `saham.is_night_time_birth`: local day
+/// sunrise/sunset via `drik.sunrise`/`drik.sunset` (Hindu-rising disc
+/// centre) with strict `t < sunrise || t > sunset`. Falls back to the
+/// geometric Sun-altitude test for backends without `rise_set_hindu`.
+pub fn is_night_at_place<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    tz_hours: f64,
+    lat_deg: f64,
+    lon_deg: f64,
+) -> Result<bool, String> {
+    if jd_ut.is_finite() && tz_hours.is_finite() && lat_deg.is_finite() && lon_deg.is_finite() {
+        let jd_local = jd_ut + tz_hours / 24.0;
+        let local_midnight = (jd_local + 0.5).floor() - 0.5;
+        let seed_ut = local_midnight - tz_hours / 24.0;
+        let sr = eph.rise_set_hindu(seed_ut, 0, true, lat_deg, lon_deg, 0.0);
+        let ss = eph.rise_set_hindu(seed_ut, 0, false, lat_deg, lon_deg, 0.0);
+        if let (Some(Ok(Some(sunrise))), Some(Ok(Some(sunset)))) = (sr, ss) {
+            if sunrise.is_finite() && sunset.is_finite() {
+                return Ok(jd_ut < sunrise || jd_ut > sunset);
+            }
+        }
+    }
+    let sun = norm_lon(eph.planet_longitude(jd_ut, 0)?, jd_ut, 0)?;
+    Ok(sun_altitude_deg(jd_ut, lat_deg, lon_deg, sun) <= 0.0)
+}
+
+/// Legacy tz-less night test (uses UT-local midnight, i.e. tz 0).
+/// Prefer [`is_night_at_place`], which mirrors PyJHora's local-date
+/// sunrise/sunset comparison.
 pub fn is_night_at<E: Ephemeris>(
     eph: &E,
     jd_ut: f64,
     lat_deg: f64,
     lon_deg: f64,
 ) -> Result<bool, String> {
-    let sun = norm_lon(eph.planet_longitude(jd_ut, 0)?, jd_ut, 0)?;
-    Ok(sun_altitude_deg(jd_ut, lat_deg, lon_deg, sun) <= 0.0)
+    is_night_at_place(eph, jd_ut, 0.0, lat_deg, lon_deg)
 }
 
 /// Muntha sign: `tajaka.muntha_house(asc_sign, years) = (asc + years)
@@ -826,12 +868,15 @@ fn planets_in_combustion_positions_oracle(pos: &ChartPositions) -> Vec<u8> {
     out
 }
 
-/// Pancha-vargeeya bala (0..=6) of a chart's positions: literal port
-/// of `strength.pancha_vargeeya_bala` components over the chart's
-/// D1/D3/D9 signs (`_kshetra_bala`, `_uchcha_bala` Saravali branch,
-/// `_hadda_bala`, `_drekkana_bala`, `_navamsa_bala`), averaged
-/// (`round(sum/5 components /4, 2)` in the oracle — the divisor is
-/// 4.0 despite five components; preserved).
+/// Pancha-vargeeya bala (0..=6) of a chart's positions, mirroring
+/// `strength.pancha_vargeeya_bala` including its dict-iteration quirk:
+/// the oracle builds `pvb = [kb, ub, hb, db, nb]` where `db`/`nb` are
+/// dicts and then `zip(*pvb)` iterates their KEYS (planet ids 0..6),
+/// so planet `p` effectively scores
+/// `round((kshetra + uchcha + hadda + 2*p) / 4, 2)`. The D3/D9 balas
+/// are computed by Python but never enter the zip; they are omitted
+/// here for the same result (see the strengths crate's identical
+/// documented bug-for-bug port).
 pub fn pancha_vargeeya_bala(pos: &ChartPositions) -> [f64; 7] {
     let mut out = [0.0_f64; 7];
     for p in 0..7u8 {
@@ -870,37 +915,20 @@ pub fn pancha_vargeeya_bala(pos: &ChartPositions) -> [f64; 7] {
         } else {
             0.0
         };
-        // Drekkana (D3) and navamsa (D9) bala from varga signs.
-        let d3_strength =
-            HOUSE_STRENGTHS[p as usize][jyotish_core::varga_sign(pos.longitude(p), 3).0];
-        let drekkana = if d3_strength > STRENGTH_FRIEND {
-            10.0
-        } else if d3_strength == STRENGTH_FRIEND {
-            5.0
-        } else if d3_strength == STRENGTH_ENEMY {
-            2.5
-        } else {
-            0.0
-        };
-        let d9_strength =
-            HOUSE_STRENGTHS[p as usize][jyotish_core::varga_sign(pos.longitude(p), 9).0];
-        let navamsa = if d9_strength > STRENGTH_FRIEND {
-            5.0
-        } else if d9_strength == STRENGTH_FRIEND {
-            2.5
-        } else if d9_strength == STRENGTH_ENEMY {
-            1.25
-        } else {
-            0.0
-        };
-        out[p as usize] = round2((kshetra + uchcha + hadda + drekkana + navamsa) / 4.0);
+        out[p as usize] = round2((kshetra + uchcha + hadda + 2.0 * p as f64) / 4.0);
     }
     out
 }
 
-/// Python `round(x, 2)` (half to even).
+/// Python `round(x, 2)`: rounds the exact binary value to two decimals
+/// with ties-to-even. Rust's fixed-decimal formatter uses the same
+/// exact-value decimal rounding (unlike `(x * 100.0).round() / 100.0`,
+/// which double-rounds values like `16.555`).
 pub(crate) fn round2(x: f64) -> f64 {
-    (x * 100.0).round_ties_even() / 100.0
+    if !x.is_finite() {
+        return x;
+    }
+    format!("{x:.2}").parse::<f64>().unwrap_or(x)
 }
 
 /// Raasi (sign) drishti: does a planet in `from_sign` aspect
@@ -1264,8 +1292,8 @@ pub fn annual_chart_at_place<E: Ephemeris>(
     validate_place_coords(lat_deg, lon_deg)?;
     build_chart(eph, birth_jd_ut, tz_hours, target_year, |eph, jd| {
         Ok((
-            lagna_longitude_deg(jd, lat_deg, lon_deg),
-            is_night_at(eph, jd, lat_deg, lon_deg)?,
+            lagna_longitude_for_eph(eph, jd, lat_deg, lon_deg),
+            is_night_at_place(eph, jd, tz_hours, lat_deg, lon_deg)?,
         ))
     })
 }
@@ -1306,7 +1334,7 @@ pub fn annual_chart<E: Ephemeris>(
 pub fn lord_of_the_year<E: Ephemeris>(
     eph: &E,
     birth_jd_ut: f64,
-    _tz_hours: f64,
+    tz_hours: f64,
     lat_deg: f64,
     lon_deg: f64,
     years_from_dob: i64,
@@ -1318,10 +1346,14 @@ pub fn lord_of_the_year<E: Ephemeris>(
     if years_from_dob < 1 {
         return Err("years_from_dob must be >= 1".to_string());
     }
-    let natal_lagna = lagna_longitude_deg(birth_jd_ut, lat_deg, lon_deg);
+    let natal_lagna = lagna_longitude_for_eph(eph, birth_jd_ut, lat_deg, lon_deg);
     let lord_jd = birth_jd_ut + years_from_dob as f64 * SIDEREAL_YEAR_DAYS;
-    let lord_pos = positions_at(eph, lord_jd, lagna_longitude_deg(lord_jd, lat_deg, lon_deg))?;
-    let night = is_night_at(eph, lord_jd, lat_deg, lon_deg)?;
+    let lord_pos = positions_at(
+        eph,
+        lord_jd,
+        lagna_longitude_for_eph(eph, lord_jd, lat_deg, lon_deg),
+    )?;
+    let night = is_night_at_place(eph, lord_jd, tz_hours, lat_deg, lon_deg)?;
     lord_from_chart(
         &lord_pos,
         sign_of_longitude(natal_lagna).0,

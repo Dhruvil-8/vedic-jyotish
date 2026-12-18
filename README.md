@@ -222,8 +222,9 @@ AGPL-3.0 terms described in `NOTICE`.
 
 ## Limitations
 
-- Only the WholeSign house system is supported; other house divisions are
-  available through the bhava-span extension endpoint.
+- Charts use whole-sign houses; every PyJHora bhava/house method (numeric
+  1-5, western codes, Sripathi/KP) is available through the bhava-span
+  extension endpoint and the bhava-chalit `method` option.
 - `dasha_year` applies to Vimshottari and graha dasha systems; rasi and
   annual dashas keep their fixed year model in this release.
 - Eclipse magnitude is published for solar-local (IMCCE/NASA) and lunar

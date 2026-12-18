@@ -1,29 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Divisional (varga) sign computation.
 
-/// Sign index and scaled degree-in-part for `lon` under divisional factor
-/// `factor` (for example 9 for the navamsa).
+/// Sign index and scaled degree-in-part for `(sign_idx, deg)` under
+/// divisional factor `factor`.
 ///
-/// The degree is the position inside the divisional part scaled back to a
-/// `0..30` range. Starting-sign rules follow the classical scheme for each
-/// factor; an unrecognised factor counts parts from the sign itself. A
-/// factor of zero likewise returns the sign itself, avoiding a degenerate
-/// part width.
-///
-/// Unknown factors (including 0) count from the sign itself — validate
-/// factor at call sites; a typo produces a plausible-but-wrong sign.
-pub fn varga_sign(lon: f64, factor: u32) -> (usize, f64) {
-    debug_assert!(lon.is_finite());
-    let lon_norm = lon.rem_euclid(360.0);
-    let sign_idx = ((lon_norm / 30.0).floor() as usize) % 12;
-    let deg = lon_norm.rem_euclid(30.0);
+/// `sign_idx` is 0..12 (Aries..Pisces) and `deg` is the degree inside that
+/// sign (0..30). Taking the sign and degree separately avoids the 1-ulp
+/// loss of reconstructing `sign_idx * 30.0 + deg` for callers that already
+/// hold a parsed sign/degree pair.
+pub fn varga_in_sign(sign_idx: usize, deg: f64, factor: u32) -> (usize, f64) {
+    debug_assert!(deg.is_finite());
+    let sign_idx = sign_idx % 12;
 
     if factor == 0 {
         return (sign_idx, deg);
     }
 
     let width = 30.0 / factor as f64;
-    let seg_raw = (deg / width).floor();
+    // Match PyJHora's `int(long // f1)` and `(long * dvf) % 30.0`.
+    // Python's float `//` uses the same fmod-style remainder semantics as
+    // Rust's `%`; using `round` after removing the remainder avoids the
+    // quotient rounding up to the next segment at exact boundaries.
+    let rem = deg % width;
+    let seg_raw = ((deg - rem) / width).round();
     let seg = if seg_raw >= factor as f64 {
         (factor - 1) as usize
     } else if seg_raw <= 0.0 {
@@ -31,7 +30,7 @@ pub fn varga_sign(lon: f64, factor: u32) -> (usize, f64) {
     } else {
         seg_raw as usize
     };
-    let deg_in_part = (deg - seg as f64 * width) * factor as f64;
+    let deg_in_part = (deg * factor as f64) % 30.0;
 
     let odd = sign_idx.is_multiple_of(2);
     let movable = sign_idx.is_multiple_of(3);
@@ -39,8 +38,44 @@ pub fn varga_sign(lon: f64, factor: u32) -> (usize, f64) {
     let element = sign_idx % 4;
 
     if factor == 2 {
-        let sun_hora = (odd && seg == 0) || (!odd && seg == 1);
-        return (if sun_hora { 4 } else { 3 }, deg_in_part);
+        // JHora / PyJHora default: Uma Shambhu variation
+        // (`__parivritti_even_reverse`, dvf=2). Odd signs count forward in
+        // pairs; even signs count the two horas in reverse. This is the
+        // `D-2 (US)` chart shown by Jagannatha Hora.
+        let sign = if odd {
+            ((2 * sign_idx) + seg) % 12
+        } else if seg == 0 {
+            (2 * sign_idx + 1) % 12
+        } else {
+            (2 * sign_idx) % 12
+        };
+        // PyJHora reckons the even-sign hora longitude backward from the end
+        // of the sign (`__parivritti_even_reverse`).
+        let d = if odd {
+            deg_in_part
+        } else {
+            let mut v = 30.0 - deg_in_part;
+            if v >= 30.0 {
+                v -= 30.0;
+            }
+            v
+        };
+        return (sign, d);
+    }
+
+    if factor == 81 {
+        // Default method 1: parivritti-cyclic D81 (`__parivritti_cyclic`).
+        return ((sign_idx * 81 + seg) % 12, deg_in_part);
+    }
+    if factor == 108 {
+        // Default method 1: D9 (method 1) composed with D12 (method 1).
+        let (s9, d9) = varga_in_sign(sign_idx, deg, 9);
+        return varga_in_sign(s9, d9, 12);
+    }
+    if factor == 144 {
+        // Default method 1: D12 (method 1) composed with D12 (method 1).
+        let (s12, d12) = varga_in_sign(sign_idx, deg, 12);
+        return varga_in_sign(s12, d12, 12);
     }
 
     let start = match factor {
@@ -122,15 +157,30 @@ pub fn varga_sign(lon: f64, factor: u32) -> (usize, f64) {
             _ => 9,
         },
         30 => {
-            let bounds: [(f64, usize); 5] = if odd {
-                [(0.0, 0), (5.0, 10), (10.0, 8), (18.0, 2), (25.0, 6)]
+            // PyJHora `trimsamsa_chart` uses inclusive bounds and takes the
+            // first matching interval. Keep that exact boundary behaviour.
+            let bounds: [(f64, f64, usize); 5] = if odd {
+                [
+                    (0.0, 5.0, 0),
+                    (5.0, 10.0, 10),
+                    (10.0, 18.0, 8),
+                    (18.0, 25.0, 2),
+                    (25.0, 30.0, 6),
+                ]
             } else {
-                [(0.0, 1), (5.0, 5), (12.0, 11), (20.0, 9), (25.0, 7)]
+                [
+                    (0.0, 5.0, 1),
+                    (5.0, 12.0, 5),
+                    (12.0, 20.0, 11),
+                    (20.0, 25.0, 9),
+                    (25.0, 30.0, 7),
+                ]
             };
-            let mut chosen = bounds[0].1;
-            for (lo, sign) in bounds {
-                if deg >= lo {
+            let mut chosen = bounds[0].2;
+            for (lo, hi, sign) in bounds {
+                if deg >= lo && deg <= hi {
                     chosen = sign;
+                    break;
                 }
             }
             return (chosen, deg_in_part);
@@ -155,4 +205,23 @@ pub fn varga_sign(lon: f64, factor: u32) -> (usize, f64) {
         (start + seg) % 12
     };
     (final_sign, deg_in_part)
+}
+
+/// Sign index and scaled degree-in-part for `lon` under divisional factor
+/// `factor` (for example 9 for the navamsa).
+///
+/// The degree is the position inside the divisional part scaled back to a
+/// `0..30` range. Starting-sign rules follow the classical scheme for each
+/// factor; an unrecognised factor counts parts from the sign itself. A
+/// factor of zero likewise returns the sign itself, avoiding a degenerate
+/// part width.
+///
+/// Unknown factors (including 0) count from the sign itself — validate
+/// factor at call sites; a typo produces a plausible-but-wrong sign.
+pub fn varga_sign(lon: f64, factor: u32) -> (usize, f64) {
+    debug_assert!(lon.is_finite());
+    let lon_norm = lon.rem_euclid(360.0);
+    let sign_idx = ((lon_norm / 30.0).floor() as usize) % 12;
+    let deg = lon_norm.rem_euclid(30.0);
+    varga_in_sign(sign_idx, deg, factor)
 }

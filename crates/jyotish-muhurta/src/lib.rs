@@ -226,12 +226,12 @@ pub fn evaluate_muhurtha(
     let parsed_time = parse_hhmm(&req.time)
         .ok_or_else(|| "Invalid time format. Please use HH:MM.".to_string())?;
 
-    // Legacy quirk preserved: the old backend used `(index % 15) + 1`
-    // on a 1-based tithi index. Keep it so existing UI verdicts do not
-    // silently change.
+    // `tithi_index` is 1..=30 (1 = Shukla Pratipada, 15 = Purnima,
+    // 16 = Krishna Pratipada). Convert to the 1..=15 paksha tithi
+    // number first; `(index % 15) + 1` is off by one for all tithis.
     let tithi_idx = panchanga.tithi_index;
     let tithi_name = panchanga.tithi_name.clone();
-    let paksha_tithi = (tithi_idx % 15) + 1;
+    let paksha_tithi = ((tithi_idx.saturating_sub(1)) % 15) + 1;
     let paksha = panchanga.paksha.clone();
     let is_rikta = matches!(paksha_tithi, 4 | 9 | 14);
 
@@ -488,18 +488,20 @@ pub fn evaluate_muhurtha(
     if let Some(ref b_sign) = req.birth_moon_sign {
         if let (Some(b_idx), Some(t_idx)) = (sign_index(b_sign), sign_index(actual_moon_sign)) {
             let house_from_moon = (((t_idx as i16 - b_idx as i16).rem_euclid(12)) + 1) as u8;
+            // PyJHora `drik.chandrabalam` good-house set is [1, 3, 6, 7, 10];
+            // 4/8/12 are the classical afflictions; other houses are neutral.
             let (is_fav, desc, score_delta) = match house_from_moon {
                 1 => (true, "Janma Chandra (1st house): Mind focused on self; favorable/acceptable.", 10),
-                2 => (true, "2nd house from natal Moon: Moderate for wealth/speech, acceptable.", 5),
+                2 => (false, "2nd house from natal Moon: Neutral in classical Chandrabala.", 0),
                 3 => (true, "3rd house from natal Moon: Favorable! Courage, victory, and decisive action.", 15),
                 4 => (false, "Kantaka Chandra (4th house): Inauspicious. Mental distress or domestic agitation.", -15),
-                5 => (true, "5th house from natal Moon: Moderate/favorable for intellect and contemplation.", 5),
+                5 => (false, "5th house from natal Moon: Neutral in classical Chandrabala.", 0),
                 6 => (true, "6th house from natal Moon: Favorable! Triumph over obstacles, debts, and adversaries.", 15),
                 7 => (true, "7th house from natal Moon: Favorable for partnerships, trade, and social accords.", 15),
                 8 => (false, "Ashtama Chandra (8th house): Severely Inauspicious! Classical mandate strictly prohibits initiating auspicious work under 8th Moon transit.", -30),
-                9 => (true, "9th house from natal Moon: Favorable! Luck, ethical guidance, and spiritual merit.", 10),
+                9 => (false, "9th house from natal Moon: Neutral in classical Chandrabala.", 0),
                 10 => (true, "10th house from natal Moon: Highly Auspicious! Professional prestige, honor, and public success.", 20),
-                11 => (true, "11th house from natal Moon: Highly Auspicious! Gains, fulfillment of desires, and prosperity.", 20),
+                11 => (false, "11th house from natal Moon: Neutral in classical Chandrabala.", 0),
                 12 => (false, "12th house from natal Moon: Inauspicious. Energy dissipation, unexpected expenses, or fatigue.", -15),
                 _ => (false, "Unknown lunar transit position.", 0),
             };
@@ -510,7 +512,7 @@ pub fn evaluate_muhurtha(
                 classical_rules_applied.push(format!(
                     "Muhurtha Chintamani: ShubhaChandrabalaH{house_from_moon}"
                 ));
-            } else {
+            } else if score_delta < 0 {
                 negative_factors.push(format!("Personal Chandrabala Affliction: Transit Moon is in house {house_from_moon} ({actual_moon_sign}) from your natal Moon ({natal}) - {desc}"));
                 classical_rules_applied.push(format!(
                     "Muhurtha Chintamani: VarjyaChandrabalaH{house_from_moon}"

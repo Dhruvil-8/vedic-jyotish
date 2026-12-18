@@ -3566,7 +3566,7 @@ fn raja_bhanga_298(ctx: &XCtx) -> Found {
     if !in_exaltation(SATURN, sat_sign, ctx.view.longitude_of(SATURN), true, false) {
         return None;
     }
-    let deb_nav = ctx.catalogue && ctx.nav.sign_of(SATURN) == Some(0);
+    let deb_nav = ctx.nav.sign_of(SATURN) == Some(0);
     let benefics: Vec<u8> = if ctx.catalogue {
         ctx.jd_ben.clone()
     } else {

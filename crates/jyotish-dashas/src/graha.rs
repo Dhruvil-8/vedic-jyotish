@@ -164,7 +164,7 @@ use jyotish_ephem::Ephemeris;
 use std::cell::OnceCell;
 
 use super::{
-    dasa_end_jd_ut_with_mode, dasa_start_jd_ut_with_mode, jd_ut_to_local_tuple, year_days_at,
+    dasa_end_jd_ut_with_mode, dasa_start_jd_ut_with_mode, jd_ut_to_local_tuple, year_days_at_place,
     DashaRow, DashaYearMode, MOON_ID, ONE_STAR_DEG, PLANET_NAMES, SUN_ID,
 };
 
@@ -183,8 +183,11 @@ pub const LAGNA_PLANET_ID: u8 = 9;
 /// Python `round(x, ndigits)` (half-to-even) at `digits` decimal
 /// places; negative `digits` unsupported by callers here.
 pub(crate) fn py_round(x: f64, digits: i32) -> f64 {
-    let scale = 10f64.powi(digits);
-    (x * scale).round_ties_even() / scale
+    if !x.is_finite() {
+        return x;
+    }
+    let nd = digits.max(0) as usize;
+    format!("{x:.*}", nd).parse::<f64>().unwrap_or(x)
 }
 
 /// Push one row with string lords and a UT start JD.
@@ -339,7 +342,15 @@ impl<'a, E: Ephemeris> Ctx<'a, E> {
     /// Cached across the whole row computation.
     pub(crate) fn year_days(&self) -> Result<f64, String> {
         self.year_days_cache
-            .get_or_init(|| year_days_at(self.eph, self.jd_ut, self.year_mode))
+            .get_or_init(|| {
+                year_days_at_place(
+                    self.eph,
+                    self.jd_ut,
+                    self.tz,
+                    self.place,
+                    self.year_mode,
+                )
+            })
             .clone()
     }
 
@@ -632,15 +643,33 @@ pub(crate) fn sun_event_jd_ut<E: Ephemeris>(
         if !sun_sid.is_finite() {
             return Err("sun_event_jd_ut: non-finite Sun longitude".to_string());
         }
+        let ayanamsa = eph
+            .ayanamsa_deg(jd)
+            .unwrap_or_else(|| lahiri_ayanamsa_deg(jd));
         Ok(sun_altitude_deg(
             jd,
             lat_deg,
             lon_geo_deg,
-            sun_sid + lahiri_ayanamsa_deg(jd),
+            sun_sid + ayanamsa,
         ))
     };
     let jd_local = jd_ut + tz_hours / 24.0;
     let day_start_ut = ((jd_local + 0.5).floor() - 0.5) - tz_hours / 24.0;
+    // Exact parity tier: PyJHora `drik.sunrise/sunset` calls
+    // `swe_rise_trans` with Hindu-rising flags seeded at local
+    // midnight UT. Frame-invariant across ayanamsa modes.
+    if let Some(result) = eph.rise_set_hindu(day_start_ut, 0, rising, lat_deg, lon_geo_deg, 0.0) {
+        match result {
+            Ok(Some(jd)) => return Ok(jd),
+            Ok(None) => {
+                return Err(format!(
+                    "no {} found for local day containing JD(UT) {jd_ut} at lat {lat_deg}, lon {lon_geo_deg} (polar day/night)",
+                    if rising { "sunrise" } else { "sunset" }
+                ));
+            }
+            Err(e) => return Err(e),
+        }
+    }
     if let Some(jd) = find_alt_crossing(&alt_fn, day_start_ut, day_start_ut + 1.0, rising)? {
         return Ok(jd);
     }
@@ -2377,8 +2406,9 @@ pub fn graha_dasha_rows_at_with_lagna_and_year<E: Ephemeris>(
     let key = normalize_system(system);
     match key.as_str() {
         "vimshottari" | "vimshottarijanma" => {
-            let (balance, rows) =
-                super::vimshottari_rows_with_year(eph, jd_ut, tz_hours, depth, false, year_mode)?;
+            let (balance, rows) = super::vimshottari_rows_with_year_place(
+                eph, jd_ut, tz_hours, place, depth, false, year_mode,
+            )?;
             let ymd = balance.balance_ymd;
             return Ok((Some(format!("({}, {}, {})", ymd.0, ymd.1, ymd.2)), rows));
         }

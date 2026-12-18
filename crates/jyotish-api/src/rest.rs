@@ -45,6 +45,8 @@ pub struct AppState {
     /// (no `transits` module) are cached; live transits are always
     /// computed fresh, exactly as hosted.
     pub chart_cache: Arc<Mutex<ChartCache>>,
+    /// Sample request payloads loaded once at router startup.
+    pub samples: Arc<Map<String, Value>>,
 }
 
 // ---------------------------------------------------------------------------
@@ -57,11 +59,11 @@ const CHART_CACHE_MAX: usize = 512;
 struct ChartCacheEntry {
     inserted: Instant,
     /// Serialized JSON response bytes (the wire payload). Storing
-    /// bytes instead of a parsed `serde_json::Value` keeps an entry at
+    /// `Bytes` instead of a parsed `serde_json::Value` keeps an entry at
     /// ~90 KB for a full chart instead of ~0.9 MB of per-node Value
-    /// overhead, and makes a cache hit a memcpy rather than a deep
-    /// clone plus re-serialization.
-    value: Arc<[u8]>,
+    /// overhead, and makes a cache hit a zero-copy reference-count
+    /// increment rather than a deep clone plus re-serialization.
+    value: axum::body::Bytes,
 }
 
 pub struct ChartCache {
@@ -81,7 +83,7 @@ impl ChartCache {
         }
     }
 
-    fn get(&mut self, key: &str) -> Option<Arc<[u8]>> {
+    fn get(&mut self, key: &str) -> Option<axum::body::Bytes> {
         let now = Instant::now();
         match self.entries.get(key) {
             Some(e) if now.duration_since(e.inserted) < self.ttl => Some(e.value.clone()),
@@ -93,7 +95,7 @@ impl ChartCache {
         }
     }
 
-    fn put(&mut self, key: String, value: Arc<[u8]>) {
+    fn put(&mut self, key: String, value: axum::body::Bytes) {
         // Refresh-in-place must not append a duplicate order entry, or
         // the FIFO would evict a live entry early.
         if !self.entries.contains_key(&key) {
@@ -407,6 +409,16 @@ fn profile_and_eph(
     crate::config::ephemeris_for_profile(&state.config, &profile)
 }
 
+async fn run_blocking<T, F>(f: F) -> Result<T, ApiError>
+where
+    T: Send + 'static,
+    F: FnOnce() -> Result<T, ApiError> + Send + 'static,
+{
+    tokio::task::spawn_blocking(f)
+        .await
+        .map_err(|e| crate::error::internal_err("JoinError", &e.to_string()))?
+}
+
 macro_rules! birth_handler {
     ($name:ident, $service_fn:ident, $ephemeris:expr) => {
         async fn $name(
@@ -417,8 +429,12 @@ macro_rules! birth_handler {
             // not axum's default plain-text 400.
             let Json(req) =
                 req.map_err(|e| ApiError::validation(format!("invalid JSON body: {e}")))?;
-            let eph = ($ephemeris)(&state, &req)?;
-            Ok(Json(service::$service_fn(&eph, &req)?))
+            let out = run_blocking(move || {
+                let eph = ($ephemeris)(&state, &req)?;
+                service::$service_fn(&eph, &req)
+            })
+            .await?;
+            Ok(Json(out))
         }
     };
 }
@@ -426,14 +442,14 @@ macro_rules! birth_handler {
 // Profile-driven handlers.
 // `chart/full` is hand-written (not via `birth_handler!`) so it can use
 // the hosted-parity result cache; see `ChartCache`.
-fn chart_json_response(payload: Arc<[u8]>) -> Response {
+fn chart_json_response(payload: axum::body::Bytes) -> Response {
     (
         StatusCode::OK,
         [(
             axum::http::header::CONTENT_TYPE,
             axum::http::HeaderValue::from_static("application/json"),
         )],
-        axum::body::Body::from(payload.to_vec()),
+        axum::body::Body::from(payload),
     )
         .into_response()
 }
@@ -443,9 +459,13 @@ async fn chart_full_h(
     req: Result<Json<Value>, axum::extract::rejection::JsonRejection>,
 ) -> Result<Response, ApiError> {
     let Json(req) = req.map_err(|e| ApiError::validation(format!("invalid JSON body: {e}")))?;
-    let eph = profile_and_eph(&state, &req)?;
     if wants_transits(&req) {
-        return Ok(Json(service::chart_full(&eph, &req)?).into_response());
+        let out = run_blocking(move || {
+            let eph = profile_and_eph(&state, &req)?;
+            service::chart_full(&eph, &req)
+        })
+        .await?;
+        return Ok(Json(out).into_response());
     }
     let modules = req.get("modules").cloned().unwrap_or(Value::Null);
     let key = chart_cache_key(&req, &modules);
@@ -457,10 +477,15 @@ async fn chart_full_h(
     {
         return Ok(chart_json_response(hit));
     }
-    let result = service::chart_full(&eph, &req)?;
-    let bytes: Arc<[u8]> = serde_json::to_vec(&result)
-        .map_err(|e| crate::error::internal_err("SerializationError", &e.to_string()))?
-        .into();
+    let state_bg = Arc::clone(&state);
+    let bytes = run_blocking(move || {
+        let eph = profile_and_eph(&state_bg, &req)?;
+        let result = service::chart_full(&eph, &req)?;
+        let raw = serde_json::to_vec(&result)
+            .map_err(|e| crate::error::internal_err("SerializationError", &e.to_string()))?;
+        Ok(axum::body::Bytes::from(raw))
+    })
+    .await?;
     state
         .chart_cache
         .lock()
@@ -561,7 +586,8 @@ macro_rules! ext_handler {
         ) -> ApiResult {
             let Json(req) =
                 req.map_err(|e| ApiError::validation(format!("invalid JSON body: {e}")))?;
-            Ok(Json($f(&state.config, &req)?))
+            let out = run_blocking(move || $f(&state.config, &req)).await?;
+            Ok(Json(out))
         }
     };
 }
@@ -618,6 +644,10 @@ ext_pure!(ext_khanda_ahargana_h, crate::ext::khanda_ahargana);
 #[derive(Debug, Deserialize)]
 struct VargaQuery {
     division: Option<String>,
+    method: Option<i32>,
+    chart_method: Option<i32>,
+    base_rasi: Option<usize>,
+    count_from_end_of_sign: Option<bool>,
 }
 
 async fn chart_varga_h(
@@ -625,10 +655,35 @@ async fn chart_varga_h(
     Query(q): Query<VargaQuery>,
     req: Result<Json<Value>, axum::extract::rejection::JsonRejection>,
 ) -> ApiResult {
-    let Json(req) = req.map_err(|e| ApiError::validation(format!("invalid JSON body: {e}")))?;
-    let eph = profile_and_eph(&state, &req)?;
-    let division = q.division.as_deref().unwrap_or("D10");
-    Ok(Json(service::chart_varga(&eph, &req, division)?))
+    let Json(mut req) = req.map_err(|e| ApiError::validation(format!("invalid JSON body: {e}")))?;
+    let VargaQuery {
+        division,
+        method,
+        chart_method,
+        base_rasi,
+        count_from_end_of_sign,
+    } = q;
+    if let Some(obj) = req.as_object_mut() {
+        if let Some(m) = method {
+            obj.insert("method".into(), json!(m));
+        }
+        if let Some(m) = chart_method {
+            obj.insert("chart_method".into(), json!(m));
+        }
+        if let Some(b) = base_rasi {
+            obj.insert("base_rasi".into(), json!(b));
+        }
+        if let Some(c) = count_from_end_of_sign {
+            obj.insert("count_from_end_of_sign".into(), json!(c));
+        }
+    }
+    let division = division.unwrap_or_else(|| "D10".to_string());
+    let out = run_blocking(move || {
+        let eph = profile_and_eph(&state, &req)?;
+        service::chart_varga(&eph, &req, &division)
+    })
+    .await?;
+    Ok(Json(out))
 }
 
 // ---------------------------------------------------------------------------
@@ -760,7 +815,7 @@ pub fn capabilities_value(config: &Config) -> Value {
             implemented_entry("complete_chart", "/api/v1/chart/complete",
                 "Canonical web/desktop/skill aggregate: core chart + rich panchanga + strength + doshas + yogas + sphutas + bhava-chalit + Chara dasha + Moon block in one JSON. Schema marker: vedic-jyotish/chart-complete/1."),
             implemented_entry("muhurtha_verdict", "/api/v1/chart/muhurtha/evaluate, /api/v1/muhurtha/evaluate, /calculate_muhurtha",
-                "Electional verdict from the pure jyotish-muhurta engine: score/quality, Tarabala, Chandrabala, Disha Shoola, positive/negative factors and recommendation. Uses the same rise_set_mode as panchanga (default apparent; hindu for JHora parity)."),
+                "Electional verdict from the pure jyotish-muhurta engine: score/quality, Tarabala, Chandrabala, Disha Shoola, positive/negative factors and recommendation. Uses the same rise_set_mode as panchanga (default hindu for PyJHora/JHora parity; apparent for civil upper-limb sunrise)."),
             implemented_entry("vimshottari_dasha", "/api/v1/chart/dasha",
                 "Vimshottari (+Tribhagi) mahadasha/antardasha/pratyantardasha (level 1-3) and the jyotish-dashas graha dispatcher for the other graha systems. profile.dasha_year is applied to Vimshottari and graha systems via DashaYearMode (Sidereal365.256363004 default, Savana360, Tropical365.2422, MeanSidereal365.256364, Lunar354.36707); the default alias is bit-identical to the previous Sidereal behaviour."),
             implemented_entry("panchanga", "/api/v1/chart/panchanga",
@@ -796,7 +851,7 @@ pub fn capabilities_value(config: &Config) -> Value {
         ],
         "planned": [],
         "profiles": {
-            "ayanamsa": ["Lahiri", "Raman", "KP", "Yukteshwar", "TrueChitra", "TruePushya", "Fagan", "Tropical", "SuryaSiddhanta", "SsCitra", "True-Lahiri (alias of TrueChitra)"],
+            "ayanamsa": ["Lahiri", "Raman", "KP", "Yukteshwar", "TrueChitra", "TruePushya", "Fagan", "Tropical", "SuryaSiddhanta", "SsCitra", "True-Lahiri (alias of TrueChitra)", "Ushashashi", "SuryaSiddhanta-Msun", "Aryabhata", "Aryabhata-Msun", "SS-Revati", "TrueRevati", "TrueMula", "KP-Senthil"],
             "node_type": ["Mean", "True"],
             "house_system": ["WholeSign"],
             "dasha_year": ["Sidereal365.256363004", "Savana360", "Tropical365.2422", "MeanSidereal365.256364", "Lunar354.36707"],
@@ -836,7 +891,7 @@ async fn mcp_post_h(
     req: Result<Json<Value>, axum::extract::rejection::JsonRejection>,
 ) -> Result<Response, ApiError> {
     let Json(req) = req.map_err(|e| ApiError::validation(format!("invalid JSON body: {e}")))?;
-    match crate::mcp::handle_mcp_request(&req, &state.config) {
+    match run_blocking(move || Ok(crate::mcp::handle_mcp_request(&req, &state.config))).await? {
         Some(resp) => Ok((StatusCode::OK, Json(resp)).into_response()),
         None => Ok(StatusCode::ACCEPTED.into_response()),
     }
@@ -921,14 +976,12 @@ async fn eclipses_h(
     }
     // Eclipse instants are ayanamsa/node invariant; the default
     // Lahiri/Mean backend is sufficient (crate docs).
-    let eph = ephemeris_lahiri(&state.config);
-    Ok(Json(service::eclipses_in_year_handler(
-        &eph,
-        year as i32,
-        lat,
-        lon,
-        tz,
-    )?))
+    let out = run_blocking(move || {
+        let eph = ephemeris_lahiri(&state.config);
+        service::eclipses_in_year_handler(&eph, year as i32, lat, lon, tz)
+    })
+    .await?;
+    Ok(Json(out))
 }
 
 // ---------------------------------------------------------------------------
@@ -959,7 +1012,7 @@ fn load_samples(dir: &std::path::Path) -> Map<String, Value> {
 
 async fn samples_h(State(state): State<Arc<AppState>>) -> Json<Value> {
     Json(json!({
-        "samples": Value::Object(load_samples(&state.config.samples_dir)),
+        "samples": Value::Object((*state.samples).clone()),
         "usage": "POST any sample body to its endpoint (see endpoint paths in capabilities). Names are file stems under the configured samples directory.",
     }))
 }
@@ -971,11 +1024,10 @@ async fn sample_one_h(
     if name.contains('/') || name.contains('\\') || name.contains("..") {
         return Err(ApiError::validation("invalid sample name"));
     }
-    let samples = load_samples(&state.config.samples_dir);
-    match samples.get(&name) {
+    match state.samples.get(&name) {
         Some(v) => Ok(Json(v.clone())),
         None => {
-            let mut available: Vec<&str> = samples.keys().map(|s| s.as_str()).collect();
+            let mut available: Vec<&str> = state.samples.keys().map(|s| s.as_str()).collect();
             available.sort();
             Err(ApiError::NotFound(format!(
                 "Unknown sample: {name}. Available: {available:?}"
@@ -993,12 +1045,14 @@ async fn not_found_h() -> (StatusCode, Json<Value>) {
 }
 
 pub fn build_router(config: Config) -> Router {
+    let samples = Arc::new(load_samples(&config.samples_dir));
     let state = Arc::new(AppState {
         limiter: Arc::new(RateLimiter::with_tiers(
             config.rate_limit_per_min,
             config.rate_limit_tiers,
         )),
         chart_cache: Arc::new(Mutex::new(ChartCache::new())),
+        samples,
         config,
     });
     let router = Router::new()
@@ -1726,7 +1780,7 @@ mod tests {
             ttl: Duration::from_millis(20),
             max: 2,
         };
-        let v: Arc<[u8]> = Arc::from(&b"{\"x\":1}"[..]);
+        let v = axum::body::Bytes::from_static(b"{\"x\":1}");
         cache.put("a".into(), v);
         assert_eq!(cache.get("a").as_deref(), Some(&b"{\"x\":1}"[..]));
         std::thread::sleep(Duration::from_millis(30));
@@ -1741,9 +1795,9 @@ mod tests {
             ttl: Duration::from_secs(60),
             max: 2,
         };
-        cache.put("a".into(), Arc::from(&b"1"[..]));
-        cache.put("b".into(), Arc::from(&b"2"[..]));
-        cache.put("c".into(), Arc::from(&b"3"[..]));
+        cache.put("a".into(), axum::body::Bytes::from_static(b"1"));
+        cache.put("b".into(), axum::body::Bytes::from_static(b"2"));
+        cache.put("c".into(), axum::body::Bytes::from_static(b"3"));
         assert_eq!(cache.get("a"), None);
         assert_eq!(cache.get("b").as_deref(), Some(&b"2"[..]));
         assert_eq!(cache.get("c").as_deref(), Some(&b"3"[..]));

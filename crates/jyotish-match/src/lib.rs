@@ -183,6 +183,16 @@ const VASIYA_ARRAY: [[f64; 5]; 5] = [
     [1.0, 0.0, 1.0, 0.0, 2.0],
 ];
 
+/// `VasiyaArray_AstroYogi` (compatibility.py lines 125-135): optional
+/// North vashya table selected by `use_astroyogi_method=True`.
+const VASIYA_ARRAY_ASTROYOGI: [[f64; 5]; 5] = [
+    [2.0, 1.0, 1.0, 1.5, 1.0],
+    [1.0, 2.0, 1.5, 0.0, 1.0],
+    [1.0, 1.5, 2.0, 1.0, 1.0],
+    [0.0, 0.0, 0.0, 2.0, 0.0],
+    [1.0, 1.0, 1.0, 0.0, 2.0],
+];
+
 /// `gana_array` (line 133), indexed `[girl_gana][boy_gana]`.
 const GANA_ARRAY: [[i32; 3]; 3] = [[6, 6, 0], [5, 6, 0], [1, 0, 6]];
 
@@ -466,7 +476,7 @@ fn validate(boy_nak: u32, boy_pada: u32, girl_nak: u32, girl_pada: u32) -> Resul
 // North
 // ---------------------------------------------------------------------------
 
-fn north(ctx: &Ctx) -> NorthReport {
+fn north_with_options(ctx: &Ctx, use_astroyogi_method: bool) -> NorthReport {
     // varna_porutham (lines 198-209): VarnaArray[girl_varna][boy_varna].
     let boy_varna = VASIYA_RAASI_LIST[(ctx.boy_raasi - 1) as usize];
     let girl_varna = VASIYA_RAASI_LIST[(ctx.girl_raasi - 1) as usize];
@@ -475,9 +485,15 @@ fn north(ctx: &Ctx) -> NorthReport {
         max: 1.0,
     };
 
-    // vasiya_porutham (lines 251-295, Saravali table).
+    // vasiya_porutham (lines 251-295, Saravali table; optional
+    // AstroYogi table selected by use_astroyogi_method=True).
+    let vashya_table = if use_astroyogi_method {
+        &VASIYA_ARRAY_ASTROYOGI
+    } else {
+        &VASIYA_ARRAY
+    };
     let vashya = KutaScore {
-        score: VASIYA_ARRAY[vashya_class(ctx.girl_raasi, ctx.girl_pada)]
+        score: vashya_table[vashya_class(ctx.girl_raasi, ctx.girl_pada)]
             [vashya_class(ctx.boy_raasi, ctx.boy_pada)],
         max: 2.0,
     };
@@ -798,8 +814,24 @@ pub fn try_compatibility_north(
     girl_nak: u32,
     girl_pada: u32,
 ) -> Result<NorthReport, String> {
+    try_compatibility_north_with_options(boy_nak, boy_pada, girl_nak, girl_pada, false)
+}
+
+/// North Ashtakoota with the optional `use_astroyogi_method` vashya
+/// table (`compatibility.py:210-296`). Default `false` is the
+/// Saravali table used by the hosted service/parity path.
+pub fn try_compatibility_north_with_options(
+    boy_nak: u32,
+    boy_pada: u32,
+    girl_nak: u32,
+    girl_pada: u32,
+    use_astroyogi_method: bool,
+) -> Result<NorthReport, String> {
     validate(boy_nak, boy_pada, girl_nak, girl_pada)?;
-    Ok(north(&Ctx::new(boy_nak, boy_pada, girl_nak, girl_pada)))
+    Ok(north_with_options(
+        &Ctx::new(boy_nak, boy_pada, girl_nak, girl_pada),
+        use_astroyogi_method,
+    ))
 }
 
 /// South porutham compatibility with validation (primary `Result`
@@ -870,9 +902,10 @@ pub fn compatibility(
             boy_nak, boy_pada, girl_nak, girl_pada,
         ))))
     } else {
-        Ok(CompatibilityReport::North(north(&Ctx::new(
-            boy_nak, boy_pada, girl_nak, girl_pada,
-        ))))
+        Ok(CompatibilityReport::North(north_with_options(
+            &Ctx::new(boy_nak, boy_pada, girl_nak, girl_pada),
+            false,
+        )))
     }
 }
 
@@ -1522,5 +1555,16 @@ mod tests {
     #[should_panic(expected = "boy_nak must be in 1..=27")]
     fn plain_north_panics_on_invalid_input() {
         let _ = compatibility_north(0, 1, 1, 1);
+    }
+
+    #[test]
+    fn astroyogi_vashya_option_matches_oracle() {
+        // Oracle compatibility.py: Ashtakoota(1,1,5,3).vasiya_porutham()
+        // default Saravali 0.5; use_astroyogi_method=True -> 1.0.
+        let default = try_compatibility_north(1, 1, 5, 3).unwrap();
+        let astro = try_compatibility_north_with_options(1, 1, 5, 3, true).unwrap();
+        assert_eq!(default.vashya.score, 0.5);
+        assert_eq!(astro.vashya.score, 1.0);
+        assert_eq!(astro.total_score, default.total_score + 0.5);
     }
 }

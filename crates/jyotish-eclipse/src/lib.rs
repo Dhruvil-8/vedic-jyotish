@@ -326,12 +326,15 @@ fn event_from_times(
                     t.len()
                 ));
             }
+            // Penumbral lunar eclipses have no umbral partial phase;
+            // pyswisseph leaves the partial slots as 0. Do not expose
+            // those sentinel zeros as valid Julian days.
             (
                 t[2],
                 t[0],
                 t[4],
-                Some(t[1]),
-                Some(t[3]),
+                (t[1].is_finite() && t[1] > 0.0).then_some(t[1]),
+                (t[3].is_finite() && t[3] > 0.0).then_some(t[3]),
                 lunar_type_str(&times.eclipse_type),
             )
         }
@@ -449,14 +452,74 @@ pub fn next_eclipse_after(
     }
 }
 
-/// All eclipses whose **peak local year** equals `year`, mirroring
-/// the service iteration (from Jan 1 local midnight, advance to
-/// end+1day, stop past year end; `service.py:1052-1078`).
+/// Hosted-service selection year for one eclipse event.
+///
+/// Mirrors `service.py::next_eclipse` + `eclipses_in_year` exactly:
+/// * solar: times are already `(start, peak, end)` local tuples, so
+///   `maximum_local` exists and the event's year is the local peak year.
+/// * lunar: PyJHora's `eclipse.next_lunar_eclipse` adds `tz/24` to the
+///   penumbral/partial contacts but **not** to `eclipse_max`; the service
+///   wrapper sorts the valid (>1800) Gregorian tuples and exposes
+///   `maximum_local = convs[1]` only when exactly three slots are valid
+///   (penumbral: two sentinel partial slots are dropped). For partial/total
+///   lunar eclipses all five are valid, `maximum_local` is `None`, and
+///   `start_local` is `convs[0]` (the chronologically first tuple, often
+///   the unshifted peak). `eclipses_in_year` filters on
+///   `maximum_local or start_local`, reproduced here.
+fn hosted_selection_year(event: &EclipseEvent, tz_hours: f64) -> i32 {
+    match event.kind {
+        EclipseKind::Solar => event.local_year,
+        EclipseKind::Lunar => {
+            let mut valid: Vec<f64> = Vec::with_capacity(5);
+            let mut push = |jd: f64| {
+                let (y, _, _, _) = local_parts(jd);
+                if (1800..=2600).contains(&y) {
+                    valid.push(jd);
+                }
+            };
+            // penumbral begin and end carry tz/24.
+            if let Some(v) = event.start_jd_ut {
+                push(v + tz_hours / 24.0);
+            }
+            // partial contacts: pyswisseph sentinel 0 is filtered (<1800).
+            if let Some(v) = event.partial_start_jd_ut {
+                push(v + tz_hours / 24.0);
+            } else {
+                push(tz_hours / 24.0);
+            }
+            // eclipse_max is intentionally unshifted in PyJHora.
+            push(event.jd_ut_peak);
+            if let Some(v) = event.partial_end_jd_ut {
+                push(v + tz_hours / 24.0);
+            } else {
+                push(tz_hours / 24.0);
+            }
+            if let Some(v) = event.end_jd_ut {
+                push(v + tz_hours / 24.0);
+            }
+            valid.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+            let stamp = if valid.len() == 3 {
+                valid[1]
+            } else if valid.is_empty() {
+                event.jd_ut_peak + tz_hours / 24.0
+            } else {
+                valid[0]
+            };
+            local_parts(stamp).0
+        }
+    }
+}
+
+/// All eclipses whose hosted-service selection year equals `year`,
+/// mirroring `service.py::eclipses_in_year` (iterate from 1 January
+/// local, advance to end + 1 day, stop past year end). The selection
+/// year matches the hosted `maximum_local or start_local` rule; see
+/// [`hosted_selection_year`] for the lunar timezone quirk preserved.
 ///
 /// With `place = Some(..)`: solar events are place-visible ones
-/// (e.g. Delhi 2026 → no solar events), lunar events are the global
+/// (e.g. Delhi 2026 -> no solar events), lunar events are the global
 /// ones dated by the place timezone. With `place = None`: global
-/// solar + global lunar, UT-dated (2026 → 4 events).
+/// solar + global lunar, UT-dated (2026 -> 4 events).
 ///
 /// Years outside `1800..=2600` are rejected to match the REST query
 /// contract (`app/main.py:598`).
@@ -482,7 +545,7 @@ pub fn eclipses_in_year(
             let Some(event) = next_eclipse_after(eph, cursor, kind, place, false)? else {
                 break;
             };
-            if event.local_year == year {
+            if hosted_selection_year(&event, tz_hours) == year {
                 events.push(event.clone());
             }
             let end = event.end_jd_ut.unwrap_or(event.jd_ut_peak);
@@ -720,6 +783,59 @@ mod tests {
     }
 
     #[test]
+    fn hosted_selection_year_uses_unshifted_lunar_peak_and_start_rules() {
+        // Lunar partial eclipse straddling local year boundary:
+        // penumbral begin 2009-12-31 19:23 IST (13:53 UT), unshifted
+        // peak 2009-12-31 19:23 "UT-as-local" (also 2009), penumbral end
+        // 2010-01-01 02:58 IST. valid[0] is the earlier of
+        // (peak_ut-as-local, begin local) -> year 2009.
+        let place = Place::new(28.6139, 77.209, 5.5).unwrap();
+        let tz = 5.5;
+        let pen_begin = jd_local_from_ymd(2009, 12, 31) + (19.0 + 23.0 / 60.0) / 24.0 - tz / 24.0;
+        let pen_end = jd_local_from_ymd(2010, 1, 1) + (2.0 + 58.0 / 60.0) / 24.0 - tz / 24.0;
+        // unshifted peak (UT clock) local year 2009
+        let peak = jd_local_from_ymd(2009, 12, 31) + (19.0 + 22.0 / 60.0) / 24.0;
+        let times = EclipseTimes {
+            eclipse_type: EclipseType {
+                partial: true,
+                penumbral: true,
+                raw_bits: 0,
+                ..Default::default()
+            },
+            times_jd_ut: vec![
+                pen_begin,
+                pen_begin + 0.02,
+                peak,
+                pen_end - 0.02,
+                pen_end,
+            ],
+        };
+        let ev = event_from_times(EclipseKind::Lunar, &times, Some(place), 0.0, 0.0, None).unwrap();
+        assert_eq!(ev.local_year, 2010, "true local peak year");
+        assert_eq!(hosted_selection_year(&ev, tz), 2009);
+
+        // Penumbral event: only 3 valid slots (partial sentinels zero);
+        // wrapper stamp = sorted valid[1]. With all slots in one year
+        // this exercises the len==3 branch without year ambiguity.
+        let times = EclipseTimes {
+            eclipse_type: EclipseType {
+                penumbral: true,
+                raw_bits: 0,
+                ..Default::default()
+            },
+            times_jd_ut: vec![
+                jd_local_from_ymd(2009, 2, 9) + 0.6,
+                0.0,
+                jd_local_from_ymd(2009, 2, 9) + 0.61,
+                0.0,
+                jd_local_from_ymd(2009, 2, 9) + 0.92,
+            ],
+        };
+        let ev = event_from_times(EclipseKind::Lunar, &times, Some(place), 0.0, 0.0, None).unwrap();
+        assert_eq!(hosted_selection_year(&ev, tz), 2009);
+    }
+
+    #[test]
     fn invalid_inputs_are_errors() {
         let eph = SwissEphemeris::new(AyanamsaMode::Lahiri);
         // Backward search is supported (direction routing); invalid
@@ -835,6 +951,16 @@ mod tests {
             prev_lunar.jd_ut_peak
         );
         assert_eq!(prev_lunar.eclipse_type, Some("total"));
+
+        // Hosted `maximum_local or start_local` selection-year rule on
+        // year-straddling lunar eclipses (service.py::eclipses_in_year):
+        // Delhi 2009 includes the 2009-12-31 partial lunar eclipse whose
+        // peak is 2010-01-01 local -> 5 events; Delhi 2010 excludes it
+        // -> 3 events (oracle service output verified 2009/2010).
+        let delhi2009 = eclipses_in_year(&eph, 2009, Some(delhi)).unwrap();
+        let delhi2010 = eclipses_in_year(&eph, 2010, Some(delhi)).unwrap();
+        assert_eq!(delhi2009.len(), 5, "Delhi 2009 hosted count");
+        assert_eq!(delhi2010.len(), 3, "Delhi 2010 hosted count");
 
         // 1990 global first solar (regression vs previous syzygy test).
         let g1990 = eclipses_in_year(&eph, 1990, None).unwrap();

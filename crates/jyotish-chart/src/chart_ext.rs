@@ -208,7 +208,7 @@
 //! (charts.py:1651-1668): standard per-factor functions
 //! (`divisional_chart_functions`, charts.py:41-48) when the factor is
 //! standard, `base_rasi` is unset and `chart_method` is unset or
-//! > 0; otherwise `custom_divisional_chart` (charts.py:1575-1617,
+//! \> 0; otherwise `custom_divisional_chart` (charts.py:1575-1617,
 //! generic parivritti counting) for factors 1..=300; factors outside
 //! 1..=300 (and factor 1) pass through unchanged. The mixed twin
 //! (`arudha_lagna_longitudes_mixed_chart`, charts.py:2497-2517)
@@ -2107,7 +2107,10 @@ fn resolve_chart_method(factor: u32, method: Option<i32>) -> i32 {
 
 fn seg_of(deg: f64, factor: u32) -> usize {
     let f1 = 30.0 / factor as f64;
-    let l = (deg / f1).floor() as i64;
+    // Match PyJHora's `int(deg // f1)` semantics (fmod remainder + round),
+    // not a naive `(deg / f1).floor()` which can round up at boundaries.
+    let rem = deg % f1;
+    let l = ((deg - rem) / f1).round() as i64;
     l.clamp(0, factor as i64 - 1) as usize
 }
 
@@ -2120,42 +2123,12 @@ fn is_even_sign(sign: usize) -> bool {
     sign % 12 % 2 == 1
 }
 
-/// Traditional (method-1) projection via `jyotish_core::varga_sign`
-/// for the sign, Python's `(deg*factor)%30` for the degree. Factor
-/// 30 uses Python's first-matching-interval bounds
-/// (charts.py:1150-1158); core takes the last matching bound at
-/// exact interval edges.
+/// Default (method-1) projection via `jyotish_core::varga_in_sign`,
+/// using the parsed sign and degree directly to avoid full-longitude
+/// round-trip precision loss. Core D30 uses the same inclusive
+/// first-matching-interval bounds as PyJHora.
 fn project_traditional(sign: usize, deg: f64, factor: u32) -> (usize, f64) {
-    if factor == 30 {
-        let odd = sign.is_multiple_of(2);
-        let bounds: [(f64, f64, usize); 5] = if odd {
-            [
-                (0.0, 5.0, 0),
-                (5.0, 10.0, 10),
-                (10.0, 18.0, 8),
-                (18.0, 25.0, 2),
-                (25.0, 30.0, 6),
-            ]
-        } else {
-            [
-                (0.0, 5.0, 1),
-                (5.0, 12.0, 5),
-                (12.0, 20.0, 11),
-                (20.0, 25.0, 9),
-                (25.0, 30.0, 7),
-            ]
-        };
-        let r = bounds
-            .iter()
-            .find(|&&(lo, hi, _)| deg >= lo && deg <= hi)
-            .map(|&(_, _, s)| s)
-            .unwrap_or(sign % 12);
-        return (r, scaled_deg(deg, factor));
-    }
-    (
-        jyotish_core::varga_sign(sign as f64 * 30.0 + deg, factor).0,
-        scaled_deg(deg, factor),
-    )
+    jyotish_core::varga_in_sign(sign % 12, deg, factor)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -2238,11 +2211,18 @@ const KALACHAKRA_NAVAMSA: [[usize; 4]; 27] = [
 
 fn project_kalachakra(sign: usize, deg: f64) -> (usize, f64) {
     // charts._navamsa_kalachakra (charts.py:817-824): nakshatra/pada
-    // of the full longitude (drik.nakshatra_pada), table lookup.
+    // of the full longitude, following `drik.nakshatra_pada`:
+    // quotient = int(longitude / one_star); remainder = longitude % one_star;
+    // pada = int(remainder / one_pada). Use positive remainder, not
+    // `lon - nak*nak_span`, which can go a hair negative at boundaries.
     let lon = sign as f64 * 30.0 + deg;
-    let nak_span = 360.0 / 27.0;
-    let nak = ((lon / nak_span).floor() as usize).min(26);
-    let pada = (((lon - nak as f64 * nak_span) / (nak_span / 4.0)).floor() as usize).min(3);
+    let one_star = 360.0 / 27.0;
+    let one_pada = 360.0 / 108.0;
+    let quotient = (lon / one_star).floor() as i64;
+    let reminder = lon % one_star;
+    let pada_raw = (reminder / one_pada).floor() as i64;
+    let nak = quotient.clamp(0, 26) as usize;
+    let pada = pada_raw.clamp(0, 3) as usize;
     (KALACHAKRA_NAVAMSA[nak][pada], scaled_deg(deg, 9))
 }
 
@@ -2372,13 +2352,17 @@ fn project_standard(sign: usize, deg: f64, factor: u32, method: i32) -> (usize, 
             3 => (HORA_LIST_RAMAN[s][seg as usize], d),
             4 => project_parivritti(Parivritti::Cyclic, s, deg, factor),
             6 => project_parivritti(Parivritti::Alternate, s, deg, factor),
-            // 2 = traditional Le/Cn hora (core factor 2). 5 =
-            // Kashinatha: documented fallback to traditional — in
-            // the arudha context Python crashes with KeyError 'L'
+            // 2 = traditional Parasara Le/Cn hora. 5 = Kashinatha:
+            // documented fallback to traditional Le/Cn — in the arudha
+            // context Python crashes with KeyError 'L'
             // (charts.py:484-498 over pseudo-position labels lacking
             // a Lagna entry; probed directly), so no faithful
             // per-element form exists here.
-            _ => trad(s, deg, factor),
+            _ => {
+                let odd = s.is_multiple_of(2);
+                let sun_hora = (odd && seg == 0) || (!odd && seg == 1);
+                (if sun_hora { 4 } else { 3 }, d)
+            }
         },
         3 => match method {
             1 => ((((s as i64 + 4 * seg) % 12 + 12) % 12) as usize, d),
@@ -2656,6 +2640,127 @@ fn decompose_d1(lon: f64) -> (usize, f64) {
         sign = (sign + 1) % 12;
     }
     (sign, deg)
+}
+
+/// One projected position in a divisional chart (sign index, scaled
+/// degree within the varga sign, and composed longitude).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct VargaPosition {
+    pub sign_idx: usize,
+    pub degree: f64,
+    pub longitude_deg: f64,
+}
+
+/// PyJHora `const.planet_hora_dict_for_odd_even_signs` for planets
+/// 0..8 = Sun..Ketu.
+const PLANET_HORA_DICT: [(usize, usize); 9] = [
+    (4, 4),
+    (3, 3),
+    (7, 0),
+    (5, 2),
+    (11, 8),
+    (6, 1),
+    (10, 9),
+    (10, 10),
+    (4, 4),
+];
+
+/// D2 chart_method 5 (Kashinatha): full-chart projection.
+///
+/// `_hora_chart_kashinath` (charts.py:484-498) chooses the hora sign
+/// from the sign owner, which for Scorpio/Aquarius depends on the whole
+/// D1 chart. This is why a pure `(sign, deg)` projector cannot implement
+/// method 5; the service-level projection must pass all positions.
+fn project_d2_kashinatha(
+    lagna_longitude_deg: f64,
+    planet_longitudes_deg: &[f64],
+) -> (VargaPosition, Vec<VargaPosition>) {
+    let mut entries = Vec::with_capacity(planet_longitudes_deg.len() + 1);
+    let (ls, ld) = decompose_d1(lagna_longitude_deg);
+    entries.push(PosEntry {
+        planet: 9,
+        sign_idx: ls,
+        degree: ld,
+    });
+    for (p, &lon) in planet_longitudes_deg.iter().enumerate() {
+        let (s, d) = decompose_d1(lon);
+        entries.push(PosEntry {
+            planet: p as u8,
+            sign_idx: s,
+            degree: d,
+        });
+    }
+
+    let project = |sign_idx: usize, deg: f64| -> VargaPosition {
+        let hora = if deg < 15.0 { 0usize } else { 1usize };
+        let lord = house_owner_from_positions(&entries, sign_idx) as usize;
+        let pair = PLANET_HORA_DICT.get(lord).copied().unwrap_or((4, 4));
+        let odd = sign_idx.is_multiple_of(2);
+        let sign = if odd {
+            if hora == 0 { pair.0 } else { pair.1 }
+        } else if hora == 0 {
+            pair.1
+        } else {
+            pair.0
+        } % 12;
+        let degree = scaled_deg(deg, 2);
+        VargaPosition {
+            sign_idx: sign,
+            degree,
+            longitude_deg: sign as f64 * 30.0 + degree,
+        }
+    };
+
+    let lagna = project(ls, ld);
+    let planets = entries[1..]
+        .iter()
+        .map(|e| project(e.sign_idx, e.degree))
+        .collect();
+    (lagna, planets)
+}
+
+/// Project the Lagna and planets (full sidereal longitudes) into a
+/// divisional chart, mirroring PyJHora
+/// `charts.divisional_positions_from_rasi_positions` with the same
+/// `factor`, `chart_method`, `base_rasi`, and `count_from_end_of_sign`
+/// selection. Factors 1 and >300 pass through unchanged. D2 method 5
+/// (Kashinatha) is computed from the full D1 chart, as PyJHora does.
+pub fn divisional_positions(
+    lagna_longitude_deg: f64,
+    planet_longitudes_deg: &[f64],
+    factor: u32,
+    chart_method: Option<i32>,
+    base_rasi: Option<usize>,
+    count_from_end_of_sign: bool,
+) -> (VargaPosition, Vec<VargaPosition>) {
+    let standard_d2_method5 = factor == 2
+        && base_rasi.is_none()
+        && (chart_method.is_none() || chart_method.unwrap() > 0)
+        && resolve_chart_method(2, chart_method) == 5;
+    if standard_d2_method5 {
+        return project_d2_kashinatha(lagna_longitude_deg, planet_longitudes_deg);
+    }
+
+    let project = |lon: f64| -> VargaPosition {
+        let (sign, deg) = decompose_d1(lon);
+        let (sign_idx, degree) = project_element(
+            sign,
+            deg,
+            factor,
+            chart_method,
+            base_rasi,
+            count_from_end_of_sign,
+        );
+        VargaPosition {
+            sign_idx,
+            degree,
+            longitude_deg: sign_idx as f64 * 30.0 + degree,
+        }
+    };
+    (
+        project(lagna_longitude_deg),
+        planet_longitudes_deg.iter().map(|&lon| project(lon)).collect(),
+    )
 }
 
 fn project_arudha_longitudes(

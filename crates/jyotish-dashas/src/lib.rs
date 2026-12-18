@@ -599,6 +599,81 @@ pub(crate) fn year_days_at<E: Ephemeris>(
     }
 }
 
+/// Sunrise local clock seconds for the local calendar date containing
+/// `jd_ut_day`, rounded to whole seconds as Python's
+/// `utils.to_dms(..., as_string=False)` does before rebuilding the
+/// local JD in `drik.sunrise`. `None` when the backend has no
+/// `rise_set_hindu` capability (stub/FFI-free backends); `Some(Ok(None))`
+/// is a polar no-sunrise date.
+fn sunrise_local_seconds_rounded<E: Ephemeris>(
+    eph: &E,
+    jd_ut_day: f64,
+    tz_hours: f64,
+    lat_deg: f64,
+    lon_deg: f64,
+) -> Option<Result<Option<f64>, String>> {
+    let jd_local = jd_ut_day + tz_hours / 24.0;
+    let local_midnight = (jd_local + 0.5).floor() - 0.5;
+    let seed_ut = local_midnight - tz_hours / 24.0;
+    let res = eph.rise_set_hindu(seed_ut, 0, true, lat_deg, lon_deg, 0.0)?;
+    Some(res.map(|maybe| {
+        maybe.map(|rise_ut| {
+            let rise_local = rise_ut + tz_hours / 24.0;
+            let seconds = ((rise_local + 0.5).rem_euclid(1.0)) * 86400.0;
+            // `utils.to_dms` uses Python `round(ss)` (ties to even).
+            seconds.round_ties_even()
+        })
+    }))
+}
+
+/// Dynamic Savana year in days, mirroring `drik.savana_year`
+/// (`drik.py:4612-4625`): `sunrise(jd+360) - sunrise(jd)` with the
+/// default `PROSPECTIVE_0_to_360_JHORA` method. Python rebuilds each
+/// sunrise local JD from a whole-second DMS tuple, so the rounded local
+/// rise seconds are differenced (the date part cancels to 360 days).
+/// Returns `360.0` when the backend lacks exact rise/set support, which
+/// preserves the constant fallback used by stub tests.
+pub(crate) fn savana_year_days_at<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    tz_hours: f64,
+    lat_deg: f64,
+    lon_deg: f64,
+) -> Result<f64, String> {
+    let Some(r1) = sunrise_local_seconds_rounded(eph, jd_ut, tz_hours, lat_deg, lon_deg) else {
+        return Ok(SAVANA_YEAR_DAYS);
+    };
+    let Some(r2) = sunrise_local_seconds_rounded(eph, jd_ut + 360.0, tz_hours, lat_deg, lon_deg)
+    else {
+        return Ok(SAVANA_YEAR_DAYS);
+    };
+    let s1 = r1?;
+    let s2 = r2?;
+    match (s1, s2) {
+        (Some(a), Some(b)) => Ok(SAVANA_YEAR_DAYS + (b - a) / 86400.0),
+        _ => Err("savana_year_days_at: no sunrise on birth or birth+360 local date (polar)".to_string()),
+    }
+}
+
+/// [`year_days_at`] with an optional birth place. Only
+/// [`DashaYearMode::Savana360`] uses the place: with coordinates it
+/// computes the dynamic `drik.savana_year` duration; without a place
+/// it keeps the 360-day constant.
+pub(crate) fn year_days_at_place<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    tz_hours: f64,
+    place: Option<(f64, f64)>,
+    mode: DashaYearMode,
+) -> Result<f64, String> {
+    match (mode, place) {
+        (DashaYearMode::Savana360, Some((lat, lon))) => {
+            savana_year_days_at(eph, jd_ut, tz_hours, lat, lon)
+        }
+        _ => year_days_at(eph, jd_ut, mode),
+    }
+}
+
 /// Period-end JD (UT) for a mode. [`DashaYearMode::Sidereal`] is the
 /// literal true-sidereal fallthrough; the mean/savana modes are the
 /// early `years * days` returns.
@@ -729,8 +804,14 @@ fn working_years(tribhagi: bool) -> ([f64; 9], f64) {
 /// `vimsottari_adhipati(nak, seed_star=3)`:
 /// `adhipati_list[(nak - 3 + 3) % 9]`.
 pub fn vimshottari_lord_id_for_nakshatra(nak_idx_0based: usize) -> u8 {
+    vimshottari_lord_id_for_nakshatra_seed(nak_idx_0based, DEFAULT_SEED_STAR)
+}
+
+/// Seed lord for a 0-based nakshatra index and 1-based `seed_star`
+/// (PyJHora `vimsottari_adhipati(nak, seed_star)`).
+pub fn vimshottari_lord_id_for_nakshatra_seed(nak_idx_0based: usize, seed_star: usize) -> u8 {
     let nak = nak_idx_0based as i64;
-    let seed = DEFAULT_SEED_STAR as i64;
+    let seed = seed_star as i64;
     let idx = (nak - seed + 3).rem_euclid(9) as usize;
     VIMSOTTARI_ADHIPATI_IDS[idx]
 }
@@ -771,12 +852,24 @@ fn bhukti_starts_ut<E: Ephemeris>(
     working: &[f64; 9],
     span_years: f64,
     mode: DashaYearMode,
+    antardhasa_option: u8,
 ) -> Result<Vec<(u8, f64)>, String> {
-    let start_idx = ADHIPATI_INDEX_BY_PLANET_ID[md_lord_id as usize];
+    let base_idx = ADHIPATI_INDEX_BY_PLANET_ID[md_lord_id as usize] as i64;
+    let start_shift: i64 = match antardhasa_option {
+        3 | 4 => 1,
+        5 | 6 => -1,
+        _ => 0,
+    };
+    let dir: i64 = if matches!(antardhasa_option, 1 | 3 | 5) {
+        1
+    } else {
+        -1
+    };
     let mut starts = Vec::with_capacity(9);
     let mut cursor = md_start_jd_ut;
     for i in 0..9_usize {
-        let child_id = VIMSOTTARI_ADHIPATI_IDS[(start_idx + i) % 9];
+        let idx = (base_idx + start_shift + dir * i as i64).rem_euclid(9) as usize;
+        let child_id = VIMSOTTARI_ADHIPATI_IDS[idx];
         starts.push((child_id, cursor));
         if i < 8 {
             let factor = working[child_id as usize] * working[md_lord_id as usize] / span_years;
@@ -932,6 +1025,57 @@ pub fn vimshottari_rows_with_year<E: Ephemeris>(
     tribhagi: bool,
     year_mode: DashaYearMode,
 ) -> Result<(VimshottariBalance, Vec<DashaRow>), String> {
+    vimshottari_rows_with_year_place(eph, jd_ut, tz_hours, None, depth, tribhagi, year_mode)
+}
+
+/// [`vimshottari_rows_with_year`] with birth place coordinates so the
+/// `Savana360` duration denominator uses dynamic `drik.savana_year`
+/// (360 when `place` is `None`).
+pub fn vimshottari_rows_with_year_place<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    tz_hours: f64,
+    place: Option<(f64, f64)>,
+    depth: u32,
+    tribhagi: bool,
+    year_mode: DashaYearMode,
+) -> Result<(VimshottariBalance, Vec<DashaRow>), String> {
+    vimshottari_rows_with_options(
+        eph,
+        jd_ut,
+        tz_hours,
+        place,
+        depth,
+        tribhagi,
+        year_mode,
+        DEFAULT_SEED_STAR,
+        1,
+    )
+}
+
+/// Vimshottari rows with the optional PyJHora `seed_star` (1..=27)
+/// and `antardhasa_option` (1..=6) method selectors in addition to the
+/// depth/tribhagi/year-mode/place options.
+#[allow(clippy::too_many_arguments)]
+pub fn vimshottari_rows_with_options<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    tz_hours: f64,
+    place: Option<(f64, f64)>,
+    depth: u32,
+    tribhagi: bool,
+    year_mode: DashaYearMode,
+    seed_star: usize,
+    antardhasa_option: u8,
+) -> Result<(VimshottariBalance, Vec<DashaRow>), String> {
+    if !(1..=27).contains(&seed_star) {
+        return Err(format!("seed_star must be in 1..=27, got {seed_star}"));
+    }
+    if !(1..=6).contains(&antardhasa_option) {
+        return Err(format!(
+            "antardhasa_option must be in 1..=6, got {antardhasa_option}"
+        ));
+    }
     if !(1..=6).contains(&depth) {
         return Err(format!(
             "dhasa_level_index must be in 1..=6 (1=Maha .. 6=Deha), got {depth}"
@@ -957,14 +1101,14 @@ pub fn vimshottari_rows_with_year<E: Ephemeris>(
     let (nak_idx, _pada) = jyotish_core::nakshatra_pada(moon_lon);
     let rem = moon_lon - nak_idx as f64 * ONE_STAR_DEG;
     let fraction_elapsed = rem / ONE_STAR_DEG;
-    let seed_lord_id = vimshottari_lord_id_for_nakshatra(nak_idx);
+    let seed_lord_id = vimshottari_lord_id_for_nakshatra_seed(nak_idx, seed_star);
 
     let (working, span_years) = working_years(tribhagi);
     let seed_period_years = working[seed_lord_id as usize];
 
     // `year_duration` for emitted durations at depths 1-3 (`vimsottari.py:235-240`
     // -> `drik.dhasa_year_duration`, `drik.py:4917-4936`).
-    let year_duration_days = year_days_at(eph, jd_ut, year_mode)?;
+    let year_duration_days = year_days_at_place(eph, jd_ut, tz_hours, place, year_mode)?;
 
     // Seed start: `vimsottari_dasha_start_date` -> `drik._get_dhasa_start_jd`
     // (UT here; Python converts local<->UT).
@@ -1027,6 +1171,7 @@ pub fn vimshottari_rows_with_year<E: Ephemeris>(
                         &working,
                         span_years,
                         year_mode,
+                        antardhasa_option,
                     )?;
                     emit_children_from_starts(
                         &[md_lord_id],
@@ -1045,6 +1190,7 @@ pub fn vimshottari_rows_with_year<E: Ephemeris>(
                         &working,
                         span_years,
                         year_mode,
+                        antardhasa_option,
                     )?;
                     for (b_idx, &(bhukti_id, bhukti_start)) in bhuktis.iter().enumerate() {
                         let bhukti_end = if b_idx == bhuktis.len() - 1 {

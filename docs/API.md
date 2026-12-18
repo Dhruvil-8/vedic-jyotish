@@ -113,7 +113,7 @@ All REST errors are JSON `{"detail": "<message>"}`:
 | 422 | Validation failure, including malformed JSON bodies (`invalid JSON body: ...`), bad dates/times, unsupported profile spellings, unknown dasha systems, out-of-range `years_completed` |
 | 429 | Rate limited; includes `Retry-After` |
 | 502 | Upstream dependency failure (Photon geocoder unreachable) |
-| 501 | Feature exists in the hosted service but is not integrated in this release: non-WholeSign house systems only |
+| 501 | Reserved for hosted features not integrated in this release (none of the chart/panchanga routes currently return 501 for house_system) |
 | 500 | Internal failure, sanitized as `Internal error (<TypeLabel>)`; details are logged server-side only |
 
 MCP failures are not HTTP errors: tool calls return a normal JSON-RPC result
@@ -147,12 +147,12 @@ the flat variant: `date` (required), `time` (default `12:00`), `lat`, `lon`,
 `timezone_offset_hours`/`timezone` (required), `place_name` (optional).
 Panchanga and muhurta also accept optional `rise_set_mode`:
 
-- `apparent` (default) - civil/observational criterion: upper limb with
-  standard refraction (centre altitude about -0.8333 deg). This matches the
-  hosted `https://dhruvil8-vedicjyotish.hf.space` sunrise/sunset (e.g. Ujjain
-  1990-01-01: 07:08 / 17:53) and ordinary almanac expectations.
-- `hindu` - PyJHora/Jagannatha Hora criterion: solar disc centre, geometric
-  horizon, no refraction. Select this for strict JHora parity.
+- `hindu` (default) - PyJHora/Jagannatha Hora criterion: solar disc centre,
+  geometric horizon, no refraction (`SE_BIT_HINDU_RISING`, exact Swiss
+  `swe_rise_trans`). This is the hosted PyJHora parity default.
+- `apparent` - civil/observational criterion: upper limb with standard
+  refraction (centre altitude about -0.8333 deg), matching ordinary almanac
+  expectations (e.g. Ujjain 1990-01-01: 07:08 / 17:53).
 
 The selected mode drives sunrise/sunset, the `vedic_time` ghati/prahar/muhurta
 block, and every derived window (Choghadiya, shubha hora, muhurtas). The two
@@ -166,9 +166,9 @@ profile is echoed in chart responses with the caller's original spellings.
 
 | Field | Supported values | Unsupported behaviour |
 |---|---|---|
-| `ayanamsa` | `Lahiri`, `Raman`, `KP`/`Krishnamurti`, `Yukteshwar`, `TrueChitra`, `TruePushya`/`Pushyapaksha`, `Fagan`/`FaganBradley`, `Tropical`, `SuryaSiddhanta`, `SsCitra`/`SS-Citra` (case, space, hyphen and underscore insensitive); `True-Lahiri`/`TrueLahiri` is an alias of `TrueChitra` (PyJHora maps `TRUE_LAHIRI` to `SIDM_TRUE_CITRA`) | anything else -> **422** |
+| `ayanamsa` | `Lahiri`, `Raman`, `KP`/`Krishnamurti`, `Yukteshwar`, `TrueChitra`, `TruePushya`/`Pushyapaksha`, `Fagan`/`FaganBradley`, `Tropical`, `SuryaSiddhanta`, `SsCitra`/`SS-Citra`, `Ushashashi`, `SuryaSiddhanta-Msun`/`SuryaSiddhanta_MSUN`, `Aryabhata`, `Aryabhata-Msun`/`Aryabhata_MSUN`, `SS-Revati`/`SS_REVATI`, `TrueRevati`/`True_REVATI`, `TrueMula`/`True_MULA`, `KP-Senthil`/`KP-SENTHIL` (case, space, hyphen and underscore insensitive); `True-Lahiri`/`TrueLahiri` is an alias of `TrueChitra` (PyJHora maps `TRUE_LAHIRI` to `SIDM_TRUE_CITRA`) | anything else -> **422** |
 | `node_type` | `Mean`, `True` (case-insensitive) | anything else -> **422** |
-| `house_system` | `WholeSign` only | anything else -> **501** |
+| `house_system` | Accepted and echoed like the hosted service (chart_core/bhava-chalit use the hosted default divisions); alternate bhava methods are available per request through `/api/v1/ext/chart/bhava-spans`, including PyJHora codes `1`..`5`, `P,K,A,E,O,S,W,V,B,C,R,M,H,T,X`, `sripathi`, `kp`, `vehlow` | - |
 | `dasha_year` | `Sidereal365.256363004` (default, true-sidereal), `Savana360`, `Tropical365.2422`, `MeanSidereal365.256364`, `Lunar354.36707`; applied to Vimshottari and graha dasha systems | anything else -> **422**; rasi/annual systems keep their fixed year model in this release |
 
 Chart ascendants are ayanamsa-aware: the service computes the ascendant with
@@ -192,10 +192,10 @@ All chart endpoints take `birth_data` and an optional `profile` unless noted.
 | POST | `/api/v1/chart/full` | birth_data, profile, optional `modules` | planetary table, ascendant, houses, D2-D60, ashtakavarga, jaimini block (arudhas, varnada, 11 special lagnas, chara_karakas, karakamsa), upagrahas, panchanga summary, Vimshottari timeline, transits |
 | POST | `/api/v1/chart/complete` | birth_data, profile | canonical aggregate: core chart + rich panchanga + strength + doshas + yogas + sphutas + bhava-chalit + Chara dasha + Moon block; schema `vedic-jyotish/chart-complete/1` |
 | POST | `/api/v1/chart/rasi` | birth_data | rasi chart + arudhas |
-| POST | `/api/v1/chart/varga` | birth_data, `division` | one divisional chart (D2-D60) |
+| POST | `/api/v1/chart/varga` | birth_data, `division`, optional `method`/`chart_method`/`base_rasi`/`count_from_end_of_sign` | one divisional chart (D2-D60 plus D81/D108/D144/D150; method-aware PyJHora parity) |
 | POST | `/api/v1/chart/bhava-chalit` | birth_data | 12 bhava spans with assigned planets |
-| POST | `/api/v1/chart/dasha` | `system`, optional `level` 1-6, optional `depth` | pivoted dasha periods |
-| POST | `/api/v1/chart/annual-dasha` | `system`, `years_completed` (1..=1000), optional `depth` (default 2) | annual periods |
+| POST | `/api/v1/chart/dasha` | `system`, optional `level` 1-3 (default 2), optional `depth` 1-6, optional `seed_star` 1-27 and `antardhasa_option` 1-6 (Vimshottari) | pivoted dasha periods |
+| POST | `/api/v1/chart/annual-dasha` | `system`, `years_completed` (0..=1000; 0 = birth-year rows), optional `depth` (default 2) | annual periods |
 | POST | `/api/v1/chart/tajaka` | `target_year` | pravesh, annual lagna, planets, lord (raw or `lord_of_the_year_error`), muntha, 36 sahams, yogas |
 | POST | `/api/v1/chart/eclipse` | `kind` (solar/lunar), date/time/place, optional `backward` | found flag, eclipse type, ISO local contacts, magnitude extension (`magnitude_nasa` for local solar, `magnitude_penumbral` for lunar; null only for global solar), `raw_valid_times_local`, direction |
 | GET | `/api/v1/chart/eclipses` | `year`, place query params | `{year, count, eclipses[]}` |
@@ -209,7 +209,7 @@ All chart endpoints take `birth_data` and an optional `profile` unless noted.
 | POST | `/api/v1/chart/yogas` | birth_data | structured Ava-Saha fields + classical list |
 | POST | `/api/v1/chart/longevity` | birth_data, optional `mode` | life-span classification + 3 check groups |
 | POST | `/calculate_transits` | birth_data, optional `date` | 9 transit planets + Sade Sati phase |
-| POST | `/api/v1/match/compatibility` | `boy`, `girl`, optional `classical_south` | North and South scores |
+| POST | `/api/v1/match/compatibility` | `boy`, `girl`, optional `classical_south`, optional `use_astroyogi_method` (North vashya table) | North and South scores |
 | GET | `/search_city` | `q`, optional `limit` (1-10) | Photon place array `{name, city, state, country, label, latitude, longitude, timezone_offset_hours, source}`; 502 when Photon is unreachable |
 | GET | `/api/v1/samples` | - | list of sample names |
 | GET | `/api/v1/samples/{name}` | - | one sample request payload |
@@ -239,7 +239,7 @@ crate output; field names are documented in the source and in
 
 | Path | Request | Response |
 |---|---|---|
-| `/api/v1/ext/vratha/observances` | place | rule-based observances for the date |
+| `/api/v1/ext/vratha/observances` | place, optional `mode` (`day` default PyJHora day-search semantics, or `instant`) | rule-based observances for the date |
 | `/api/v1/ext/vratha/festivals` | place, optional `end_date` | Hindu festival names (337-row embedded table) |
 | `/api/v1/ext/vratha/tithi-pravesha` | birth_data, `year_number` | pravesha date, hours, description |
 | `/api/v1/ext/vratha/nakshatra-dates` | birth_data, `nakshatra_index` | dates |
@@ -271,12 +271,10 @@ crate output; field names are documented in the source and in
 | `/api/v1/ext/dasha/applicability` | birth_data | 9 systems with applicability and rule text |
 | `/api/v1/ext/dasha/sudarsana` | place | Sudarsana rows |
 | `/api/v1/ext/sphuta/exact` | birth_data | 14 sphutas, `ExactSwiss` |
-| `/api/v1/ext/sphuta/upagrahas-exact` | birth_data | Maandi + Gulika, `ExactSwiss` |
+| `/api/v1/ext/sphuta/upagrahas-exact` | birth_data, optional `vyatipada_method` | `upagrahas` Maandi+Gulika plus additive `drik_upagrahas` (all six: Kaala, Mrityu, Artha Praharaka, Yama Ghantaka, Gulika, Maandi) and `solar_upagrahas` (Dhuma, Vyatipaata, Parivesha, Indrachaapa, Upaketu) |
 | `/api/v1/ext/sphuta/gulika-exact` | birth_data | Gulika longitude |
 
-Hosted routes additionally accept extension options: `depth` on dasha routes,
-`mode` on longevity, `classical_south` on compatibility, and the
-`vimshopaka_shodhasavarga` block in strength responses.
+Hosted routes additionally accept extension options: `depth`/`seed_star`/`antardhasa_option` on dasha routes, `mode` on longevity, `classical_south` and `use_astroyogi_method` on compatibility, and the `vimshopaka_shodhasavarga` block in strength responses.
 
 ### Yogas, Eclipse, Khanda
 
@@ -385,10 +383,15 @@ prefix.
 
 ## 9. Limitations in this release
 
-- Non-WholeSign house systems return 501 (other divisions are available via
-  `/api/v1/ext/chart/bhava-spans`).
-- `dasha_year` applies to Vimshottari and graha dasha systems; the rasi and
-  annual dasha crates keep their fixed year model in this release.
+- Non-WholeSign profile `house_system` values are accepted/echoed for hosted
+  compatibility; alternate bhava systems are selected per request via
+  `/api/v1/ext/chart/bhava-spans` (all PyJHora numeric/western codes).
+- `dasha_year` applies to Vimshottari and graha dasha systems (including
+  place-aware dynamic `Savana360` durations); the rasi and annual dasha
+  crates keep their fixed year model in this release.
+- PyJHora's Hijri/Umm-al-Qura festival rows (`calendar_type=3`) are
+  intentionally not embedded (they require the external `hijridate`
+  package); the embedded festival table contains the other 337 rows.
 - Eclipse `magnitude` is an additive extension (null only for global solar;
   see section 6).
 

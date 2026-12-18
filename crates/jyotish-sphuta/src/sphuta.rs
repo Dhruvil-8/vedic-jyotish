@@ -598,6 +598,7 @@ pub fn gulika_longitude_internal<E: Ephemeris>(eph: &E, ctx: &BirthCtx) -> Resul
 pub fn gulika_longitude_exact<E: Ephemeris>(eph: &E, ctx: &BirthCtx) -> Result<f64, String> {
     let info = exact_upagraha_info(eph, ctx)?;
     Ok(ascendant_apparent_deg(
+        eph,
         info.part_start_jd_ut,
         ctx.lat,
         ctx.lon,
@@ -614,6 +615,7 @@ pub fn gulika_longitude_exact<E: Ephemeris>(eph: &E, ctx: &BirthCtx) -> Result<f
 pub fn maandi_longitude_exact<E: Ephemeris>(eph: &E, ctx: &BirthCtx) -> Result<f64, String> {
     let info = exact_upagraha_info(eph, ctx)?;
     Ok(ascendant_apparent_deg(
+        eph,
         info.part_start_jd_ut + 0.5 * info.part_duration_days,
         ctx.lat,
         ctx.lon,
@@ -778,15 +780,119 @@ pub fn upagrahas_exact<E: Ephemeris>(
     };
     let info = exact_upagraha_info(eph, ctx)?;
     let maandi = ascendant_apparent_deg(
+        eph,
         info.part_start_jd_ut + 0.5 * info.part_duration_days,
         ctx.lat,
         ctx.lon,
     );
-    let gulika = ascendant_apparent_deg(info.part_start_jd_ut, ctx.lat, ctx.lon);
+    let gulika = ascendant_apparent_deg(eph, info.part_start_jd_ut, ctx.lat, ctx.lon);
     Ok(vec![
         UpagrahaValue::from_longitude("Maandi", maandi, lagna_sign_idx, GulikaSource::ExactSwiss),
         UpagrahaValue::from_longitude("Gulika", gulika, lagna_sign_idx, GulikaSource::ExactSwiss),
     ])
+}
+
+/// Which instant inside a day/night ruler's eighth-part is used for
+/// the upagraha ascendant: `Begin` (Gulika) or `Middle` (Kaala,
+/// Mrityu, Artha Praharaka, Yama Ghantaka, Maandi).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UpagrahaPart {
+    Begin,
+    Middle,
+}
+
+/// Exact-tier longitude of one day/night-ruler upagraha, mirroring
+/// `drik._upagraha_longitude_full(dob, tob, place, planet_index,
+/// upagraha_part)` in the backend's own ayanamsa frame. `planet_id`
+/// follows the engine convention (0=Sun, 2=Mars, 3=Mercury,
+/// 4=Jupiter, 6=Saturn); the ruler's part on the birth day/night
+/// selects the instant whose sidereal ascendant is the upagraha.
+pub fn upagraha_longitude_exact<E: Ephemeris>(
+    eph: &E,
+    ctx: &BirthCtx,
+    planet_id: u8,
+    part: UpagrahaPart,
+) -> Result<f64, String> {
+    let pid = i32::from(planet_id);
+    if !(0..=6).contains(&pid) {
+        return Err(format!(
+            "upagraha_longitude_exact: planet_id must be 0..=6, got {planet_id}"
+        ));
+    }
+    let info = exact_upagraha_info_for(eph, ctx, pid)?;
+    let jd = match part {
+        UpagrahaPart::Begin => info.part_start_jd_ut,
+        UpagrahaPart::Middle => info.part_start_jd_ut + 0.5 * info.part_duration_days,
+    };
+    Ok(ascendant_apparent_deg(eph, jd, ctx.lat, ctx.lon))
+}
+
+/// All six drik upagrahas in Python `const._other_upagraha_list`
+/// order (`kaala`, `mrityu`, `artha_prabhakara`, `yama`, `gulika`,
+/// `maandi`) at the exact Swiss tier, with the Python display names
+/// and their ruling planet ids in [`UpagrahaValue::name`] order:
+/// `Kaala` (Sun middle), `Mrityu` (Mars middle), `Artha Praharaka`
+/// (Mercury middle), `Yama Ghantaka` (Jupiter middle), `Gulika`
+/// (Saturn begin), `Maandi` (Saturn middle).
+pub fn drik_upagrahas_exact<E: Ephemeris>(
+    eph: &E,
+    ctx: &BirthCtx,
+) -> Result<Vec<UpagrahaValue>, String> {
+    let lagna_sign_idx = if ctx.lagna_deg.is_finite() {
+        Some(sign_of_longitude(ctx.lagna_deg).0)
+    } else {
+        None
+    };
+    let specs: [(&'static str, u8, UpagrahaPart); 6] = [
+        ("Kaala", 0, UpagrahaPart::Middle),
+        ("Mrityu", 2, UpagrahaPart::Middle),
+        ("Artha Praharaka", 3, UpagrahaPart::Middle),
+        ("Yama Ghantaka", 4, UpagrahaPart::Middle),
+        ("Gulika", 6, UpagrahaPart::Begin),
+        ("Maandi", 6, UpagrahaPart::Middle),
+    ];
+    let mut out = Vec::with_capacity(specs.len());
+    for (name, planet, part) in specs {
+        let lon = upagraha_longitude_exact(eph, ctx, planet, part)?;
+        out.push(UpagrahaValue::from_longitude(
+            name,
+            lon,
+            lagna_sign_idx,
+            GulikaSource::ExactSwiss,
+        ));
+    }
+    Ok(out)
+}
+
+/// Solar (Sun-derived) upagraha longitudes, mirroring
+/// `drik.solar_upagraha_longitudes` with the default
+/// `const.vyatipada_calculation_method == 1`:
+/// `dhuma = sun + 133?20'`, `vyatipaata = 360 - dhuma`,
+/// `parivesha = vyatipaata + 180?`, `indrachaapa = 360 - parivesha`,
+/// `upaketu = sun - 30?`. `method = 2` gives the alternate
+/// `vyatipaata = dhuma + 53?40'` branch. Returns `(name, longitude)`
+/// pairs in Python `const._solar_upagraha_list` order.
+pub fn solar_upagraha_longitudes(
+    sun_longitude_deg: f64,
+    vyatipada_method: u8,
+) -> Vec<(&'static str, f64)> {
+    let sun = sun_longitude_deg.rem_euclid(360.0);
+    let dhuma = (sun + 133.0 + 20.0 / 60.0).rem_euclid(360.0);
+    let vyatipaata = if vyatipada_method == 1 {
+        (360.0 - dhuma).rem_euclid(360.0)
+    } else {
+        (dhuma + 53.0 + 2.0 / 3.0).rem_euclid(360.0)
+    };
+    let parivesha = (vyatipaata + 180.0).rem_euclid(360.0);
+    let indrachaapa = (360.0 - parivesha).rem_euclid(360.0);
+    let upaketu = (sun - 30.0).rem_euclid(360.0);
+    vec![
+        ("Dhuma", dhuma),
+        ("Vyatipaata", vyatipaata),
+        ("Parivesha", parivesha),
+        ("Indrachaapa", indrachaapa),
+        ("Upaketu", upaketu),
+    ]
 }
 
 fn planet_lon<E: Ephemeris>(eph: &E, jd_ut: f64, planet: u8) -> Option<f64> {
@@ -1040,7 +1146,11 @@ fn civil_vaara(jd_local: f64) -> usize {
 /// a non-increasing sunrise/sunset interval. The interval check
 /// uses `partial_cmp`, which declines on NaN exactly as the
 /// previous daytime guard did (never falls through on NaN).
-fn internal_upagraha_info<E: Ephemeris>(eph: &E, ctx: &BirthCtx) -> Option<InternalUpagrahaInfo> {
+fn internal_upagraha_info_for<E: Ephemeris>(
+    eph: &E,
+    ctx: &BirthCtx,
+    planet_id: i32,
+) -> Option<InternalUpagrahaInfo> {
     validate_upagraha_ctx(ctx)?;
     let sunrise = find_sun_event(eph, ctx, true).ok()?;
     let sunset = find_sun_event(eph, ctx, false).ok()?;
@@ -1070,7 +1180,15 @@ fn internal_upagraha_info<E: Ephemeris>(eph: &E, ctx: &BirthCtx) -> Option<Inter
         sunset,
         prev_sunset,
         next_sunrise,
+        planet_id,
     )
+}
+
+fn internal_upagraha_info<E: Ephemeris>(
+    eph: &E,
+    ctx: &BirthCtx,
+) -> Option<InternalUpagrahaInfo> {
+    internal_upagraha_info_for(eph, ctx, SATURN_ID)
 }
 
 /// Shared context validation for the internal upagraha routes.
@@ -1102,6 +1220,7 @@ fn part_info_from_events(
     sunset: f64,
     prev_sunset: Option<f64>,
     next_sunrise: Option<f64>,
+    planet_id: i32,
 ) -> Option<InternalUpagrahaInfo> {
     // Interval guard: NaN or inverted sunrise/sunset declines.
     if sunset.partial_cmp(&sunrise) != Some(std::cmp::Ordering::Greater) {
@@ -1123,7 +1242,7 @@ fn part_info_from_events(
         }
         let part = NIGHT_RULERS[civil_vaara(jd_local - 1.0)]
             .iter()
-            .position(|&ruler| ruler == SATURN_ID)? as f64;
+            .position(|&ruler| ruler == planet_id)? as f64;
         let start_h = srise_h + part * dur_h / 8.0;
         return Some(InternalUpagrahaInfo {
             part_start_jd_ut: midnight_ut + start_h / 24.0,
@@ -1146,7 +1265,7 @@ fn part_info_from_events(
         }
         let part = NIGHT_RULERS[civil_vaara(jd_local)]
             .iter()
-            .position(|&ruler| ruler == SATURN_ID)? as f64;
+            .position(|&ruler| ruler == planet_id)? as f64;
         let start_h = srise_next_h + part * dur_h / 8.0;
         return Some(InternalUpagrahaInfo {
             part_start_jd_ut: midnight_ut + start_h / 24.0,
@@ -1156,7 +1275,7 @@ fn part_info_from_events(
     // Daytime branch (unchanged absolute-instant formula).
     let part = DAY_RULERS[civil_vaara(jd_local)]
         .iter()
-        .position(|&ruler| ruler == SATURN_ID)? as f64;
+        .position(|&ruler| ruler == planet_id)? as f64;
     Some(InternalUpagrahaInfo {
         part_start_jd_ut: sunrise + part * (sunset - sunrise) / 8.0,
         part_duration_days: (sunset - sunrise) / 8.0,
@@ -1168,9 +1287,10 @@ fn part_info_from_events(
 /// elevation 0.0 -- inert under those flags) and delegates to the
 /// shared [`part_info_from_events`] arithmetic (identical hour-float
 /// night branches, no duplicated logic).
-fn exact_upagraha_info<E: Ephemeris>(
+fn exact_upagraha_info_for<E: Ephemeris>(
     eph: &E,
     ctx: &BirthCtx,
+    planet_id: i32,
 ) -> Result<InternalUpagrahaInfo, String> {
     validate_upagraha_ctx(ctx).ok_or_else(|| {
         "internal upagraha route: non-finite context field or |lat| > 90".to_string()
@@ -1210,6 +1330,7 @@ fn exact_upagraha_info<E: Ephemeris>(
         sunset,
         prev_sunset,
         next_sunrise,
+        planet_id,
     )
     .ok_or_else(|| {
         "exact upagraha route: inconsistent reference events (non-increasing sunrise/sunset)"
@@ -1217,12 +1338,29 @@ fn exact_upagraha_info<E: Ephemeris>(
     })
 }
 
-/// Ascendant (sidereal Lahiri) at a UT instant, using the panchanga
-/// crate's apparent-frame helper (apparent sidereal time, apparent
-/// obliquity, apparent Lahiri ayanamsa; measured <=0.0005 deg vs
-/// `drik.ascendant` at the reference places, versus ~0.003 deg for
-/// the previous mean-GMST + linear-ayanamsa formula).
-fn ascendant_apparent_deg(jd_ut: f64, lat_deg: f64, lon_deg: f64) -> f64 {
+fn exact_upagraha_info<E: Ephemeris>(
+    eph: &E,
+    ctx: &BirthCtx,
+) -> Result<InternalUpagrahaInfo, String> {
+    exact_upagraha_info_for(eph, ctx, SATURN_ID)
+}
+
+/// Sidereal ascendant at a UT instant in the backend's own ayanamsa
+/// frame. Uses the backend's exact Swiss `swe_houses_ex` (`hsys='P'`,
+/// matching `drik.ascendant`) when available; falls back to the
+/// panchanga crate's apparent-frame Lahiri helper for FFI-free/test
+/// backends that cannot compute houses.
+fn ascendant_apparent_deg<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    lat_deg: f64,
+    lon_deg: f64,
+) -> f64 {
+    if let Some(Ok(h)) = eph.houses(jd_ut, lat_deg, lon_deg, b'P') {
+        if h.ascendant_deg.is_finite() {
+            return h.ascendant_deg.rem_euclid(360.0);
+        }
+    }
     jyotish_panchanga::ascendant_deg_sidereal_lahiri_apparent(jd_ut, lat_deg, lon_deg)
 }
 
@@ -1231,6 +1369,7 @@ fn ascendant_apparent_deg(jd_ut: f64, lat_deg: f64, lon_deg: f64) -> f64 {
 fn gulika_internal<E: Ephemeris>(eph: &E, ctx: &BirthCtx) -> Option<f64> {
     let info = internal_upagraha_info(eph, ctx)?;
     Some(ascendant_apparent_deg(
+        eph,
         info.part_start_jd_ut,
         ctx.lat,
         ctx.lon,
@@ -1243,6 +1382,7 @@ fn gulika_internal<E: Ephemeris>(eph: &E, ctx: &BirthCtx) -> Option<f64> {
 fn maandi_internal<E: Ephemeris>(eph: &E, ctx: &BirthCtx) -> Option<f64> {
     let info = internal_upagraha_info(eph, ctx)?;
     Some(ascendant_apparent_deg(
+        eph,
         info.part_start_jd_ut + 0.5 * info.part_duration_days,
         ctx.lat,
         ctx.lon,

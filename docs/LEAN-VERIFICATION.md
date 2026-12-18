@@ -35,9 +35,11 @@ Round labels follow the expansion-task sequence that produced the file.
 | Round 8 | 14 (153) | 8 | Generalized seed-star rotations: `lordPosOfNakSeedGen`/`...Rev` (euclidean walk forms mirroring Rust `generated_seed_lord`, bounds + 7 default-agreement theorems for the clone families), Ashtottari and Shastihayani Python `%28` segment-rotation forms (`ashtottariLordPosSeed`, `shastihayaniLordPosSeed`, bounds + default agreements). Defaults remain fully balance-verified by rounds 3-7. |
 | Round 9 | 26 (179) | 7 | Structural partition additions: `padaIdx_mono`, exact half-open band iff (`padaIdx_bounds_of_eq` / `padaIdx_eq_iff_bounds`); `tithiIdx_bounds`, `yogaIdx_bounds`, `karanaIdx_bounds`; exact tithi/yoga/karana bands and soundness (`div_band`, `div_band_sound`, `tithiIdx_band`, `tithiIdx_eq_of_band`, `yogaIdx_band`, `yogaIdx_eq_of_band`, `karanaIdx_band`, `karanaIdx_eq_of_band`); modulo-12 injection and D9/D10 segment injectivity (`add_mod12_inj`, `d9Sign_seg_inj`, `d10Sign_seg_inj`); generic varga segment partition (`segIdx_mono`, `segIdx_bounds_of_eq`, `segIdx_eq_iff_bounds`, `segIdx_band_stable`); exact unrounded sub-period sum (`subPeriodProductSum_exact`) and nominal dasha-tree tiling (`subPeriodCums`, `subPeriodCums_tiling`); classical BAV totals (`bavTotals`, `bavTotals_sum` = 337) and table-derived invariant (`bavSourceCounts`, `bavSourceCounts_totals`, `savTotal_337`). Ujjain reference examples. |
 
-Total varga coverage: all 19 factors D2, D3, D4, D5, D6, D7, D8, D9,
-D10, D11, D12, D16, D20, D24, D27, D30, D40, D45, D60 (sign `< 12`
-theorems for every final sign function). Total dasha-seed coverage:
+Total varga coverage in the Lean spec: the original 19 factors D2, D3, D4,
+D5, D6, D7, D8, D9, D10, D11, D12, D16, D20, D24, D27, D30, D40, D45, D60
+(sign `< 12` theorems for every final sign function). The engine additionally
+implements D81, D108, D144 and D150 with direct PyJHora oracle parity
+(23 factors total); those four later additions are not yet modeled in Lean. Total dasha-seed coverage:
 Vimshottari (+ generalized seed, + tribhagi milli/micro, + depth-2
 nominal ratios), Ashtottari, Yogini, Shodasottari, Dwadasottari,
 Panchottari, Chathuraaseethi Sama, Shastihayani, Sataatbika,

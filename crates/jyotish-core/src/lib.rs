@@ -19,7 +19,7 @@ pub use nakshatra::{
 };
 pub use signs::{house_from, sign_of_longitude, SIGN_CODES};
 pub use solar::{jd_local_to_tuple, jd_ut_to_local_tuple, sun_crossing_jd, tuple_to_jd_local};
-pub use varga::varga_sign;
+pub use varga::{varga_in_sign, varga_sign};
 
 #[cfg(test)]
 mod tests {
@@ -113,11 +113,38 @@ mod tests {
     }
 
     #[test]
-    fn d2_of_sun_is_cancer_moon_hora() {
-        let (idx, _) = varga_sign(256.889783, 2);
-        assert_eq!(idx, 3);
-        // First half of an odd sign such as Aries takes the Sun hora (Leo).
-        assert_eq!(varga_sign(7.5, 2).0, 4);
+    fn d2_uses_jhora_uma_shambhu_variation() {
+        // Delhi Sun at Sagittarius 16.889783 -> Virgo (5), 3.779566 deg.
+        let (idx, deg) = varga_sign(256.889783, 2);
+        assert_eq!(idx, 5);
+        assert_close(deg, 3.779566);
+
+        // Delhi Lagna at Pisces 25.888558 (even sign) -> Aquarius (10),
+        // 8.222884 deg; the even-sign hora degree is reckoned backward.
+        let (idx, deg) = varga_sign(355.888558, 2);
+        assert_eq!(idx, 10);
+        assert_close(deg, 8.222884);
+
+        // Aries 7.5 (odd sign) -> Aries (0), 15.0 deg.
+        assert_eq!(varga_sign(7.5, 2).0, 0);
+        assert_close(varga_sign(7.5, 2).1, 15.0);
+
+        // Taurus 16.0 (even sign) -> Gemini (2), 28.0 deg.
+        let (idx, deg) = varga_sign(46.0, 2);
+        assert_eq!(idx, 2);
+        assert_close(deg, 28.0);
+    }
+
+    #[test]
+    fn d9_exact_boundary_matches_python_floor_division() {
+        // Aries 10.0 -> segment 2 (Gemini), degree 0.0.
+        let (idx, deg) = varga_sign(10.0, 9);
+        assert_eq!(idx, 2);
+        assert_close(deg, 0.0);
+        // Aries 20.0 -> segment 5 (Virgo), degree 0.0.
+        let (idx, deg) = varga_sign(20.0, 9);
+        assert_eq!(idx, 5);
+        assert_close(deg, 0.0);
     }
 
     #[test]
@@ -138,6 +165,10 @@ mod tests {
         assert_eq!(varga_sign(36.0, 30).0, 5);
         // Even sign (Taurus), degree 26: last bound (Scorpio).
         assert_eq!(varga_sign(56.0, 30).0, 7);
+        // Inclusive bounds take the first matching interval, matching PyJHora.
+        assert_eq!(varga_sign(5.0, 30).0, 0); // odd 5.0 -> first interval
+        assert_eq!(varga_sign(10.0, 30).0, 10); // odd 10.0 -> second interval
+        assert_eq!(varga_sign(35.0, 30).0, 1); // even Taurus 5.0 -> first interval
     }
 
     #[test]

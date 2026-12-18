@@ -36,7 +36,7 @@ use serde_json::{json, Map, Value};
 
 use jyotish_core::{
     house_from, jd_local_to_tuple, nakshatra_pada, sign_of_longitude, tuple_to_jd_local,
-    varga_sign, NAKSHATRA_NAMES, SIGN_CODES,
+    NAKSHATRA_NAMES, SIGN_CODES,
 };
 use jyotish_dashas::DashaYearMode;
 use jyotish_ephem::{AyanamsaMode, Ephemeris};
@@ -47,9 +47,9 @@ pub const PLANET_NAMES: [&str; 9] = [
     "Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu",
 ];
 
-/// `service.ALL_VARGAS`.
-pub const ALL_VARGAS: [u32; 19] = [
-    2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16, 20, 24, 27, 30, 40, 45, 60,
+/// Full PyJHora `const.division_chart_factors` set excluding D1.
+pub const ALL_VARGAS: [u32; 23] = [
+    2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16, 20, 24, 27, 30, 40, 45, 60, 81, 108, 144, 150,
 ];
 
 const SIGN_LORD_NAMES: [&str; 12] = [
@@ -311,12 +311,10 @@ impl ProfileParsed {
     /// (`jhora/const.py`, `AYANAMSA_MAP`); Swiss Ephemeris has no
     /// separate true-Lahiri sidereal mode.
     pub fn ayanamsa_mode(&self) -> Result<AyanamsaMode, ApiError> {
-        if !self.house_system.eq_ignore_ascii_case("WholeSign") {
-            return Err(ApiError::not_integrated(format!(
-                "house_system \"{}\" not yet integrated; whole-sign houses only",
-                self.house_system
-            )));
-        }
+        // `profile.house_system` is accepted and echoed like the hosted
+        // service (which does not switch chart_core/bhava_chalit on it).
+        // Alternate bhava systems are selected per request through
+        // `/ext/chart/bhava-spans` method or PyJHora house codes.
         let key: String = self
             .ayanamsa
             .to_lowercase()
@@ -336,8 +334,17 @@ impl ProfileParsed {
             "sscitra" => Ok(AyanamsaMode::SsCitra),
             // PyJHora const.py: "TRUE_LAHIRI": swe.SIDM_TRUE_CITRA.
             "truelahiri" => Ok(AyanamsaMode::TrueChitra),
+            // Remaining const.available_ayanamsa_modes Swiss keys.
+            "ushashashi" => Ok(AyanamsaMode::Ushashashi),
+            "suryasiddhantamsun" => Ok(AyanamsaMode::SuryaSiddhantaMsun),
+            "aryabhata" => Ok(AyanamsaMode::Aryabhata),
+            "aryabhatamsun" => Ok(AyanamsaMode::AryabhataMsun),
+            "ssrevati" => Ok(AyanamsaMode::SsRevati),
+            "truerevati" => Ok(AyanamsaMode::TrueRevati),
+            "truemula" => Ok(AyanamsaMode::TrueMula),
+            "kpsenthil" | "krishnamurtivp291" => Ok(AyanamsaMode::KpSenthil),
             _ => Err(ApiError::validation(format!(
-                "Unsupported ayanamsa: {} (supported: Lahiri, Raman, KP, Yukteshwar, TrueChitra, TruePushya, Fagan, Tropical, SuryaSiddhanta, SsCitra, True-Lahiri)",
+                "Unsupported ayanamsa: {} (supported: Lahiri, Raman, KP, Yukteshwar, TrueChitra, TruePushya, Fagan, Tropical, SuryaSiddhanta, SsCitra, True-Lahiri, Ushashashi, SuryaSiddhanta-Msun, Aryabhata, Aryabhata-Msun, SS-Revati, TrueRevati, TrueMula, KP-Senthil)",
                 self.ayanamsa
             ))),
         }
@@ -570,26 +577,41 @@ fn planet_record<E: Ephemeris + 'static>(
     Value::Object(rec)
 }
 
-fn divisional_block(core: &Core, factor: u32) -> Value {
-    let (l_sign, l_deg) = varga_sign(core.lagna_long, factor);
-    let planets: Vec<Value> = (0..9)
-        .map(|p| {
-            let (s_idx, d_in) = varga_sign(core.longitudes[p], factor);
+fn divisional_block(
+    core: &Core,
+    factor: u32,
+    chart_method: Option<i32>,
+    base_rasi: Option<usize>,
+    count_from_end_of_sign: bool,
+) -> Value {
+    let (lagna_pos, planet_positions) = jyotish_chart::divisional_positions(
+        core.lagna_long,
+        &core.longitudes,
+        factor,
+        chart_method,
+        base_rasi,
+        count_from_end_of_sign,
+    );
+    let l_sign = lagna_pos.sign_idx;
+    let planets: Vec<Value> = planet_positions
+        .iter()
+        .enumerate()
+        .map(|(p, pos)| {
             json!({
                 "name": PLANET_NAMES[p],
-                "sign": SIGN_CODES[s_idx],
-                "sign_degree": r6(d_in),
-                "full_degree": r6(s_idx as f64 * 30.0 + d_in),
-                "deg_in_sign": r6(d_in),
-                "house": house_from(s_idx, l_sign),
+                "sign": SIGN_CODES[pos.sign_idx],
+                "sign_degree": r6(pos.degree),
+                "full_degree": r6(pos.longitude_deg),
+                "deg_in_sign": r6(pos.degree),
+                "house": house_from(pos.sign_idx, l_sign),
             })
         })
         .collect();
     json!({
         "lagna": {
             "sign": SIGN_CODES[l_sign],
-            "sign_degree": r6(l_deg),
-            "longitude_deg": r6(l_sign as f64 * 30.0 + l_deg),
+            "sign_degree": r6(lagna_pos.degree),
+            "longitude_deg": r6(lagna_pos.longitude_deg),
         },
         "planets": planets,
     })
@@ -634,7 +656,10 @@ fn chart_core_value<E: Ephemeris + 'static>(
     let mut divisional = Map::new();
     if with_vargas {
         for factor in ALL_VARGAS {
-            divisional.insert(format!("D{factor}"), divisional_block(&core, factor));
+            divisional.insert(
+                format!("D{factor}"),
+                divisional_block(&core, factor, None, None, false),
+            );
         }
     }
     let (asc_nak_idx, _) = nakshatra_pada(core.lagna_long);
@@ -971,13 +996,16 @@ fn parse_modules(req: &Value) -> Result<Vec<String>, ApiError> {
     }
 }
 
-fn panchanga_essentials(core: &Core, jd_ut: f64) -> Value {
+fn panchanga_essentials<E: Ephemeris>(eph: &E, core: &Core, jd_ut: f64) -> Value {
     let (nak_idx, _) = nakshatra_pada(core.longitudes[1]);
+    let ayanamsa = eph
+        .ayanamsa_deg(jd_ut)
+        .unwrap_or_else(|| jyotish_panchanga::lahiri_ayanamsa_deg(jd_ut));
     json!({
         "tithi_index": jyotish_panchanga::tithi_index(core.longitudes[0], core.longitudes[1]),
         "nakshatra_index": nak_idx + 1,
         "nakshatra": NAKSHATRA_NAMES[nak_idx],
-        "ayanamsha_degrees": r6(jyotish_panchanga::lahiri_ayanamsa_deg(jd_ut)),
+        "ayanamsha_degrees": r6(ayanamsa),
     })
 }
 
@@ -996,10 +1024,11 @@ pub fn chart_full<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value,
         obj.insert("jaimini".into(), jaimini_value(eph, &birth, &core));
     }
     if has("dasha") {
-        let (_balance, rows) = jyotish_dashas::vimshottari_rows_with_year(
+        let (_balance, rows) = jyotish_dashas::vimshottari_rows_with_year_place(
             eph,
             birth.jd_ut,
             birth.tz,
+            Some((birth.lat, birth.lon)),
             3,
             false,
             profile.dasha_year_mode()?,
@@ -1011,7 +1040,7 @@ pub fn chart_full<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value,
             .collect();
         obj.insert("vimshottari_timeline".into(), Value::Array(periods));
     }
-    obj.insert("panchanga".into(), panchanga_essentials(&core, birth.jd_ut));
+    obj.insert("panchanga".into(), panchanga_essentials(eph, &core, birth.jd_ut));
     if has("transits") {
         obj.insert("transits".into(), live_transits_value(eph, &birth)?);
     }
@@ -1095,11 +1124,15 @@ pub fn chart_rasi<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value,
 }
 
 /// `POST /api/v1/chart/varga?division=D10` (`service.chart_varga`).
+/// Optional body/query fields: `chart_method` (or `method`), `base_rasi`,
+/// `count_from_end_of_sign`; these select the same PyJHora method/options
+/// as `charts.divisional_positions_from_rasi_positions`.
 pub fn chart_varga<E: Ephemeris + 'static>(
     eph: &E,
     req: &Value,
     division: &str,
 ) -> Result<Value, ApiError> {
+    let (chart_method, base_rasi, count_from_end_of_sign) = parse_varga_options(req)?;
     let birth = parse_birth(birth_data_of(req)?)?;
     let profile = parse_profile(req.get("profile"))?;
     let factor_str = division.trim_start_matches(['D', 'd']);
@@ -1112,9 +1145,53 @@ pub fn chart_varga<E: Ephemeris + 'static>(
     let core = compute_core(eph, &birth)?;
     Ok(json!({
         "division": format!("D{factor}"),
-        "chart": divisional_block(&core, factor),
+        "chart_method": chart_method,
+        "base_rasi": base_rasi,
+        "count_from_end_of_sign": count_from_end_of_sign,
+        "chart": divisional_block(&core, factor, chart_method, base_rasi, count_from_end_of_sign),
         "profile": profile.echo(),
     }))
+}
+
+fn optional_i64_field(req: &Value, key: &str) -> Result<Option<i64>, ApiError> {
+    match req.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(v) => v
+            .as_i64()
+            .map(Some)
+            .ok_or_else(|| ApiError::validation(format!("{key} must be an integer"))),
+    }
+}
+
+fn parse_varga_options(req: &Value) -> Result<(Option<i32>, Option<usize>, bool), ApiError> {
+    let method_value = match req.get("chart_method") {
+        Some(v) if !v.is_null() => Some(v),
+        _ => req.get("method"),
+    };
+    let chart_method = match method_value {
+        None | Some(Value::Null) => None,
+        Some(v) => {
+            let n = v
+                .as_i64()
+                .ok_or_else(|| ApiError::validation("chart_method must be an integer"))?;
+            Some(
+                i32::try_from(n)
+                    .map_err(|_| ApiError::validation("chart_method out of range"))?,
+            )
+        }
+    };
+    let base_rasi = optional_i64_field(req, "base_rasi")?
+        .map(|n| {
+            usize::try_from(n).map_err(|_| ApiError::validation("base_rasi must be >= 0"))
+        })
+        .transpose()?;
+    let count_from_end_of_sign = match req.get("count_from_end_of_sign") {
+        None | Some(Value::Null) => false,
+        Some(v) => v
+            .as_bool()
+            .ok_or_else(|| ApiError::validation("count_from_end_of_sign must be a boolean"))?,
+    };
+    Ok((chart_method, base_rasi, count_from_end_of_sign))
 }
 
 // ---------------------------------------------------------------------------
@@ -1201,7 +1278,9 @@ pub fn dasha_periods<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Val
         Some(_) => return Err(ApiError::validation("system must be a string")),
     };
     let level: u32 = match req.get("level") {
-        None | Some(Value::Null) => 3,
+        // Hosted `service.dasha_periods` default depth is 2
+        // (mahadasha + antardasha).
+        None | Some(Value::Null) => 2,
         Some(v) => {
             // Checked conversion: out-of-range integers (e.g. 2^40)
             // must 422 rather than truncate through `as u32`.
@@ -1230,12 +1309,38 @@ pub fn dasha_periods<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Val
             d
         }
     };
+    // Extension method selectors for Vimshottari (PyJHora
+    // `seed_star` 1..=27, `antardhasa_option` 1..=6).
+    let seed_star = match req.get("seed_star") {
+        None | Some(Value::Null) => 3usize,
+        Some(v) => {
+            let n = v
+                .as_u64()
+                .ok_or_else(|| ApiError::validation("seed_star must be an integer"))?;
+            usize::try_from(n).map_err(|_| ApiError::validation("seed_star must be in 1..=27"))?
+        }
+    };
+    if !(1..=27).contains(&seed_star) {
+        return Err(ApiError::validation("seed_star must be in 1..=27"));
+    }
+    let antardhasa_option = match req.get("antardhasa_option") {
+        None | Some(Value::Null) => 1u8,
+        Some(v) => {
+            let n = v
+                .as_u64()
+                .ok_or_else(|| ApiError::validation("antardhasa_option must be an integer"))?;
+            if !(1..=6).contains(&n) {
+                return Err(ApiError::validation("antardhasa_option must be in 1..=6"));
+            }
+            n as u8
+        }
+    };
     let key = norm_system(&system);
     if ANNUAL_SYSTEMS_NORM.contains(&key.as_str()) {
         // Hosted dispatch: annual systems route to service.annual_dasha.
         // The annual crate is not wired to profile.dasha_year in this
         // release; its fixed year model applies (documented limitation).
-        let years_completed = parse_years_completed(req)?;
+        let years_completed = parse_years_completed_with_min(req, 1)?;
         return annual_dasha_value(eph, &birth, &system, years_completed, graha_depth);
     }
     if key == "sudarsana" || key == "sudharsana" {
@@ -1247,13 +1352,16 @@ pub fn dasha_periods<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Val
         || key == "tribhagi"
     {
         let tribhagi = key.starts_with("tribhagi");
-        let (balance, rows) = jyotish_dashas::vimshottari_rows_with_year(
+        let (balance, rows) = jyotish_dashas::vimshottari_rows_with_options(
             eph,
             birth.jd_ut,
             birth.tz,
+            Some((birth.lat, birth.lon)),
             level,
             tribhagi,
             year_mode,
+            seed_star,
+            antardhasa_option,
         )
         .map_err(eph_err)?;
         let periods: Vec<Value> = jyotish_dashas::pivot_periods(&rows, level)
@@ -1322,16 +1430,28 @@ pub fn dasha_periods<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Val
 }
 
 fn parse_years_completed(req: &Value) -> Result<i64, ApiError> {
+    parse_years_completed_with_min(req, 0)
+}
+
+/// Parse `years_completed`, enforcing an endpoint-specific minimum.
+/// `/chart/dasha`'s hosted Pydantic model requires >= 1; the standalone
+/// `/chart/annual-dasha` route and direct engine accept 0.
+fn parse_years_completed_with_min(req: &Value, min: i64) -> Result<i64, ApiError> {
     let years = match req.get("years_completed") {
         None | Some(Value::Null) => 1,
         Some(v) => v
             .as_i64()
             .ok_or_else(|| ApiError::validation("years_completed must be an integer"))?,
     };
-    // Pre-validate with the annual crate's own contract (1..=1000) so
+    // Pre-validate with the annual crate's own contract (0..=1000) so
     // out-of-range values are a 422 validation detail, never a 500
     // DashaError from deep inside the row builders.
     jyotish_annual::validate_years_completed(years).map_err(ApiError::validation)?;
+    if years < min {
+        return Err(ApiError::validation(format!(
+            "years_completed must be >= {min}, got {years}"
+        )));
+    }
     Ok(years)
 }
 
@@ -1728,11 +1848,11 @@ const TITHI_NAMES_HOSTED: [&str; 15] = [
 
 fn parse_rise_set_mode(req: &Value) -> Result<jyotish_panchanga::RiseSetMode, ApiError> {
     match req.get("rise_set_mode") {
-        // Service default: observed/civil sunrise (upper limb +
-        // standard refraction), matching the hosted HF deployment and
-        // ordinary almanac expectations. PyJHora/JHora's disc-centre
-        // convention remains available as `"hindu"`.
-        None | Some(Value::Null) => Ok(jyotish_panchanga::RiseSetMode::Apparent),
+        // PyJHora/JHora parity default: drik's Hindu-rising convention
+        // (disc centre, no refraction; SE_BIT_HINDU_RISING). The civil
+        // almanac convention (upper limb + standard refraction) remains
+        // available as `"apparent"`.
+        None | Some(Value::Null) => Ok(jyotish_panchanga::RiseSetMode::Hindu),
         Some(Value::String(s)) => jyotish_panchanga::RiseSetMode::parse(s)
             .ok_or_else(|| ApiError::validation("rise_set_mode must be 'hindu' or 'apparent'")),
         Some(_) => Err(ApiError::validation(
@@ -1769,7 +1889,13 @@ fn panchanga_value<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value
     )
     .ok();
     let vedic_time = next_sunrise.and_then(|next| {
-        jyotish_panchanga::vedic_time_at(moment.jd_ut, b.sunrise_jd_ut, b.sunset_jd_ut, next)
+        jyotish_panchanga::vedic_time_at_with_tz(
+            moment.jd_ut,
+            moment.tz,
+            b.sunrise_jd_ut,
+            b.sunset_jd_ut,
+            next,
+        )
     });
     let vedic_time_json = match vedic_time {
         Some(v) => json!({
@@ -2042,7 +2168,7 @@ const NAKSHATRA_LORDS: [&str; 9] = [
 /// Tarabala/Chandrabala, Disha Shoola and recommendation.
 ///
 /// The panchanga snapshot is computed by the shared engine with the
-/// request's `rise_set_mode` (default observed/apparent), so the
+/// request's `rise_set_mode` (default Hindu/PyJHora), so the
 /// verdict and the displayed sunrise/sunset stay consistent.
 pub fn muhurtha_evaluate<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value, ApiError> {
     let moment = parse_place_moment(req)?;
@@ -2076,18 +2202,33 @@ pub fn muhurtha_evaluate<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result
         .and_then(Value::as_str)
         .map(str::to_string);
 
-    let weekday = WEEKDAY_NAMES[jyotish_panchanga::civil_weekday(tuple_to_jd_local((
-        moment.year,
-        moment.month,
-        moment.day,
-        12.0,
-    ))) as usize
-        % 7]
-    .to_string();
+    let weekday = WEEKDAY_NAMES[(b.vaara as usize) % 7].to_string();
     let nakshatra_idx = b.nakshatra_index.saturating_sub(1) % 27;
     let nakshatra_lord = NAKSHATRA_LORDS[nakshatra_idx % 9].to_string();
-    let brahma_start = b.sunrise_jd_ut - 96.0 / 1440.0;
-    let brahma_end = b.sunrise_jd_ut - 48.0 / 1440.0;
+    // PyJHora `drik.brahma_muhurtha`: two night-muhurtas before sunrise,
+    // with night_muhurta = (next_sunrise - sunset) / 15.
+    let next_sunrise = jyotish_panchanga::sunrise_jd_ut_with_mode(
+        eph,
+        moment.jd_ut + 1.0,
+        moment.lat,
+        moment.lon,
+        moment.tz,
+        rise_mode,
+    )
+    .ok();
+    let brahma = next_sunrise.and_then(|ns| {
+        if b.sunrise_jd_ut.is_finite() && b.sunset_jd_ut.is_finite() {
+            let nm = (ns - b.sunset_jd_ut) / 15.0;
+            (nm.is_finite() && nm > 0.0)
+                .then_some((b.sunrise_jd_ut - 2.0 * nm, b.sunrise_jd_ut - nm))
+        } else {
+            None
+        }
+    });
+    let (brahma_start, brahma_end) = brahma.unwrap_or((
+        b.sunrise_jd_ut - 96.0 / 1440.0,
+        b.sunrise_jd_ut - 48.0 / 1440.0,
+    ));
     let slot = |(start, end): (f64, f64)| {
         format!(
             "{} - {}",
@@ -2401,7 +2542,20 @@ fn resolve_side<E: Ephemeris + 'static>(eph: &E, side: &Value) -> Result<(u32, u
         .ok_or_else(|| ApiError::validation("match side must be an object"))?;
     if let Some(bd) = obj.get("birth_data") {
         let birth = parse_birth(bd)?;
-        let moon_lon = eph.planet_longitude(birth.jd_ut, 1).map_err(eph_err)?;
+        // Match `app/main.py::_compat_resolve`: each side may carry its
+        // own profile (`side.get("profile") or {}`). The compatibility
+        // kootas depend only on the Moon nakshatra/pada, so re-base the
+        // Moon longitude from the service ephemeris's ayanamsa to the
+        // side profile's ayanamsa when they differ.
+        let side_profile = parse_profile(obj.get("profile"))?;
+        let side_mode = side_profile.ayanamsa_mode()?;
+        let base_ayan = eph.ayanamsa_deg(birth.jd_ut).unwrap_or(0.0);
+        let side_ayan = eph
+            .ayanamsa_deg_for_mode(birth.jd_ut, side_mode)
+            .unwrap_or(base_ayan);
+        let moon_lon = (eph.planet_longitude(birth.jd_ut, 1).map_err(eph_err)? + base_ayan
+            - side_ayan)
+            .rem_euclid(360.0);
         let (nak0, pada) = nakshatra_pada(moon_lon);
         return Ok(((nak0 + 1) as u32, pada as u32));
     }
@@ -2417,8 +2571,8 @@ fn resolve_side<E: Ephemeris + 'static>(eph: &E, side: &Value) -> Result<(u32, u
 }
 
 /// `POST /api/v1/match/compatibility` (`service.compatibility` via
-/// `_compat_resolve`). Per-side profiles are not honoured in this
-/// service (single ephemeris configured by the server layer).
+/// `_compat_resolve`). Each side's optional `profile` is honoured for
+/// its Moon ayanamsa, matching Python's `side.get("profile") or {}`.
 pub fn compatibility_handler<E: Ephemeris + 'static>(
     eph: &E,
     req: &Value,
@@ -2438,15 +2592,33 @@ pub fn compatibility_handler<E: Ephemeris + 'static>(
     let (g_nak, g_pada) = resolve_side(eph, girl)?;
     // Extension option `classical_south: true`: classical varna/nadi
     // semantics (NOT service-parity; the hosted path always reports
-    // those two poruthams matched — see jyotish-match docs).
+    // those two poruthams matched ? see jyotish-match docs).
     let classical_south = req
         .get("classical_south")
         .and_then(|v| v.as_bool())
         .unwrap_or(false);
+    // Extension option `use_astroyogi_method: true` (North only):
+    // select PyJHora's VasiyaArray_AstroYogi vashya table.
+    let use_astroyogi_method = req
+        .get("use_astroyogi_method")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    let is_south = method
+        .chars()
+        .take(5)
+        .collect::<String>()
+        .eq_ignore_ascii_case("south");
     let report = if classical_south {
         jyotish_match::CompatibilityReport::South(
             jyotish_match::try_compatibility_south_classical(b_nak, b_pada, g_nak, g_pada)
                 .map_err(ApiError::validation)?,
+        )
+    } else if use_astroyogi_method && !is_south {
+        jyotish_match::CompatibilityReport::North(
+            jyotish_match::try_compatibility_north_with_options(
+                b_nak, b_pada, g_nak, g_pada, true,
+            )
+            .map_err(ApiError::validation)?,
         )
     } else {
         jyotish_match::compatibility(b_nak, b_pada, g_nak, g_pada, &method)
@@ -3010,10 +3182,12 @@ pub fn eclipse_handler(
 }
 
 /// `GET /api/v1/chart/eclipses` (`service.eclipses_in_year`): all
-/// solar and lunar eclipses whose (peak) local year equals `year` at
-/// the place, `{year, count, eclipses: [...]}` with each entry in the
-/// `next_eclipse` block shape above and magnitudes filled when
-/// computable.
+/// solar and lunar eclipses whose hosted selection year equals `year`
+/// at the place (solar peak local year; lunar `maximum_local or
+/// start_local` rule preserving PyJHora's unshifted-peak/penumbral-
+/// begin year classification), `{year, count, eclipses: [...]}` with
+/// each entry in the `next_eclipse` block shape above and magnitudes
+/// filled when computable.
 #[cfg(feature = "swiss")]
 pub fn eclipses_in_year_handler(
     eph: &crate::config::SwissEphemeris,
@@ -3119,7 +3293,7 @@ mod tests {
         assert_eq!(moon["nakshatra"], "Shatabhisha");
         // Divisional charts for the full ALL_VARGAS factor list.
         let vargas = out["divisional_charts"].as_object().unwrap();
-        assert_eq!(vargas.len(), 19);
+        assert_eq!(vargas.len(), ALL_VARGAS.len());
         for f in ALL_VARGAS {
             assert!(vargas.contains_key(&format!("D{f}")), "missing D{f}");
         }
@@ -3892,12 +4066,12 @@ mod tests {
         assert_eq!(apparent["rise_set_mode"], "apparent");
         req.as_object_mut().unwrap().remove("rise_set_mode");
         let default = panchanga_at(&LinearDelhiStub, &req).expect("default panchanga");
-        assert_eq!(
-            default["sunrise"], apparent["sunrise"],
-            "service default must be apparent (hosted-compatible)"
-        );
         req["rise_set_mode"] = json!("hindu");
         let hindu = panchanga_at(&LinearDelhiStub, &req).expect("hindu panchanga");
+        assert_eq!(
+            default["sunrise"], hindu["sunrise"],
+            "service default must be hindu (PyJHora/JHora parity)"
+        );
         // The apparent (upper-limb + refraction) sunrise is earlier and
         // sunset later than the Hindu (disc-centre, no-refraction) pair.
         let ar = apparent["sunrise"].as_str().unwrap();
@@ -3972,14 +4146,14 @@ mod tests {
         assert!(first["name"].as_str().is_some_and(|s| !s.is_empty()));
         assert!(first["quality"].as_str().is_some());
         assert!(first["start"].is_string() && first["end"].is_string());
-        // North: 8+8 segments; standard Monday day cycle starts Amrit,
-        // current 12:34 is segment index 4 = Udveg.
+        // North: 8+8 segments; hosted Monday day cycle starts Amrit,
+        // current 12:34 is segment index 4 = Char.
         let north = &out["choghadiya"];
         assert_eq!(north["day"].as_array().unwrap().len(), 8);
         assert_eq!(north["night"].as_array().unwrap().len(), 8);
         assert_eq!(north["day"][0]["name"], "Amrit");
         assert_eq!(north["current"]["period"], "day");
-        assert_eq!(north["current"]["name"], "Udveg");
+        assert_eq!(north["current"]["name"], "Char");
         assert!(north["current"]["start"].is_string());
     }
 

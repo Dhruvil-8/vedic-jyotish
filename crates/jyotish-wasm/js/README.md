@@ -33,9 +33,9 @@ The provider contract is documented in `src/lib.rs` and
 methods (`houses`, `riseSetHindu`, speeds) fall back to the engine's
 documented approximations; `planetLongitude` is required.
 
-`panchanga` uses the observed/apparent sunrise by default (matches the
-hosted HF service) and returns a `vedic_time` block. Pass
-`"rise_set_mode": "hindu"` for PyJHora/Jagannatha Hora parity.
+`panchanga` defaults to the PyJHora/Jagannatha Hora Hindu-rising sunrise
+(exact Swiss `swe_rise_trans`) and returns a `vedic_time` block. Pass
+`"rise_set_mode": "apparent"` for the civil upper-limb convention.
 
 ## Headless check
 

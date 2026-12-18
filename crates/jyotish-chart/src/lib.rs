@@ -78,7 +78,7 @@ pub use chart_ext::{
     bhava_shifted_positions, bhava_spans_from_equal_cusps, bhava_spans_from_houses_system,
     bhava_spans_from_kp_cusps, bhava_spans_from_mids, bhava_spans_kn_rao_start_at_ascendant,
     bhava_spans_kp_at, bhava_spans_nakshatra_pada, bhava_spans_vehlow, bhava_spans_whole_sign,
-    bhrigu_bindhu_at, bhrigu_bindhu_longitude, chandra_arudhas, chara_karakas,
+    bhrigu_bindhu_at, bhrigu_bindhu_longitude, chandra_arudhas, chara_karakas, divisional_positions,
     extended_special_lagnas_at, fixed_sign_lord, ghati_lagna_longitude, graha_arudha_signs,
     graha_arudhas, hora_lagna_longitude, house_owner_from_positions, indu_lagna_at,
     indu_lagna_from_longitudes, karakamsa_sign, planet_name, pranapada_longitude,
@@ -88,7 +88,7 @@ pub use chart_ext::{
     varnada_lagnas_with_method, vighati_lagna_longitude, Arudha, ArudhaVargaPosition, Arudhas,
     BhavaPoint, BhavaSpan, ExtendedSpecialLagnas, GrahaArudha, PosEntry, SpecialAscendantKind,
     SpecialLagna, VarnadaLagna, VarnadaMethod, BHAVA_ARUDHA_PREFIXES, HOUSE_LORDS_DICT,
-    SPECIAL_LAGNA_CONTINUITY_DEFAULT, STANDARD_VARGA_FACTORS,
+    SPECIAL_LAGNA_CONTINUITY_DEFAULT, STANDARD_VARGA_FACTORS, VargaPosition,
 };
 
 /// Benefic-house tables from PyJHora `jhora/const.py` lines 357-365

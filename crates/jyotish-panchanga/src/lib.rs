@@ -386,49 +386,49 @@ pub struct VedicTime {
 /// the live hosted service; the Devanagari labels follow the classical
 /// names.
 pub const PRAHAR_NAMES: [(&str, &str); 8] = [
-    ("Pratah Prahar (Dawn to Morning)", "पूर्वाह्न"),
-    ("Madhyahna Prahar (Midday / Noon)", "मध्याह्न"),
-    ("Aparahna Prahar (Afternoon)", "अपराह्न"),
-    ("Sayahna Prahar (Late Afternoon to Sunset)", "सायाह्न"),
-    ("Pradosha Prahar (Early Evening)", "प्रदोष"),
-    ("Nishitha Prahar (Midnight)", "निशीथ"),
-    ("Triyama Prahar (Late Night)", "त्रियामा"),
-    ("Usha Prahar (Pre-dawn / Brahma)", "उषा"),
+    ("purvaanha", "पूर्वाह्न"),
+    ("madhyannha", "मध्याह्न"),
+    ("aparanha", "अपराह्न"),
+    ("saayankaala", "सायाह्न"),
+    ("pradosha", "प्रदोष"),
+    ("nishitha", "निशीथ"),
+    ("triyaama", "त्रियामा"),
+    ("ushaa", "उषा"),
 ];
 
-/// Thirty muhurta names (15 day + 15 night), matching the hosted
-/// service's table.
+/// Thirty muhurta names (15 day + 15 night), using the exact PyJHora
+/// `const.muhurthas_of_the_day` keys in order.
 pub const MUHURTA_NAMES: [&str; 30] = [
-    "Rudra",
-    "Ahi",
-    "Mitra",
-    "Pitr",
-    "Vasu",
-    "Varaha",
-    "Vishwa",
-    "Vidhi",
-    "Sutamukhi",
-    "Puruhuta",
-    "Vahni",
-    "Naktanchara",
-    "Varuna",
-    "Aryama",
-    "Bhaga",
-    "Girisha",
-    "Ajapada",
-    "Ahirbudhnya",
-    "Pushan",
-    "Ashwini",
-    "Yama",
-    "Agni",
-    "Vidhatr",
-    "Chanda",
-    "Aditi",
-    "Jiva",
-    "Vishnu",
-    "Dyumani",
-    "Brahma",
-    "Samudram",
+    "rudra",
+    "aahi",
+    "mithra",
+    "pithra",
+    "vasu",
+    "varaaha",
+    "vishvedeva",
+    "vidhi",
+    "sathamukhi",
+    "puruhootha",
+    "vaahini",
+    "nakthanakaara",
+    "varuna",
+    "aaryaman",
+    "bhaga",
+    "girisha",
+    "ajapaadha",
+    "aahirbhudhnya",
+    "pushya",
+    "ashvini",
+    "yama",
+    "agni",
+    "vidharth",
+    "kanda",
+    "adhithi",
+    "jeeva",
+    "vishnu",
+    "dhyumadadhyuthi",
+    "brahma",
+    "samudhra",
 ];
 
 fn round4(value: f64) -> f64 {
@@ -436,70 +436,96 @@ fn round4(value: f64) -> f64 {
 }
 
 /// Compute the Vedic clock for `jd_ut` given the local date's sunrise,
-/// sunset and the next sunrise. Returns `None` when the event instants
-/// are not finite/ordered (polar partial report, missing rise/set).
-///
-/// The before-sunrise branch intentionally mirrors the hosted service:
-/// the elapsed time is measured from the *previous* sunrise estimated
-/// as `sunrise - 1 day`, and the night start is `sunrise - (1 day -
-/// day_length)`.
-pub fn vedic_time_at(
+/// sunset and the next sunrise, in the timezone `tz_hours` (offset
+/// east of UT). Mirrors PyJHora `drik.vedic_time` default
+/// (`force_equal_day_night_ghati=True`, 30 ghatis day + 30 night):
+/// `ghati`/`vighati`/`vipal` correspond to Python `(ghati, phala,
+/// vighati)`; `ishta_ghati` is the total ghatis since the day/night
+/// boundary. Prahar/muhurta are engine extensions using the local day
+/// and night divisions with PyJHora's `const.periods_of_the_day` /
+/// `const.muhurthas_of_the_day` keys.
+pub fn vedic_time_at_with_tz(
     jd_ut: f64,
+    tz_hours: f64,
     sunrise_jd_ut: f64,
     sunset_jd_ut: f64,
     next_sunrise_jd_ut: f64,
 ) -> Option<VedicTime> {
     if !jd_ut.is_finite()
+        || !tz_hours.is_finite()
         || !sunrise_jd_ut.is_finite()
         || !sunset_jd_ut.is_finite()
         || !next_sunrise_jd_ut.is_finite()
     {
         return None;
     }
-    let day_len = sunset_jd_ut - sunrise_jd_ut;
-    let night_len = next_sunrise_jd_ut - sunset_jd_ut;
+    let jd_local = jd_ut + tz_hours / 24.0;
+    let local_midnight_local = (jd_local + 0.5).floor() - 0.5;
+    let local_hour = |jd_ut_arg: f64| -> f64 {
+        ((jd_ut_arg + tz_hours / 24.0) - local_midnight_local) * 24.0
+    };
+    let h = local_hour(jd_ut);
+    let sr = local_hour(sunrise_jd_ut);
+    let ss = local_hour(sunset_jd_ut);
+    let nsr = local_hour(next_sunrise_jd_ut);
+    let day_len = ss - sr;
+    let night_len = nsr - ss;
     if day_len <= 0.0 || night_len <= 0.0 {
         return None;
     }
-
-    let ishta_days = if jd_ut >= sunrise_jd_ut {
-        jd_ut - sunrise_jd_ut
+    let day_ghati_per_hour = 30.0 / day_len;
+    let night_ghati_per_hour = 30.0 / night_len;
+    let mut total_ghati = if h >= sr && h <= ss {
+        (h - sr) * day_ghati_per_hour
+    } else if h >= ss {
+        30.0 + (h - ss) * night_ghati_per_hour
     } else {
-        jd_ut - (sunrise_jd_ut - 1.0)
+        60.0 - (sr - h) * night_ghati_per_hour
     };
-    let ishta_ghati_total = (ishta_days * 60.0).rem_euclid(60.0);
-    let ghati = ishta_ghati_total.floor() as u32;
-    let rem_vi = (ishta_ghati_total - ishta_ghati_total.floor()) * 60.0;
-    let vighati = rem_vi.floor() as u32;
-    let vipal = ((rem_vi - rem_vi.floor()) * 60.0).floor() as u32;
+    total_ghati = total_ghati.rem_euclid(60.0);
+    let ghati = total_ghati.floor() as u32;
+    let phala_f = (total_ghati - ghati as f64) * 60.0;
+    let phala = phala_f.floor() as u32;
+    let vighati = ((phala_f - phala as f64) * 60.0).floor() as u32;
 
-    let (prahar_num, muhurta_num) = if jd_ut >= sunrise_jd_ut && jd_ut < sunset_jd_ut {
-        let p = (((jd_ut - sunrise_jd_ut) / (day_len / 4.0)).floor() as usize).min(3);
-        let m = (((jd_ut - sunrise_jd_ut) / (day_len / 15.0)).floor() as usize).min(14);
+    let (prahar_num, muhurta_num) = if h >= sr && h < ss {
+        let p = (((h - sr) / (day_len / 4.0)).floor() as usize).min(3);
+        let m = (((h - sr) / (day_len / 15.0)).floor() as usize).min(14);
+        ((p + 1) as u8, (m + 1) as u8)
+    } else if h >= ss {
+        let p = 4 + (((h - ss) / (night_len / 4.0)).floor() as usize).min(3);
+        let m = 15 + (((h - ss) / (night_len / 15.0)).floor() as usize).min(14);
         ((p + 1) as u8, (m + 1) as u8)
     } else {
-        let night_start = if jd_ut < sunrise_jd_ut {
-            sunrise_jd_ut - (1.0 - day_len)
-        } else {
-            sunset_jd_ut
-        };
-        let p = 4 + (((jd_ut - night_start) / (night_len / 4.0)).floor() as usize).min(3);
-        let m = 15 + (((jd_ut - night_start) / (night_len / 15.0)).floor() as usize).min(14);
+        let prev_ss = ss - 24.0;
+        let prev_night = (sr - prev_ss).max(1e-9);
+        let p = 4 + (((h - prev_ss) / (prev_night / 4.0)).floor() as usize).min(3);
+        let m = 15 + (((h - prev_ss) / (prev_night / 15.0)).floor() as usize).min(14);
         ((p + 1) as u8, (m + 1) as u8)
     };
 
     let (prahar_name, prahar_sanskrit) = PRAHAR_NAMES[(prahar_num - 1) as usize];
     Some(VedicTime {
-        ishta_ghati: round4(ishta_ghati_total),
+        ishta_ghati: round4(total_ghati),
         ghati,
-        vighati,
-        vipal,
+        vighati: phala,
+        vipal: vighati,
         prahar_num,
         prahar_name,
         prahar_sanskrit,
         muhurta_num,
         muhurta_name: MUHURTA_NAMES[(muhurta_num - 1) as usize],
     })
+}
+
+/// Backwards-compatible wrapper assuming UT-local time (tz = 0).
+pub fn vedic_time_at(
+    jd_ut: f64,
+    sunrise_jd_ut: f64,
+    sunset_jd_ut: f64,
+    next_sunrise_jd_ut: f64,
+) -> Option<VedicTime> {
+    vedic_time_at_with_tz(jd_ut, 0.0, sunrise_jd_ut, sunset_jd_ut, next_sunrise_jd_ut)
 }
 
 /// Geometric altitude of the lunar disc centre at moonrise/moonset, deg.
@@ -1063,12 +1089,14 @@ pub fn sun_moon_longitudes<E: Ephemeris>(eph: &E, jd_ut: f64) -> Result<(f64, f6
 /// longitude needed for RA/declination.
 #[derive(Debug, Clone, Copy)]
 enum AyanamsaMode {
-    /// Add [`lahiri_ayanamsa_deg`] (oracle parity for the trait's sidereal
-    /// longitudes).
-    Lahiri,
     /// Add a caller-supplied constant (e.g. 0.0 when the ephemeris already
     /// returns tropical longitudes).
     Constant(f64),
+    /// Ask the backend for its configured mode's ayanamsa at each instant
+    /// (`Ephemeris::ayanamsa_deg`), falling back to linear Lahiri for
+    /// backends that do not expose one. This keeps sunrise/sunset and
+    /// other tropical conversions in the backend's own frame.
+    Backend,
 }
 
 /// Altitude (deg, ecliptic latitude taken as 0) of body `planet` at
@@ -1090,8 +1118,10 @@ fn body_altitude_at<E: Ephemeris>(
         ));
     }
     let ayanamsa = match mode {
-        AyanamsaMode::Lahiri => lahiri_ayanamsa_deg(jd_ut),
         AyanamsaMode::Constant(a) => a,
+        AyanamsaMode::Backend => eph
+            .ayanamsa_deg(jd_ut)
+            .unwrap_or_else(|| lahiri_ayanamsa_deg(jd_ut)),
     };
     Ok(sun_altitude_deg(
         jd_ut,
@@ -1201,6 +1231,28 @@ fn find_sun_event<E: Ephemeris>(
 ) -> Result<f64, String> {
     let jd_local = jd_ut + tz_hours / 24.0;
     let day_start_ut = local_day_start_jd_local(jd_local) - tz_hours / 24.0;
+    if rise_mode == RiseSetMode::Hindu
+        && matches!(mode, AyanamsaMode::Backend)
+        && elevation_m == 0.0
+    {
+        if let Some(result) = eph.rise_set_hindu(
+            day_start_ut,
+            0,
+            rising,
+            lat_deg,
+            lon_geo_deg,
+            elevation_m,
+        ) {
+            return match result {
+                Ok(Some(jd)) => Ok(jd),
+                Ok(None) => Err(format!(
+                    "no {} on local calendar date containing JD(UT) {jd_ut} at lat {lat_deg}, lon {lon_geo_deg} (circumpolar)",
+                    if rising { "sunrise" } else { "sunset" }
+                )),
+                Err(e) => Err(e),
+            };
+        }
+    }
     if rise_mode == RiseSetMode::Apparent {
         if let Some(result) =
             eph.rise_set_apparent(day_start_ut, rising, lat_deg, lon_geo_deg, elevation_m)
@@ -1249,11 +1301,52 @@ fn find_moon_event<E: Ephemeris>(
     altitude_deg: f64,
     mode: AyanamsaMode,
     elevation_m: f64,
+    rise_mode: RiseSetMode,
 ) -> Result<f64, String> {
-    let alt_fn = |jd: f64| body_altitude_at(eph, jd, lat_deg, lon_geo_deg, mode, MOON_ID);
-    let target = altitude_deg - horizon_dip_deg(elevation_m);
     let jd_local = jd_ut + tz_hours / 24.0;
     let day_start_ut = local_day_start_jd_local(jd_local) - tz_hours / 24.0;
+    if rise_mode == RiseSetMode::Hindu
+        && matches!(mode, AyanamsaMode::Backend)
+        && elevation_m == 0.0
+    {
+        if let Some(result) = eph.rise_set_hindu(
+            day_start_ut,
+            1,
+            rising,
+            lat_deg,
+            lon_geo_deg,
+            elevation_m,
+        ) {
+            return match result {
+                Ok(Some(jd)) => Ok(jd),
+                Ok(None) => Err(format!(
+                    "no {} found within 2 days after local midnight of JD(UT) {jd_ut} at lat {lat_deg}, lon {lon_geo_deg} (circumpolar Moon)",
+                    if rising { "moonrise" } else { "moonset" }
+                )),
+                Err(e) => Err(e),
+            };
+        }
+    } else if rise_mode == RiseSetMode::Apparent {
+        if let Some(result) = eph.rise_set_apparent_body(
+            day_start_ut,
+            1,
+            rising,
+            lat_deg,
+            lon_geo_deg,
+            elevation_m,
+        ) {
+            return match result {
+                Ok(Some(jd)) => Ok(jd),
+                Ok(None) => Err(format!(
+                    "no {} found within 2 days after local midnight of JD(UT) {jd_ut} at lat {lat_deg}, lon {lon_geo_deg} (circumpolar Moon)",
+                    if rising { "moonrise" } else { "moonset" }
+                )),
+                Err(e) => Err(e),
+            };
+        }
+    }
+    let alt_fn = |jd: f64| body_altitude_at(eph, jd, lat_deg, lon_geo_deg, mode, MOON_ID);
+    let target = altitude_deg - horizon_dip_deg(elevation_m);
     if let Some(jd) =
         find_crossing_in_window(&alt_fn, day_start_ut, day_start_ut + 2.0, rising, target)?
     {
@@ -1303,7 +1396,7 @@ pub fn sunrise_jd_ut_with_mode<E: Ephemeris>(
         tz_hours,
         true,
         rise_mode.sun_altitude_deg(),
-        AyanamsaMode::Lahiri,
+        AyanamsaMode::Backend,
         0.0,
         rise_mode,
     )
@@ -1345,7 +1438,7 @@ pub fn sunset_jd_ut_with_mode<E: Ephemeris>(
         tz_hours,
         false,
         rise_mode.sun_altitude_deg(),
-        AyanamsaMode::Lahiri,
+        AyanamsaMode::Backend,
         0.0,
         rise_mode,
     )
@@ -1427,7 +1520,7 @@ pub fn sunrise_jd_ut_at_elevation<E: Ephemeris>(
         tz_hours,
         true,
         SUNRISE_ALTITUDE_DEG,
-        AyanamsaMode::Lahiri,
+        AyanamsaMode::Backend,
         elevation_m,
         RiseSetMode::Hindu,
     )
@@ -1451,7 +1544,7 @@ pub fn sunset_jd_ut_at_elevation<E: Ephemeris>(
         tz_hours,
         false,
         SUNRISE_ALTITUDE_DEG,
-        AyanamsaMode::Lahiri,
+        AyanamsaMode::Backend,
         elevation_m,
         RiseSetMode::Hindu,
     )
@@ -1476,8 +1569,9 @@ pub fn moonrise_jd_ut<E: Ephemeris>(
         tz_hours,
         true,
         MOONRISE_ALTITUDE_DEG,
-        AyanamsaMode::Lahiri,
+        AyanamsaMode::Backend,
         0.0,
+        RiseSetMode::Hindu,
     )
 }
 
@@ -1498,8 +1592,9 @@ pub fn moonset_jd_ut<E: Ephemeris>(
         tz_hours,
         false,
         MOONRISE_ALTITUDE_DEG,
-        AyanamsaMode::Lahiri,
+        AyanamsaMode::Backend,
         0.0,
+        RiseSetMode::Hindu,
     )
 }
 
@@ -1527,6 +1622,7 @@ pub fn moonrise_jd_ut_with_ayanamsa<E: Ephemeris>(
         altitude_deg,
         AyanamsaMode::Constant(ayanamsa_deg),
         0.0,
+        RiseSetMode::Hindu,
     )
 }
 
@@ -1550,6 +1646,7 @@ pub fn moonset_jd_ut_with_ayanamsa<E: Ephemeris>(
         altitude_deg,
         AyanamsaMode::Constant(ayanamsa_deg),
         0.0,
+        RiseSetMode::Hindu,
     )
 }
 
@@ -1574,8 +1671,9 @@ pub fn moonrise_jd_ut_at_elevation<E: Ephemeris>(
         tz_hours,
         true,
         MOONRISE_ALTITUDE_DEG,
-        AyanamsaMode::Lahiri,
+        AyanamsaMode::Backend,
         elevation_m,
+        RiseSetMode::Hindu,
     )
 }
 
@@ -1597,8 +1695,9 @@ pub fn moonset_jd_ut_at_elevation<E: Ephemeris>(
         tz_hours,
         false,
         MOONRISE_ALTITUDE_DEG,
-        AyanamsaMode::Lahiri,
+        AyanamsaMode::Backend,
         elevation_m,
+        RiseSetMode::Hindu,
     )
 }
 
@@ -1896,7 +1995,7 @@ pub fn panchanga_at<E: Ephemeris>(
         lat_deg,
         lon_geo_deg,
         tz_hours,
-        AyanamsaMode::Lahiri,
+        AyanamsaMode::Backend,
         RiseSetMode::Hindu,
         0.0,
     )
@@ -1920,7 +2019,7 @@ pub fn panchanga_at_with_mode<E: Ephemeris>(
         lat_deg,
         lon_geo_deg,
         tz_hours,
-        AyanamsaMode::Lahiri,
+        AyanamsaMode::Backend,
         rise_mode,
         0.0,
     )
@@ -1970,7 +2069,7 @@ pub fn panchanga_at_with_elevation<E: Ephemeris>(
         lat_deg,
         lon_geo_deg,
         tz_hours,
-        AyanamsaMode::Lahiri,
+        AyanamsaMode::Backend,
         RiseSetMode::Hindu,
         elevation_m,
     )
@@ -2068,7 +2167,7 @@ pub fn tithi_window_at<E: Ephemeris>(
         tz_hours,
         true,
         SUNRISE_ALTITUDE_DEG,
-        AyanamsaMode::Lahiri,
+        AyanamsaMode::Backend,
         0.0,
         RiseSetMode::Hindu,
     )?;
@@ -2080,7 +2179,7 @@ pub fn tithi_window_at<E: Ephemeris>(
         tz_hours,
         true,
         SUNRISE_ALTITUDE_DEG,
-        AyanamsaMode::Lahiri,
+        AyanamsaMode::Backend,
         0.0,
         RiseSetMode::Hindu,
     )?;
@@ -2587,7 +2686,7 @@ pub fn lunar_month_at<E: Ephemeris>(
         lat_deg,
         lon_geo_deg,
         tz_hours,
-        AyanamsaMode::Lahiri,
+        AyanamsaMode::Backend,
         0.0,
     )
 }
@@ -3200,19 +3299,25 @@ pub fn amrit_kaalam_windows(
         .collect()
 }
 
-/// Standard North Indian Choghadiya segment names, in the same
-/// type-index order as the Gauri tables (0 = Udveg, 1 = Char,
-/// 2 = Labh, 3 = Amrit, 4 = Kaal, 5 = Shubh, 6 = Rog). The standard
-/// day/night sequences are the Gauri tables below; the former inline
-/// "simple rotation" night table from the Python service was not the
-/// classical night sequence and is deliberately not used.
-pub const NORTH_CHOGHADIYA_NAMES: [&str; 7] =
-    ["Udveg", "Char", "Labh", "Amrit", "Kaal", "Shubh", "Rog"];
+/// North Indian Choghadiya cycle names, in hosted `_north_choghadiya`
+/// sequence order (`seq = ["Amrit", "Kaal", "Shubh", "Rog", "Char",
+/// "Udveg", "Labh"]`).
+pub const NORTH_CHOGHADIYA_NAMES: [&str; 7] = [
+    "Amrit", "Kaal", "Shubh", "Rog", "Char", "Udveg", "Labh",
+];
 
-/// One North Indian Choghadiya segment: standard cycle name plus
-/// `(start, end)` UT JD span. Field shape mirrors the service's
-/// `choghadiya` day/night entries (`{name, start, end}`; no quality
-/// field in the North convention).
+/// Hosted `_north_choghadiya` weekday start offsets, Sunday..Saturday
+/// (`day_start = {0:4, 1:0, 2:1, 3:2, 4:3, 5:4, 6:5}`).
+const NORTH_CHOGHADIYA_DAY_START: [usize; 7] = [4, 0, 1, 2, 3, 4, 5];
+
+/// Hosted `_north_choghadiya` night start offsets, Sunday..Saturday
+/// (`night_start = {0:0, 1:1, 2:2, 3:3, 4:4, 5:5, 6:6}`).
+const NORTH_CHOGHADIYA_NIGHT_START: [usize; 7] = [0, 1, 2, 3, 4, 5, 6];
+
+/// One North Indian Choghadiya segment: cycle name plus `(start, end)`
+/// UT JD span. Field shape mirrors the service's `choghadiya` day/night
+/// entries (`{name, start, end}`; no quality field in the North
+/// convention).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct NorthChoghadiyaSegment {
     pub name: &'static str,
@@ -3221,11 +3326,9 @@ pub struct NorthChoghadiyaSegment {
 }
 
 /// North Indian Choghadiya for one day: 8 day segments
-/// (sunrise->sunset) and 8 night segments (sunset->next sunrise),
-/// using the classical Gauri day/night tables (standard sequences).
-/// The `{"day": …, "night": …}` shape mirrors
-/// `service.panchanga_at`'s `choghadiya` block; the sequence is the
-/// standard one, not the Python service's former inline night rotation.
+/// (sunrise->sunset) and 8 night segments (sunset->next sunrise).
+/// The `{"day": ..., "night": ...}` shape mirrors
+/// `service.panchanga_at`'s `choghadiya` block.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NorthChoghadiya {
     pub day: Vec<NorthChoghadiyaSegment>,
@@ -3234,7 +3337,9 @@ pub struct NorthChoghadiya {
 
 /// North Indian Choghadiya windows for the day with the given
 /// sunrise/sunset/next-sunrise (UT JDs) and vaara (0 = Sunday).
-/// Uses the classical Gauri day/night tables.
+/// Mirrors hosted `app.service._north_choghadiya` exactly: 8 segments
+/// per half cycling `NORTH_CHOGHADIYA_NAMES` from the weekday start
+/// offset.
 pub fn north_choghadiya_windows(
     sunrise_jd_ut: f64,
     sunset_jd_ut: f64,
@@ -3244,12 +3349,14 @@ pub fn north_choghadiya_windows(
     let day_dur = sunset_jd_ut - sunrise_jd_ut;
     let night_dur = next_sunrise_jd_ut - sunset_jd_ut;
     let v = (vaara % 7) as usize;
+    let day_start = NORTH_CHOGHADIYA_DAY_START[v];
+    let night_start = NORTH_CHOGHADIYA_NIGHT_START[v];
     NorthChoghadiya {
         day: (0..8)
             .map(|i| {
                 let (s, e) = segment_window(sunrise_jd_ut, day_dur, i, 8);
                 NorthChoghadiyaSegment {
-                    name: NORTH_CHOGHADIYA_NAMES[GAURI_CHOGHADIYA_DAY_TABLE[v][i] as usize],
+                    name: NORTH_CHOGHADIYA_NAMES[(day_start + i) % 7],
                     start_jd_ut: s,
                     end_jd_ut: e,
                 }
@@ -3259,7 +3366,7 @@ pub fn north_choghadiya_windows(
             .map(|i| {
                 let (s, e) = segment_window(sunset_jd_ut, night_dur, i, 8);
                 NorthChoghadiyaSegment {
-                    name: NORTH_CHOGHADIYA_NAMES[GAURI_CHOGHADIYA_NIGHT_TABLE[v][i] as usize],
+                    name: NORTH_CHOGHADIYA_NAMES[(night_start + i) % 7],
                     start_jd_ut: s,
                     end_jd_ut: e,
                 }
@@ -3285,8 +3392,8 @@ pub struct NorthChoghadiyaCurrent {
     pub end_jd_ut: Option<f64>,
 }
 
-/// Current North Choghadiya segment at `jd_ut`, using the same standard
-/// day/night tables as [`north_choghadiya_windows`].
+/// Current North Choghadiya segment at `jd_ut`, using the same hosted
+/// day/night start offsets as [`north_choghadiya_windows`].
 pub fn north_choghadiya_current_at(
     jd_ut: f64,
     sunrise_jd_ut: f64,
@@ -3306,7 +3413,7 @@ pub fn north_choghadiya_current_at(
             0
         }
         .clamp(0, 7) as usize;
-        let name = NORTH_CHOGHADIYA_NAMES[GAURI_CHOGHADIYA_DAY_TABLE[v][idx] as usize];
+        let name = NORTH_CHOGHADIYA_NAMES[(NORTH_CHOGHADIYA_DAY_START[v] + idx) % 7];
         return NorthChoghadiyaCurrent {
             is_day: true,
             name,
@@ -3321,7 +3428,7 @@ pub fn north_choghadiya_current_at(
             0
         }
         .clamp(0, 7) as usize;
-        let name = NORTH_CHOGHADIYA_NAMES[GAURI_CHOGHADIYA_NIGHT_TABLE[v][idx] as usize];
+        let name = NORTH_CHOGHADIYA_NAMES[(NORTH_CHOGHADIYA_NIGHT_START[v] + idx) % 7];
         return NorthChoghadiyaCurrent {
             is_day: false,
             name,
@@ -3340,7 +3447,7 @@ pub fn north_choghadiya_current_at(
     let pv = (prev_vaara % 7) as usize;
     NorthChoghadiyaCurrent {
         is_day: false,
-        name: NORTH_CHOGHADIYA_NAMES[GAURI_CHOGHADIYA_NIGHT_TABLE[pv][idx] as usize],
+        name: NORTH_CHOGHADIYA_NAMES[(NORTH_CHOGHADIYA_NIGHT_START[pv] + idx) % 7],
         start_jd_ut: None,
         end_jd_ut: None,
     }
@@ -3439,6 +3546,7 @@ fn panchanga_extended_inner<E: Ephemeris>(
         MOONRISE_ALTITUDE_DEG,
         mode,
         elevation_m,
+        rise_mode,
     ) {
         Ok(jd) => (jd, None),
         Err(e) => (f64::NAN, Some(e)),
@@ -3453,6 +3561,7 @@ fn panchanga_extended_inner<E: Ephemeris>(
         MOONRISE_ALTITUDE_DEG,
         mode,
         elevation_m,
+        rise_mode,
     ) {
         Ok(jd) => (jd, None),
         Err(e) => (f64::NAN, Some(e)),
@@ -3668,7 +3777,7 @@ pub fn panchanga_extended_at<E: Ephemeris>(
         lat_deg,
         lon_geo_deg,
         tz_hours,
-        AyanamsaMode::Lahiri,
+        AyanamsaMode::Backend,
         RiseSetMode::Hindu,
         0.0,
     )
@@ -3692,7 +3801,7 @@ pub fn panchanga_extended_at_with_mode<E: Ephemeris>(
         lat_deg,
         lon_geo_deg,
         tz_hours,
-        AyanamsaMode::Lahiri,
+        AyanamsaMode::Backend,
         rise_mode,
         0.0,
     )
@@ -3743,7 +3852,7 @@ pub fn panchanga_extended_at_with_elevation<E: Ephemeris>(
         lat_deg,
         lon_geo_deg,
         tz_hours,
-        AyanamsaMode::Lahiri,
+        AyanamsaMode::Backend,
         RiseSetMode::Hindu,
         elevation_m,
     )
@@ -4619,11 +4728,11 @@ mod tests {
         assert_eq!(ext.north_choghadiya.day.len(), 8);
         assert_eq!(ext.north_choghadiya.night.len(), 8);
         assert_eq!(ext.north_choghadiya.day[0].name, "Amrit");
-        assert_eq!(ext.north_choghadiya.night[0].name, "Char");
+        assert_eq!(ext.north_choghadiya.night[0].name, "Kaal");
         assert!(ext.choghadiya_error.is_none());
         let cur = ext.north_choghadiya_current.expect("current segment");
         assert!(cur.is_day);
-        assert_eq!(cur.name, "Udveg");
+        assert_eq!(cur.name, "Char");
         assert_close(
             cur.start_jd_ut.unwrap(),
             ext.north_choghadiya.day[4].start_jd_ut,
@@ -4983,48 +5092,48 @@ mod tests {
         let sr = 1000.0;
         let ss = sr + 10.0 / 24.0;
         let nsr = ss + 14.0 / 24.0;
-        // Monday (vaara 1): standard North day starts Amrit and the
-        // standard night starts Char (the Gauri night table).
+        // Monday (vaara 1): hosted `_north_choghadiya` day starts Amrit
+        // and night starts Kaal (day_start=0, night_start=1).
         let nc = north_choghadiya_windows(sr, ss, nsr, 1);
         let day_names: Vec<&str> = nc.day.iter().map(|s| s.name).collect();
         let night_names: Vec<&str> = nc.night.iter().map(|s| s.name).collect();
         assert_eq!(
             day_names,
-            ["Amrit", "Kaal", "Shubh", "Rog", "Udveg", "Char", "Labh", "Amrit"]
+            ["Amrit", "Kaal", "Shubh", "Rog", "Char", "Udveg", "Labh", "Amrit"]
         );
         assert_eq!(
             night_names,
-            ["Char", "Rog", "Kaal", "Labh", "Udveg", "Shubh", "Amrit", "Char"]
+            ["Kaal", "Shubh", "Rog", "Char", "Udveg", "Labh", "Amrit", "Kaal"]
         );
         assert_close(nc.day[0].start_jd_ut, sr, 1e-12);
         assert_close(nc.day[7].end_jd_ut, ss, 1e-12);
         assert_close(nc.night[0].start_jd_ut, ss, 1e-12);
         assert_close(nc.night[7].end_jd_ut, nsr, 1e-12);
-        // Sunday (vaara 0): standard day starts Udveg; night starts Shubh.
+        // Sunday (vaara 0): hosted day_start=4 -> Char; night_start=0 -> Amrit.
         let nc0 = north_choghadiya_windows(sr, ss, nsr, 0);
-        assert_eq!(nc0.day[0].name, "Udveg");
-        assert_eq!(nc0.day[1].name, "Char");
+        assert_eq!(nc0.day[0].name, "Char");
+        assert_eq!(nc0.day[1].name, "Udveg");
         assert_eq!(nc0.day[2].name, "Labh");
         assert_eq!(nc0.day[3].name, "Amrit");
-        assert_eq!(nc0.night[0].name, "Shubh");
-        // Current, midday segment 4 (Udveg on Monday).
+        assert_eq!(nc0.night[0].name, "Amrit");
+        // Current, midday segment 4 (Char on Monday).
         let jd_mid = sr + (ss - sr) * 4.5 / 8.0;
         let cur = north_choghadiya_current_at(jd_mid, sr, ss, nsr, sr - 12.0 / 24.0, 1, 0);
         assert!(cur.is_day);
-        assert_eq!(cur.name, "Udveg");
+        assert_eq!(cur.name, "Char");
         assert_close(cur.start_jd_ut.unwrap(), sr + (ss - sr) * 4.0 / 8.0, 1e-12);
         assert_close(cur.end_jd_ut.unwrap(), sr + (ss - sr) * 5.0 / 8.0, 1e-12);
-        // Current, night segment 0 (Char on Monday).
+        // Current, night segment 0 (Kaal on Monday).
         let jd_night = ss + (nsr - ss) * 0.5 / 8.0;
         let cur = north_choghadiya_current_at(jd_night, sr, ss, nsr, sr - 12.0 / 24.0, 1, 0);
         assert!(!cur.is_day);
-        assert_eq!(cur.name, "Char");
+        assert_eq!(cur.name, "Kaal");
         assert!(cur.start_jd_ut.is_some());
         // Current, before sunrise: previous night (Sunday night table,
-        // last segment -> Shubh), name only.
+        // last segment -> Amrit), name only.
         let cur = north_choghadiya_current_at(sr - 1.0 / 24.0, sr, ss, nsr, sr - 12.0 / 24.0, 1, 0);
         assert!(!cur.is_day);
-        assert_eq!(cur.name, "Shubh");
+        assert_eq!(cur.name, "Amrit");
         assert_eq!(cur.start_jd_ut, None);
         assert_eq!(cur.end_jd_ut, None);
     }
@@ -5457,34 +5566,37 @@ mod tests {
 
     #[test]
     fn vedic_clock_splits_day_and_night_like_the_hosted_service() {
-        // Synthetic local day: 0.45 day length, 0.55 night length.
-        let sunrise = 1000.0;
-        let sunset = 1000.45;
-        let next_sunrise = 1001.0;
+        // Synthetic local date with midnight 999.5, sunrise 07:00, sunset
+        // 19:00 (12h day), next sunrise 07:00 (12h night): equal-day/night
+        // ghatis are 2.5 ghatis per hour (PyJHora default vedic_time).
+        let midnight = 999.5;
+        let sunrise = midnight + 7.0 / 24.0;
+        let sunset = midnight + 19.0 / 24.0;
+        let next_sunrise = sunrise + 1.0;
 
-        // 0.25 day after sunrise = 15 ghatis; day prahar 3, muhurta 9.
+        // sunrise + 6h = 13:00: 15 ghatis; day prahar 3, muhurta 8.
         let day = vedic_time_at(sunrise + 0.25, sunrise, sunset, next_sunrise).unwrap();
-        assert_eq!(day.ghati, 15);
+        assert_eq!((day.ghati, day.vighati, day.vipal), (15, 0, 0));
         assert_eq!(day.prahar_num, 3);
-        assert_eq!(day.muhurta_num, 9);
-        assert_eq!(day.prahar_name, "Aparahna Prahar (Afternoon)");
-        assert_eq!(day.muhurta_name, "Sutamukhi");
+        assert_eq!(day.muhurta_num, 8);
+        assert_eq!(day.prahar_name, "aparanha");
+        assert_eq!(day.muhurta_name, "vidhi");
 
-        // Before sunrise: elapsed from the previous sunrise estimate
-        // (54 ghatis), night prahar 8, night muhurta 28.
+        // 2.376h before sunrise: night elapsed from previous sunset
+        // (19:00 yesterday -> 7:00 = 12h): 54 ghatis, prahar 8, muhurta 28.
         let pre = vedic_time_at(sunrise - 0.099, sunrise, sunset, next_sunrise).unwrap();
         assert_eq!(pre.ghati, 54);
         assert_eq!(pre.prahar_num, 8);
         assert_eq!(pre.muhurta_num, 28);
-        assert_eq!(pre.prahar_name, "Usha Prahar (Pre-dawn / Brahma)");
-        assert_eq!(pre.muhurta_name, "Dyumani");
+        assert_eq!(pre.prahar_name, "ushaa");
+        assert_eq!(pre.muhurta_name, "dhyumadadhyuthi");
 
-        // After sunset (0.05 day = 72 min into a 53-min night muhurta):
-        // night prahar 5, second night muhurta (17).
-        let night = vedic_time_at(sunset + 0.05, sunrise, sunset, next_sunrise).unwrap();
+        // 0.96h after sunset: 32.4 ghatis, night prahar 5, muhurta 17.
+        let night = vedic_time_at(sunset + 0.04, sunrise, sunset, next_sunrise).unwrap();
+        assert_eq!(night.ghati, 32);
         assert_eq!(night.prahar_num, 5);
         assert_eq!(night.muhurta_num, 17);
-        assert_eq!(night.muhurta_name, "Ajapada");
+        assert_eq!(night.muhurta_name, "ajapaadha");
 
         assert!(vedic_time_at(sunrise, sunrise, sunset, f64::NAN).is_none());
     }

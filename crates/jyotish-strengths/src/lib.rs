@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#![allow(clippy::needless_range_loop)]
 //! Strengths: shadbala (sixfold strength), pancha/dwadhasa vargeeya bala,
 //! harsha bala, bhava bala / bhava drishti bala and the planet-aspect
 //! relationship table.
@@ -21,10 +22,10 @@
 //!   `_kendra_bala` (283) + `_dreshkon_bala` (294).
 //! * `_kaala_bala` (643) = `_nathonnath_bala` (479) + `_paksha_bala` (490)
 //!   + `_tribhaga_bala` (504) + `_abdadhipathi` (545) + `_masadhipathi`
-//!   (559) + `_vaaradhipathi` (574) + `_hora_bala` (595) +
-//!   `_ayana_bala` (607) + `_yuddha_bala` (615). (The simpler
-//!   `_abda_bala`/`_masa_bala`/`_vaara_bala` helpers are commented out in
-//!   `_kaala_bala` and are not on the shad-bala path.)
+//!     (559) + `_vaaradhipathi` (574) + `_hora_bala` (595) +
+//!     `_ayana_bala` (607) + `_yuddha_bala` (615). (The simpler
+//!     `_abda_bala`/`_masa_bala`/`_vaara_bala` helpers are commented out in
+//!     `_kaala_bala` and are not on the shad-bala path.)
 //! * `_dig_bala` (419, default `method=1`) -> [`dig_bala`] with
 //!   `method=1`; `method=2` is `_dig_bala_another` (430).
 //! * `_cheshta_bala_new` (1169, `use_epoch_table=True` as called by
@@ -425,23 +426,16 @@ const UJJAIN_ROW_LEN: [usize; 7] = [4, 4, 4, 5, 5, 5, 5];
 // Small helpers
 // ---------------------------------------------------------------------
 
-/// Python-style `round(x, ndigits)` (round-half-even on the scaled
-/// value). Mirrors the oracle's many `round(..., 2)` calls.
+/// Python-style `round(x, ndigits)`. Rust's fixed-precision decimal
+/// formatting uses the same correctly-rounded decimal conversion as
+/// Python, avoiding binary scaling mismatches such as `9.945 -> 9.94`
+/// or `-4.575000000000001 -> -4.57`.
 fn py_round(x: f64, ndigits: i32) -> f64 {
-    let factor = 10f64.powi(ndigits);
-    let y = x * factor;
-    let fl = y.floor();
-    let diff = y - fl;
-    let r = if diff < 0.5 {
-        fl
-    } else if diff > 0.5 {
-        fl + 1.0
-    } else if fl.rem_euclid(2.0) == 0.0 {
-        fl
-    } else {
-        fl + 1.0
-    };
-    r / factor
+    if !x.is_finite() {
+        return x;
+    }
+    let nd = ndigits.max(0) as usize;
+    format!("{:.*}", nd, x).parse::<f64>().unwrap_or(x)
 }
 
 fn py_round2(x: f64) -> f64 {
@@ -607,6 +601,9 @@ struct Ctx {
     lon_deg: f64,
     lagna_deg: f64,
     lons: [f64; 9],
+    /// Exact backend ayanamsa (degrees) at `jd_ut`, or the documented
+    /// linear-Lahiri fallback for backends that do not expose one.
+    ayanamsa: f64,
 }
 
 impl Ctx {
@@ -632,6 +629,9 @@ impl Ctx {
             validate_finite("ephemeris longitude", lon)?;
             *slot = norm360(lon);
         }
+        let ayanamsa = eph
+            .ayanamsa_deg(jd_ut)
+            .unwrap_or_else(|| lahiri_ayanamsa_deg(jd_ut));
         Ok(Ctx {
             jd_ut,
             jd_local: local_jd_of_ut(jd_ut, tz_hours),
@@ -640,6 +640,7 @@ impl Ctx {
             lon_deg,
             lagna_deg: norm360(lagna_deg),
             lons,
+            ayanamsa,
         })
     }
 
@@ -668,6 +669,28 @@ impl Ctx {
         ChartPos {
             signs,
             lagna_sign: ls,
+        }
+    }
+
+    /// Traditional Parasara Le/Cn hora signs (method 2). Used by
+    /// `_sapthavargaja_bala` (`hora_chart(chart_method=2)`); core
+    /// `varga_sign(lon, 2)` is the JHora/PyJHora default method 1
+    /// (`D-2 (US)`, parivritti-even-reverse).
+    fn traditional_d2_chart(&self) -> ChartPos {
+        let sign_of = |lon: f64| -> usize {
+            let (rasi, deg) = sign_of_longitude(lon);
+            let odd = rasi.is_multiple_of(2);
+            let seg = if deg < 15.0 { 0 } else { 1 };
+            let sun_hora = (odd && seg == 0) || (!odd && seg == 1);
+            if sun_hora { 4 } else { 3 }
+        };
+        let mut signs = [0usize; 9];
+        for p in 0..9 {
+            signs[p] = sign_of(self.lons[p]);
+        }
+        ChartPos {
+            signs,
+            lagna_sign: sign_of(self.lagna_deg),
         }
     }
 
@@ -753,10 +776,12 @@ fn lam_from_ra(ra_rad: f64, eps: f64) -> f64 {
 }
 
 /// Placidus cusps (sidereal longitudes, houses 1..=12) anchored on
-/// `lagna_deg`, converting through the linear Lahiri ayanamsa at
-/// `jd_ut`. Falls back to equal-house cusps from the lagna when the
-/// Placidus geometry is undefined (polar day/night latitudes).
-fn bhaava_madhya_kp(jd_ut: f64, lat_deg: f64, lagna_deg: f64) -> [f64; 12] {
+/// `lagna_deg`, converting through the profile's exact ayanamsa at
+/// `jd_ut` (provided by the ephemeris backend). Falls back to equal-house
+/// cusps from the lagna when the Placidus geometry is undefined
+/// (polar day/night latitudes).
+fn bhaava_madhya_kp(jd_ut: f64, lat_deg: f64, lagna_deg: f64, ayanamsa: f64) -> [f64; 12] {
+    let _ = jd_ut;
     let lagna = norm360(lagna_deg);
     let equal = |lagna: f64| -> [f64; 12] {
         let mut c = [0.0; 12];
@@ -765,13 +790,13 @@ fn bhaava_madhya_kp(jd_ut: f64, lat_deg: f64, lagna_deg: f64) -> [f64; 12] {
         }
         c
     };
-    let ayan = lahiri_ayanamsa_deg(jd_ut);
+    let ayan = ayanamsa;
     let eps = OBLIQUITY_DEG.to_radians();
     let phi = lat_deg.to_radians();
     let asc_trop = norm360(lagna + ayan);
     let (ra_asc, dec_asc) = ecliptic_ra_dec(asc_trop.to_radians(), eps);
     let arg = -phi.tan() * dec_asc.tan();
-    if !arg.is_finite() || arg < -1.0 || arg > 1.0 {
+    if !arg.is_finite() || !(-1.0..=1.0).contains(&arg) {
         return equal(lagna);
     }
     let dsa_asc = arg.acos();
@@ -791,7 +816,13 @@ fn bhaava_madhya_kp(jd_ut: f64, lat_deg: f64, lagna_deg: f64) -> [f64; 12] {
         let hi0 = (start_deg + delta_deg).to_radians();
         let g = |lam: f64| -> f64 {
             let (ra, dec) = ecliptic_ra_dec(lam, eps);
-            let rel = (ra - theta).rem_euclid(2.0 * std::f64::consts::PI);
+            let mut rel = (ra - theta).rem_euclid(2.0 * std::f64::consts::PI);
+            // At the bracket start `ra - theta` can be a hair negative
+            // due to rounding; rem_euclid then yields 2*pi - eps and the
+            // sign test rejects the valid bracket. Map that wrap to 0.
+            if rel > 2.0 * std::f64::consts::PI - 1e-9 {
+                rel = 0.0;
+            }
             let a = (-phi.tan() * dec.tan()).clamp(-1.0, 1.0);
             let dsa = a.acos();
             let nsa = std::f64::consts::PI - dsa;
@@ -1043,8 +1074,6 @@ fn compound_relationships(ctx: &Ctx) -> [[i32; 9]; 9] {
                 3
             } else if NEUTRAL_PLANETS[p].contains(&q) && te[p][q] {
                 1
-            } else if ENEMY_PLANETS[p].contains(&q) && te[p][q] {
-                0
             } else {
                 0
             };
@@ -1088,7 +1117,11 @@ fn sapthavargaja_bala(ctx: &Ctx) -> [f64; 7] {
     let cr = compound_relationships(ctx);
     let mut sum = [0.0f64; 7];
     for &dcf in &SAPTHAVARGAJA_FACTORS {
-        let chart = ctx.varga_chart(dcf);
+        let chart = if dcf == 2 {
+            ctx.traditional_d2_chart()
+        } else {
+            ctx.varga_chart(dcf)
+        };
         for p in 0..7 {
             let h = chart.signs[p];
             let v = if h == MOOLA_TRKONA[p] && dcf == 1 {
@@ -1204,7 +1237,7 @@ pub fn sthana_bala<E: Ephemeris>(eph: &E, jd_ut: f64, lagna_deg: f64) -> Result<
 // ---------------------------------------------------------------------
 
 fn dig_bala_ctx(ctx: &Ctx, method: u32) -> [f64; 7] {
-    let bm = bhaava_madhya_kp(ctx.jd_ut, ctx.lat_deg, ctx.lagna_deg);
+    let bm = bhaava_madhya_kp(ctx.jd_ut, ctx.lat_deg, ctx.lagna_deg, ctx.ayanamsa);
     let mut dbp = [0.0f64; 7];
     if method == 2 {
         // Maximum-strength cusps per planet (strength.py:443-451).
@@ -1378,7 +1411,7 @@ fn inverse_lagrange(x: &[f64], y: &[f64], ya: f64) -> f64 {
 
 /// Classical (`declination_of_planets`) declinations, Sun..Saturn.
 fn classical_declinations(ctx: &Ctx) -> [f64; 7] {
-    let ayanamsa = lahiri_ayanamsa_deg(ctx.jd_ut);
+    let ayanamsa = ctx.ayanamsa;
     let mut bhujas = [0.0f64; 7];
     let mut sign = [1.0f64; 7];
     for p in 0..7 {
@@ -1648,46 +1681,46 @@ pub fn naisargika_bala() -> [f64; 7] {
 /// for directed angle `a` (degrees) from the aspecting planet.
 /// `aspecting` is the oracle's p1 argument.
 fn drik_bala_calc_1(a: f64, aspecting: usize) -> f64 {
-    let v = if a >= 0.0 && a < 30.0 {
+
+    if (0.0..30.0).contains(&a) {
         0.0
-    } else if a >= 30.0 && a < 60.0 {
+    } else if (30.0..60.0).contains(&a) {
         0.5 * (a - 30.0)
-    } else if a >= 60.0 && a < 90.0 {
+    } else if (60.0..90.0).contains(&a) {
         let mut v = (a - 60.0) + 15.0;
         if aspecting == SATURN {
             v += 45.0;
         }
         v
-    } else if a >= 90.0 && a < 120.0 {
+    } else if (90.0..120.0).contains(&a) {
         let mut v = 0.5 * (120.0 - a) + 30.0;
         if aspecting == MARS {
             v += 15.0;
         }
         v
-    } else if a >= 120.0 && a < 150.0 {
+    } else if (120.0..150.0).contains(&a) {
         let mut v = 150.0 - a;
         if aspecting == JUPITER {
             v += 30.0;
         }
         v
-    } else if a >= 150.0 && a < 180.0 {
+    } else if (150.0..180.0).contains(&a) {
         2.0 * (a - 150.0)
-    } else if a >= 180.0 && a < 300.0 {
+    } else if (180.0..300.0).contains(&a) {
         let mut v = 0.5 * (300.0 - a);
-        if aspecting == MARS && a >= 210.0 && a < 240.0 {
+        if aspecting == MARS && (210.0..240.0).contains(&a) {
             v += 15.0;
         }
-        if aspecting == JUPITER && a >= 240.0 && a < 270.0 {
+        if aspecting == JUPITER && (240.0..270.0).contains(&a) {
             v += 30.0;
         }
-        if aspecting == SATURN && a >= 270.0 && a < 300.0 {
+        if aspecting == SATURN && (270.0..300.0).contains(&a) {
             v += 45.0;
         }
         v
     } else {
         0.0
-    };
-    v
+    }
 }
 
 fn drik_bala_ctx(ctx: &Ctx) -> [f64; 7] {
@@ -2409,14 +2442,14 @@ pub fn harsha_bala<E: Ephemeris>(
         if HOUSE_STRENGTHS[p][h_p] > FRIEND || HOUSE_LORDS_DICT[p].contains(&h_p) {
             score += 5;
         }
-        if FEMININE_PLANETS.contains(&p) && HARSHA_FEMININE_HOUSES.contains(&h_f_a) {
-            score += 5;
-        } else if MASCULINE_PLANETS.contains(&p) && HARSHA_MASCULINE_HOUSES.contains(&h_f_a) {
+        if (FEMININE_PLANETS.contains(&p) && HARSHA_FEMININE_HOUSES.contains(&h_f_a))
+            || (MASCULINE_PLANETS.contains(&p) && HARSHA_MASCULINE_HOUSES.contains(&h_f_a))
+        {
             score += 5;
         }
-        if daytime && MASCULINE_PLANETS.contains(&p) {
-            score += 5;
-        } else if !daytime && FEMININE_PLANETS.contains(&p) {
+        if (daytime && MASCULINE_PLANETS.contains(&p))
+            || (!daytime && FEMININE_PLANETS.contains(&p))
+        {
             score += 5;
         }
         out.insert(PLANET_NAMES[p].to_string(), score);
@@ -2429,7 +2462,7 @@ pub fn harsha_bala<E: Ephemeris>(
 // ---------------------------------------------------------------------
 
 fn bhava_dig_bala(ctx: &Ctx) -> Vec<f64> {
-    let kp = bhaava_madhya_kp(ctx.jd_ut, ctx.lat_deg, ctx.lagna_deg);
+    let kp = bhaava_madhya_kp(ctx.jd_ut, ctx.lat_deg, ctx.lagna_deg, ctx.ayanamsa);
     let bm = bhaava_madhya_sripathi(kp);
     // Oracle builds a list, converts to a dict (last write wins),
     // then returns values sorted by house key.
@@ -2458,29 +2491,29 @@ fn cmpr_value(h: i64) -> f64 {
 fn bhava_drik_calc_1(a: f64, p1: usize) -> f64 {
     let mut v = if a > 0.0 && a <= 30.0 {
         0.0
-    } else if a >= 30.01 && a <= 60.0 {
+    } else if (30.01..=60.0).contains(&a) {
         0.5 * (a - 30.0)
-    } else if a >= 60.01 && a <= 90.0 {
+    } else if (60.01..=90.0).contains(&a) {
         let mut v = (a - 60.0) + 15.0;
         if p1 == 6 {
             v += 45.0;
         }
         v
-    } else if a >= 90.01 && a <= 120.0 {
+    } else if (90.01..=120.0).contains(&a) {
         let mut v = 0.5 * (120.0 - a) + 30.0;
         if p1 == MARS {
             v += 15.0;
         }
         v
-    } else if a >= 120.01 && a <= 150.0 {
+    } else if (120.01..=150.0).contains(&a) {
         let mut v = 150.0 - a;
         if p1 == JUPITER {
             v += 30.0;
         }
         v
-    } else if a >= 150.01 && a <= 180.0 {
+    } else if (150.01..=180.0).contains(&a) {
         2.0 * (a - 150.0)
-    } else if a >= 180.01 && a <= 300.0 {
+    } else if (180.01..=300.0).contains(&a) {
         let mut v = 0.5 * (300.0 - a);
         if p1 == MARS && a > 210.01 && a < 240.01 {
             v += 15.0;
@@ -2526,7 +2559,7 @@ fn bhava_drik_bala_ctx(ctx: &Ctx) -> [f64; 12] {
         // no-op on these integer offsets; mirrored as-is.
         aspects.push(houses);
     }
-    let bm = bhaava_madhya_kp(ctx.jd_ut, ctx.lat_deg, ctx.lagna_deg);
+    let bm = bhaava_madhya_kp(ctx.jd_ut, ctx.lat_deg, ctx.lagna_deg, ctx.ayanamsa);
     let mut dk = [[0.0f64; 7]; 12];
     for h in 0..12 {
         for p in 0..7 {
@@ -2762,7 +2795,7 @@ mod tests {
 
     #[test]
     fn cusps_anchored_match_lagna_and_opposite() {
-        let bm = bhaava_madhya_kp(JD_UT, LAT, LAGNA);
+        let bm = bhaava_madhya_kp(JD_UT, LAT, LAGNA, lahiri_ayanamsa_deg(JD_UT));
         assert!((bm[0] - LAGNA).abs() < 1e-9);
         assert!((bm[6] - norm360(LAGNA + 180.0)).abs() < 1e-9);
         assert!((bm[9] - 259.0581).abs() < 0.01, "MC sidereal {}", bm[9]);

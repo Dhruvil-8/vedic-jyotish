@@ -159,6 +159,35 @@ pub trait Ephemeris {
         None
     }
 
+    /// Optional apparent rise/set for any supported body (0=Sun, 1=Moon,
+    /// ...). `None` means the backend cannot provide it; the Sun-only
+    /// [`Self::rise_set_apparent`] remains for backward compatibility.
+    fn rise_set_apparent_body(
+        &self,
+        _jd_ut_seed: f64,
+        _body: u8,
+        _rising: bool,
+        _lat_deg: f64,
+        _lon_deg: f64,
+        _elevation_m: f64,
+    ) -> Option<Result<Option<f64>, String>> {
+        None
+    }
+
+    /// Optional ayanamsa value (degrees) for this backend's configured
+    /// sidereal mode at `jd_ut`; `None` means callers use their documented
+    /// fallback (the linear Lahiri approximation).
+    fn ayanamsa_deg(&self, _jd_ut: f64) -> Option<f64> {
+        None
+    }
+
+    /// Optional ayanamsa (degrees) at `jd_ut` for another sidereal mode,
+    /// used when a single request carries per-side profiles (compatibility
+    /// birth sides). `None` means the backend cannot evaluate another mode.
+    fn ayanamsa_deg_for_mode(&self, _jd_ut: f64, _mode: AyanamsaMode) -> Option<f64> {
+        None
+    }
+
     /// Optional exact rise/set with PyJHora drik's Hindu-rising flags
     /// (`SE_BIT_HINDU_RISING`), for any body the backend supports.
     /// `body` follows the engine planet convention (0=Sun, 1=Moon,
@@ -252,6 +281,23 @@ pub enum AyanamsaMode {
     SuryaSiddhanta,
     /// SS Citra (`SE_SIDM_SS_CITRA`, C value 26).
     SsCitra,
+    /// Ushashashi (`SE_SIDM_USHASHASHI`, C value 4).
+    Ushashashi,
+    /// Surya Siddhanta with mean Sun (`SE_SIDM_SURYASIDDHANTA_MSUN`, 22).
+    SuryaSiddhantaMsun,
+    /// Aryabhata (`SE_SIDM_ARYABHATA`, C value 23).
+    Aryabhata,
+    /// Aryabhata with mean Sun (`SE_SIDM_ARYABHATA_MSUN`, C value 24).
+    AryabhataMsun,
+    /// SS Revati (`SE_SIDM_SS_REVATI`, C value 25).
+    SsRevati,
+    /// True Revati (`SE_SIDM_TRUE_REVATI`, C value 28).
+    TrueRevati,
+    /// True Mula (`SE_SIDM_TRUE_MULA`, C value 35).
+    TrueMula,
+    /// Krishnamurti VP291 / PyJHora ``KP-SENTHIL``
+    /// (`SE_SIDM_KRISHNAMURTI_VP291`, C value 45).
+    KpSenthil,
 }
 
 impl AyanamsaMode {
@@ -288,6 +334,16 @@ impl AyanamsaMode {
             AyanamsaMode::SuryaSiddhanta => Some(21),
             // SE_SIDM_SS_CITRA
             AyanamsaMode::SsCitra => Some(26),
+            // Remaining PyJHora `const.available_ayanamsa_modes`
+            // Swiss constants (pyswisseph 2.10.03 / swephexp.h).
+            AyanamsaMode::Ushashashi => Some(4),
+            AyanamsaMode::SuryaSiddhantaMsun => Some(22),
+            AyanamsaMode::Aryabhata => Some(23),
+            AyanamsaMode::AryabhataMsun => Some(24),
+            AyanamsaMode::SsRevati => Some(25),
+            AyanamsaMode::TrueRevati => Some(28),
+            AyanamsaMode::TrueMula => Some(35),
+            AyanamsaMode::KpSenthil => Some(45),
         }
     }
 
@@ -980,6 +1036,101 @@ impl SwissEphemeris {
     /// The ayanamsa mode this backend applies.
     pub fn ayanamsa(&self) -> AyanamsaMode {
         self.ayanamsa
+    }
+
+    /// Ayanamsa (degrees) for this instance's configured sidereal mode at
+    /// `jd_ut`. Uses `swe_get_ayanamsa_ex_ut` with `SWIEPH | NONUT`, which
+    /// matches pyswisseph `swe.get_ayanamsa_ut(jd)` / `drik.get_ayanamsa_value`.
+    /// Tropical mode has no ayanamsa offset and returns `0.0`.
+    pub fn ayanamsa_deg(&self, jd_ut: f64) -> Result<f64, String> {
+        if !jd_ut.is_finite() {
+            return Err(format!("jd_ut must be finite, got {jd_ut}"));
+        }
+        if self.ayanamsa.is_tropical() {
+            return Ok(0.0);
+        }
+        let _guard = lock_global();
+        self.apply_locked()?;
+        let mut daya = 0.0_f64;
+        let mut serr = [0 as c_char; 256];
+        let rc = unsafe {
+            sweph_sys::swe_get_ayanamsa_ex_ut(
+                jd_ut,
+                sweph_sys::SEFLG_SWIEPH | sweph_sys::SEFLG_NONUT,
+                &mut daya,
+                serr.as_mut_ptr(),
+            )
+        };
+        if rc < 0 {
+            return Err(swiss_call_err(
+                "swe_get_ayanamsa_ex_ut",
+                rc,
+                &serr,
+                jd_ut,
+            ));
+        }
+        if !daya.is_finite() {
+            return Err(format!(
+                "Swiss Ephemeris swe_get_ayanamsa_ex_ut returned non-finite ayanamsa {daya} at jd_ut={jd_ut}"
+            ));
+        }
+        Ok(daya)
+    }
+
+    /// Ayanamsa (degrees) at `jd_ut` for `mode`, temporarily switching the
+    /// C library's sidereal mode under the global lock and restoring the
+    /// previous mode afterwards. Used for per-side compatibility profiles.
+    pub fn ayanamsa_deg_for_mode(&self, jd_ut: f64, mode: AyanamsaMode) -> Result<f64, String> {
+        if !jd_ut.is_finite() {
+            return Err(format!("jd_ut must be finite, got {jd_ut}"));
+        }
+        let _guard = lock_global();
+        self.apply_locked()?;
+        let mut applied = lock_applied();
+        let previous = applied.sid_mode;
+        let result = (|| -> Result<f64, String> {
+            let Some(sid_mode) = mode.swe_sid_mode() else {
+                return Ok(0.0);
+            };
+            if applied.sid_mode != Some(sid_mode) {
+                // SAFETY: plain-integer arguments, no pointers.
+                unsafe { sweph_sys::swe_set_sid_mode(sid_mode, 0.0, 0.0) };
+                applied.sid_mode = Some(sid_mode);
+            }
+            let mut daya = 0.0_f64;
+            let mut serr = [0 as c_char; 256];
+            let rc = unsafe {
+                sweph_sys::swe_get_ayanamsa_ex_ut(
+                    jd_ut,
+                    sweph_sys::SEFLG_SWIEPH | sweph_sys::SEFLG_NONUT,
+                    &mut daya,
+                    serr.as_mut_ptr(),
+                )
+            };
+            if rc < 0 {
+                return Err(swiss_call_err(
+                    "swe_get_ayanamsa_ex_ut",
+                    rc,
+                    &serr,
+                    jd_ut,
+                ));
+            }
+            if !daya.is_finite() {
+                return Err(format!(
+                    "Swiss Ephemeris swe_get_ayanamsa_ex_ut returned non-finite ayanamsa {daya} at jd_ut={jd_ut}"
+                ));
+            }
+            Ok(daya)
+        })();
+        // Restore the prior C-level sidereal mode (and cached applied state).
+        if applied.sid_mode != previous {
+            if let Some(prev) = previous {
+                // SAFETY: plain-integer arguments, no pointers.
+                unsafe { sweph_sys::swe_set_sid_mode(prev, 0.0, 0.0) };
+            }
+            applied.sid_mode = previous;
+        }
+        result
     }
 
     /// The lunar-node mode (Rahu/Ketu body selection) this backend
@@ -2241,6 +2392,37 @@ impl Ephemeris for SwissEphemeris {
         ))
     }
 
+    /// Exact ayanamsa via `swe_get_ayanamsa_ex_ut` under this instance's mode.
+    fn ayanamsa_deg(&self, jd_ut: f64) -> Option<f64> {
+        SwissEphemeris::ayanamsa_deg(self, jd_ut).ok()
+    }
+
+    fn ayanamsa_deg_for_mode(&self, jd_ut: f64, mode: AyanamsaMode) -> Option<f64> {
+        SwissEphemeris::ayanamsa_deg_for_mode(self, jd_ut, mode).ok()
+    }
+
+    /// Apparent rise/set for Sun/Moon/planets using `swe_rise_trans` with
+    /// `RiseSetOptions::standard()` (upper limb + refraction).
+    fn rise_set_apparent_body(
+        &self,
+        jd_ut_seed: f64,
+        body: u8,
+        rising: bool,
+        lat_deg: f64,
+        lon_deg: f64,
+        elevation_m: f64,
+    ) -> Option<Result<Option<f64>, String>> {
+        Some(self.rise_set(
+            jd_ut_seed,
+            body,
+            rising,
+            lat_deg,
+            lon_deg,
+            elevation_m,
+            RiseSetOptions::standard(),
+        ))
+    }
+
     /// Exact houses via `swe_houses_ex` under this instance's ayanamsa.
     fn houses(
         &self,
@@ -2678,6 +2860,14 @@ mod tests {
         // New modes: exact values from vendored swephexp.h.
         assert_eq!(AyanamsaMode::SuryaSiddhanta.swe_sid_mode(), Some(21));
         assert_eq!(AyanamsaMode::SsCitra.swe_sid_mode(), Some(26));
+        assert_eq!(AyanamsaMode::Ushashashi.swe_sid_mode(), Some(4));
+        assert_eq!(AyanamsaMode::SuryaSiddhantaMsun.swe_sid_mode(), Some(22));
+        assert_eq!(AyanamsaMode::Aryabhata.swe_sid_mode(), Some(23));
+        assert_eq!(AyanamsaMode::AryabhataMsun.swe_sid_mode(), Some(24));
+        assert_eq!(AyanamsaMode::SsRevati.swe_sid_mode(), Some(25));
+        assert_eq!(AyanamsaMode::TrueRevati.swe_sid_mode(), Some(28));
+        assert_eq!(AyanamsaMode::TrueMula.swe_sid_mode(), Some(35));
+        assert_eq!(AyanamsaMode::KpSenthil.swe_sid_mode(), Some(45));
         // Tropical has no C sidereal mode (SEFLG_TROPICAL is 0); the
         // header has no TRUE_LAHIRI define either, so no such variant.
         assert_eq!(AyanamsaMode::Tropical.swe_sid_mode(), None);

@@ -57,9 +57,11 @@ one object. This is the web/desktop/skill aggregate.
 
 ## Defaults
 
-- **Rise/set default: `apparent`** (upper limb + standard refraction),
-  matching the hosted HF service and ordinary almanac expectations.
-- **`hindu`** remains selectable for PyJHora/Jagannatha Hora parity.
+- **Rise/set default: `hindu`** (PyJHora/Jagannatha Hora disc-centre,
+  exact Swiss `swe_rise_trans` Hindu-rising flags), matching hosted
+  PyJHora parity.
+- **`apparent`** remains selectable for the civil/observational
+  convention (upper limb + standard refraction).
 - The selected mode drives sunrise/sunset, `vedic_time`, Choghadiya,
   Hora, muhurta windows and the muhurtha verdict.
 - Chart defaults: Lahiri / Mean node / WholeSign /

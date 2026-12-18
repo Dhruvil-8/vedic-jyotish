@@ -62,7 +62,15 @@ fn profile_schema() -> Value {
 }
 
 fn tool(name: &str, description: &str, input_schema: Value) -> Value {
-    json!({"name": name, "description": description, "inputSchema": input_schema})
+    json!({
+        "name": name,
+        "description": description,
+        "inputSchema": input_schema,
+        "annotations": {
+            "readOnlyHint": true,
+            "idempotentHint": true
+        }
+    })
 }
 
 /// Tool definitions advertised by `tools/list` (exactly the implemented set).
@@ -91,11 +99,15 @@ pub fn tool_defs() -> Value {
         ),
         tool(
             "get_varga_chart",
-            "One divisional chart (D2-D60) for the supplied birth data; division defaults to D10.",
+            "One divisional chart (D2-D150; standard D2-D60 plus D81/D108/D144/D150). Division defaults to D10. Optional method/base_rasi/count_from_end_of_sign select the same PyJHora chart_method and custom-dispatch options as charts.divisional_positions_from_rasi_positions.",
             json!({"type": "object", "properties": {
                 "birth_data": birth.clone(),
                 "profile": profile.clone(),
-                "division": {"type": "string", "default": "D10"}
+                "division": {"type": "string", "default": "D10"},
+                "method": {"type": "integer"},
+                "chart_method": {"type": "integer"},
+                "base_rasi": {"type": "integer"},
+                "count_from_end_of_sign": {"type": "boolean"}
             }, "required": ["birth_data"]})
         ),
         tool(
@@ -118,8 +130,10 @@ pub fn tool_defs() -> Value {
             json!({"type": "object", "properties": {
                 "birth_data": birth.clone(),
                 "system": {"type": "string", "default": "Vimshottari"},
-                "level": {"type": "integer", "default": 3, "minimum": 1, "maximum": 3},
+                "level": {"type": "integer", "default": 2, "minimum": 1, "maximum": 3},
                 "depth": {"type": "integer", "minimum": 1, "maximum": 6},
+                "seed_star": {"type": "integer", "minimum": 1, "maximum": 27},
+                "antardhasa_option": {"type": "integer", "minimum": 1, "maximum": 6},
                 "profile": profile.clone()
             }, "required": ["birth_data"]})
         ),
@@ -149,7 +163,7 @@ pub fn tool_defs() -> Value {
         ),
         tool(
             "evaluate_muhurtha",
-            "Electional verdict for a place-moment: score/quality, Tarabala, Chandrabala, Disha Shoola, positive/negative factors and recommendation. Optional birth Moon nakshatra/sign enable the personal limbs. rise_set_mode defaults to apparent (hosted-compatible); use hindu for JHora parity.",
+            "Electional verdict for a place-moment: score/quality, Tarabala, Chandrabala, Disha Shoola, positive/negative factors and recommendation. Optional birth Moon nakshatra/sign enable the personal limbs. rise_set_mode defaults to hindu (PyJHora/JHora parity); use apparent for civil upper-limb sunrise.",
             json!({"type": "object", "properties": {
                 "date": {"type": "string"},
                 "time": {"type": "string", "default": "12:00"},
@@ -183,7 +197,8 @@ pub fn tool_defs() -> Value {
             json!({"type": "object", "properties": {
                 "boy": {"type": "object"},
                 "girl": {"type": "object"},
-                "method": {"type": "string", "default": "North"}
+                "method": {"type": "string", "default": "North"},
+                "use_astroyogi_method": {"type": "boolean"}
             }, "required": ["boy", "girl"]})
         ),
         tool(
@@ -357,6 +372,10 @@ pub fn call_tool(cfg: &Config, name: &str, args: &Value) -> Result<Value, ApiErr
             let req = json!({
                 "birth_data": required(args, "birth_data")?,
                 "profile": arg(args, "profile").cloned().unwrap_or(Value::Null),
+                "method": arg(args, "method").cloned().unwrap_or(Value::Null),
+                "chart_method": arg(args, "chart_method").cloned().unwrap_or(Value::Null),
+                "base_rasi": arg(args, "base_rasi").cloned().unwrap_or(Value::Null),
+                "count_from_end_of_sign": arg(args, "count_from_end_of_sign").cloned().unwrap_or(Value::Null),
             });
             let division = arg(args, "division")
                 .and_then(Value::as_str)
@@ -382,8 +401,10 @@ pub fn call_tool(cfg: &Config, name: &str, args: &Value) -> Result<Value, ApiErr
                 "birth_data": required(args, "birth_data")?,
                 "profile": arg(args, "profile").cloned().unwrap_or(Value::Null),
                 "system": arg(args, "system").cloned().unwrap_or_else(|| json!("Vimshottari")),
-                "level": arg(args, "level").cloned().unwrap_or_else(|| json!(3)),
+                "level": arg(args, "level").cloned().unwrap_or_else(|| json!(2)),
                 "depth": arg(args, "depth").cloned().unwrap_or(Value::Null),
+                "seed_star": arg(args, "seed_star").cloned().unwrap_or(Value::Null),
+                "antardhasa_option": arg(args, "antardhasa_option").cloned().unwrap_or(Value::Null),
             });
             with_profile_ephemeris(cfg, args, |eph| service::dasha_periods(eph, &req))
         }
@@ -458,6 +479,7 @@ pub fn call_tool(cfg: &Config, name: &str, args: &Value) -> Result<Value, ApiErr
                 "boy": required(args, "boy")?,
                 "girl": required(args, "girl")?,
                 "method": arg(args, "method").cloned().unwrap_or_else(|| json!("North")),
+                "use_astroyogi_method": arg(args, "use_astroyogi_method").cloned().unwrap_or(Value::Null),
             });
             let eph = ephemeris_lahiri(cfg);
             service::compatibility_handler(&eph, &req)

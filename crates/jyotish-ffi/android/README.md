@@ -89,9 +89,9 @@ val eclipseJson = engine.eclipse("""
 ```
 
 Every method returns the same JSON contract as `POST /api/v1/...`.
-`panchanga` uses the observed/apparent sunrise by default (matches the
-hosted HF service) and includes the `vedic_time` block; pass
-`"rise_set_mode": "hindu"` for PyJHora/Jagannatha Hora parity. Errors
+`panchanga` defaults to the PyJHora/Jagannatha Hora Hindu-rising sunrise
+(exact Swiss `swe_rise_trans`) and includes the `vedic_time` block; pass
+`"rise_set_mode": "apparent"` for the civil upper-limb convention. Errors
 are `FfiException` with the HTTP-style status embedded in the message
 (`... (status 422)`).
 

@@ -72,7 +72,9 @@ pub use dosha::{
     DOSHA_MANGLIK_HOUSES, GANDA_MOOLA_STARS_1BASED, KALATHRA_DOSHA_HOUSES,
 };
 pub use sphuta::{
-    gulika_longitude, gulika_longitude_exact, gulika_longitude_internal, maandi_longitude_exact,
-    sphutas, sphutas_report, sphutas_report_exact, upagrahas, upagrahas_exact, BirthCtx,
-    GulikaSource, SphutaReport, SphutaValue, UpagrahaValue, GULIKA_DEPENDENT, SPHUTA_LIST,
+    drik_upagrahas_exact, gulika_longitude, gulika_longitude_exact, gulika_longitude_internal,
+    maandi_longitude_exact, solar_upagraha_longitudes, sphutas, sphutas_report,
+    sphutas_report_exact, upagraha_longitude_exact, upagrahas, upagrahas_exact, BirthCtx,
+    GulikaSource, SphutaReport, SphutaValue, UpagrahaPart, UpagrahaValue, GULIKA_DEPENDENT,
+    SPHUTA_LIST,
 };
