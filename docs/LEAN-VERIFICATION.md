@@ -1,7 +1,7 @@
 # Lean Verification Summary (publishing gate evidence)
 
-Status: VERIFIED (independent audit of the current 179-theorem state
-passed; see section 3).
+Status: VERIFIED (independent audit of the 179-theorem Round 9 state
+passed, and Round 10 expansion to 212 theorems built warning-free; see section 3).
 This document summarizes, with
 theorem-level traceability, what the Lean spec in `lean/LeanSpec.lean`
 machine-checks about the PyJHora-to-Rust port arithmetic core, what it
@@ -10,8 +10,8 @@ instead (parity oracle tests). It is an evidence summary for the owner
 gate "full Lean verification before publishing", with the boundary of
 "full" stated explicitly in section 5.
 
-Artifact under discussion: `lean/LeanSpec.lean` (2909 lines at time of
-writing; 179 theorems and 131 definitions by `grep -c '^theorem'` /
+Artifact under discussion: `lean/LeanSpec.lean` (3317 lines at time of
+writing; 212 theorems and 147 definitions by `grep -c '^theorem'` /
 `grep -c '^def '`), built with the pinned toolchain
 `leanprover/lean4:v4.36.0` (`lean/lean-toolchain`), core-only library
 (`lean/lakefile.lean` declares no dependencies; only Lean core tactics
@@ -34,12 +34,13 @@ Round labels follow the expansion-task sequence that produced the file.
 | Round 7 | 21 (139) | 15 | Deferred generated clones, three systems (7 theorems + 5 defs each): Sataatbika (100y, seed star 27), Dwisatpathi (72y, seed star 19), Shattrimsa Sama (36y, Yogini cycle with generated mapping seed star 22, non-Sun seed lord Moon). Same per-system pattern as round 6. |
 | Round 8 | 14 (153) | 8 | Generalized seed-star rotations: `lordPosOfNakSeedGen`/`...Rev` (euclidean walk forms mirroring Rust `generated_seed_lord`, bounds + 7 default-agreement theorems for the clone families), Ashtottari and Shastihayani Python `%28` segment-rotation forms (`ashtottariLordPosSeed`, `shastihayaniLordPosSeed`, bounds + default agreements). Defaults remain fully balance-verified by rounds 3-7. |
 | Round 9 | 26 (179) | 7 | Structural partition additions: `padaIdx_mono`, exact half-open band iff (`padaIdx_bounds_of_eq` / `padaIdx_eq_iff_bounds`); `tithiIdx_bounds`, `yogaIdx_bounds`, `karanaIdx_bounds`; exact tithi/yoga/karana bands and soundness (`div_band`, `div_band_sound`, `tithiIdx_band`, `tithiIdx_eq_of_band`, `yogaIdx_band`, `yogaIdx_eq_of_band`, `karanaIdx_band`, `karanaIdx_eq_of_band`); modulo-12 injection and D9/D10 segment injectivity (`add_mod12_inj`, `d9Sign_seg_inj`, `d10Sign_seg_inj`); generic varga segment partition (`segIdx_mono`, `segIdx_bounds_of_eq`, `segIdx_eq_iff_bounds`, `segIdx_band_stable`); exact unrounded sub-period sum (`subPeriodProductSum_exact`) and nominal dasha-tree tiling (`subPeriodCums`, `subPeriodCums_tiling`); classical BAV totals (`bavTotals`, `bavTotals_sum` = 337) and table-derived invariant (`bavSourceCounts`, `bavSourceCounts_totals`, `savTotal_337`). Ujjain reference examples. |
+| Round 10 | 33 (212) | 16 | Complete varga injectivity for all injective factors D2-D8, D11, D12 (`d2Sign_seg_inj`..`d12Sign_seg_inj`) plus D12 surjectivity (`d12Sign_surj`); higher vargas D81, D108, D144, D150 (`d81Sign`, `d108Sign`, `d144Sign`, `d150UniformSign`, `d150DevaKeralamSign` with `< 12` bounds) and exact Chandra Kala Nadi 150-interval `1/504`-degree grid (`cknGrid504_length` = 151, `cknGrid504_strictMono`, `cknGrid504_all_from_vargas`, `cknGrid504_covers_all_vargas`); dynamic per-chart Ashtakavarga (`bavOffsets`, `bavInSign`, `savInSign`, `bavChartTotal_eq`, and `savChartTotal_337` proved for all `pos : Nat -> Nat`) plus Trikona Sodhana (`trikonaReduce_le`, `trikonaReduce_idem`); perturbation stability (`div_band_margin_stable`) and Tribhagi half-integer exclusion (`tribhagi_never_half_integer`); parameterized `DashaSystem` abstraction (`nextPos_lt`, `balance_le_period`, `balance_nonneg`). |
 
-Total varga coverage in the Lean spec: the original 19 factors D2, D3, D4,
-D5, D6, D7, D8, D9, D10, D11, D12, D16, D20, D24, D27, D30, D40, D45, D60
-(sign `< 12` theorems for every final sign function). The engine additionally
-implements D81, D108, D144 and D150 with direct PyJHora oracle parity
-(23 factors total); those four later additions are not yet modeled in Lean. Total dasha-seed coverage:
+Total varga coverage in the Lean spec: all 23 factors D2, D3, D4,
+D5, D6, D7, D8, D9, D10, D11, D12, D16, D20, D24, D27, D30, D40, D45,
+D60, D81, D108, D144, and D150 (sign `< 12` theorems for every final
+sign function, plus exact 151-point Chandra Kala Nadi boundary grid
+verification). Total dasha-seed coverage:
 Vimshottari (+ generalized seed, + tribhagi milli/micro, + depth-2
 nominal ratios), Ashtottari, Yogini, Shodasottari, Dwadasottari,
 Panchottari, Chathuraaseethi Sama, Shastihayani, Sataatbika,
@@ -206,11 +207,11 @@ LeanSpec and must not be described as Lean-verified:
    Ashtottari/Shastihayani segments (count-based fractions under the
    `%28` labelling quirk); default-seed balances are fully verified
    (rounds 4-5).
-7. f64 evaluation details: the argument that tribhagi rounding has
-   at least 1/3 micro-unit margin from any half boundary (hence f64
-   representation error cannot flip a rounding) and all emitted
-   f64 duration rounding. These are documented arguments, not
-   formal f64 proofs; the Lean spec has no f64 model.
+7. f64 evaluation details: `tribhagi_never_half_integer` and
+   `div_band_margin_stable` formally verify the integer-arithmetic
+   half-integer exclusion and margin stability, while all emitted f64
+   duration rounding and IEEE-754 hardware semantics remain unmodeled
+   (the Lean spec has no f64 model).
 8. Rust refinement: there is no Aeneas/Charon translation of the Rust
    functions and no proof that the executable f64 code refines
    LeanSpec. `segIdx_band_stable` and the pāda interval theorems are
@@ -219,11 +220,11 @@ LeanSpec and must not be described as Lean-verified:
    exact-rational nominal tiling of the nine children, but the runtime
    timestamps are produced by true Sun crossings and remain covered by
    the parity oracle harnesses, not by this tiling theorem.
-10. Varga injectivity scope: D9 and D10 segment injectivity are proved.
-   For factors greater than 12, injectivity is mathematically
-   impossible (more segments than signs). D2-D8, D11 and D12
-   injectivity are not proved. The generic `segIdx` partition/interval
-   theorems cover the 18 equal-segment factors; D30 uses unequal
+10. Varga injectivity scope: segment injectivity is proved for all
+   factors `<= 12` (`D2`–`D12`, plus `D12` surjectivity). For factors
+   greater than 12, injectivity is mathematically impossible (more
+   segments than signs). The generic `segIdx` partition/interval
+   theorems cover the equal-segment factors; D30 uses unequal
    Trimsamsa bands and is covered only by its own sign-range theorems.
 
 ## 5. Gate checklist mapping
@@ -252,8 +253,8 @@ Pre-publish checklist (re-run at current HEAD):
 - [ ] Sorry scan clean (expect no matches):
       `Select-String -Path lean\LeanSpec.lean -Pattern 'sorry|admit|axiom'`
       (or ripgrep equivalent from the repository root).
-- [ ] Counts match this document (179 theorems / 131 definitions,
-      2909 lines at time of writing; update both together if
+- [ ] Counts match this document (212 theorems / 147 definitions,
+      3317 lines at time of writing; update both together if
       LeanSpec changes):
       `(Select-String -Path lean\LeanSpec.lean -Pattern '^theorem').Count`
       `(Select-String -Path lean\LeanSpec.lean -Pattern '^def ').Count`

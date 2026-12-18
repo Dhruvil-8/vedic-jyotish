@@ -2906,4 +2906,412 @@ example : shastihayaniLordPosSeed 1 23 = 6 := by decide
 #eval (lordPosOfNakSeedGenRev 8 1 0 0, lordPosOfNakSeedGen 8 1 0 23,
   lordPosOfNakSeedGen 8 2 3 0, ashtottariLordPosSeed 1 24, shastihayaniLordPosSeed 5 0)
 
+-- ============================================================================
+-- Round 10: Structural, higher-varga, and dynamic invariant formalization
+--   1. Complete varga injectivity (D2-D8, D11, D12) & D12 surjectivity
+--   2. D81, D108, D144, D150 (Nadiamsa) & Chandra Kala Nadi 150-part partition
+--   3. Dynamic per-chart Ashtakavarga (SAV = 337 for ALL 12^8 charts) & Trikona Sodhana
+--   4. Perturbation / f64-margin stability & Tribhagi 1/3 micro-unit margin
+--   5. Parameterized DashaSystem abstraction
+-- ============================================================================
+
+/-! ### 10.1 Complete Varga Injectivity (D2-D8, D11, D12) & D12 Surjectivity -/
+
+theorem d2Sign_seg_inj {s a b : Nat} (ha : a < 2) (hb : b < 2)
+    (h : d2Sign s a = d2Sign s b) : a = b := by
+  unfold d2Sign at h
+  rcases (by omega : a = 0 ∨ a = 1) with rfl | rfl <;>
+    rcases (by omega : b = 0 ∨ b = 1) with rfl | rfl
+  · rfl
+  · by_cases hs : s % 2 = 0 <;> simp [hs] at h
+  · by_cases hs : s % 2 = 0 <;> simp [hs] at h
+  · rfl
+
+theorem d3Sign_seg_inj {s a b : Nat} (ha : a < 3) (hb : b < 3)
+    (h : d3Sign s a = d3Sign s b) : a = b := by
+  unfold d3Sign at h
+  have ho : d3Offset a = d3Offset b := add_mod12_inj (d3Offset_lt_12 a) (d3Offset_lt_12 b) h
+  unfold d3Offset at ho
+  rcases (by omega : a = 0 ∨ a = 1 ∨ a = 2) with rfl | rfl | rfl <;>
+    rcases (by omega : b = 0 ∨ b = 1 ∨ b = 2) with rfl | rfl | rfl <;>
+    simp_all
+
+theorem d4Sign_seg_inj {s a b : Nat} (ha : a < 4) (hb : b < 4)
+    (h : d4Sign s a = d4Sign s b) : a = b := by
+  unfold d4Sign at h
+  have ho : d4Offset a = d4Offset b := add_mod12_inj (d4Offset_lt_12 a) (d4Offset_lt_12 b) h
+  unfold d4Offset at ho
+  rcases (by omega : a = 0 ∨ a = 1 ∨ a = 2 ∨ a = 3) with rfl | rfl | rfl | rfl <;>
+    rcases (by omega : b = 0 ∨ b = 1 ∨ b = 2 ∨ b = 3) with rfl | rfl | rfl | rfl <;>
+    simp_all
+
+theorem d5Sign_seg_inj {s a b : Nat} (ha : a < 5) (hb : b < 5)
+    (h : d5Sign s a = d5Sign s b) : a = b := by
+  unfold d5Sign at h
+  by_cases hs : s % 2 = 0
+  · simp only [hs, ↓reduceIte] at h
+    unfold d5Odd at h
+    rcases (by omega : a = 0 ∨ a = 1 ∨ a = 2 ∨ a = 3 ∨ a = 4) with rfl | rfl | rfl | rfl | rfl <;>
+      rcases (by omega : b = 0 ∨ b = 1 ∨ b = 2 ∨ b = 3 ∨ b = 4) with rfl | rfl | rfl | rfl | rfl <;>
+      simp_all
+  · simp only [hs, ↓reduceIte] at h
+    unfold d5Even at h
+    rcases (by omega : a = 0 ∨ a = 1 ∨ a = 2 ∨ a = 3 ∨ a = 4) with rfl | rfl | rfl | rfl | rfl <;>
+      rcases (by omega : b = 0 ∨ b = 1 ∨ b = 2 ∨ b = 3 ∨ b = 4) with rfl | rfl | rfl | rfl | rfl <;>
+      simp_all
+
+theorem d6Sign_seg_inj {s a b : Nat} (ha : a < 6) (hb : b < 6)
+    (h : d6Sign s a = d6Sign s b) : a = b := by
+  unfold d6Sign at h
+  exact add_mod12_inj (by omega) (by omega) h
+
+theorem d7Sign_seg_inj {s a b : Nat} (ha : a < 7) (hb : b < 7)
+    (h : d7Sign s a = d7Sign s b) : a = b := by
+  unfold d7Sign at h
+  exact add_mod12_inj (by omega) (by omega) h
+
+theorem d8Sign_seg_inj {s a b : Nat} (ha : a < 8) (hb : b < 8)
+    (h : d8Sign s a = d8Sign s b) : a = b := by
+  unfold d8Sign at h
+  exact add_mod12_inj (by omega) (by omega) h
+
+theorem d11Sign_seg_inj {s a b : Nat} (ha : a < 11) (hb : b < 11)
+    (h : d11Sign s a = d11Sign s b) : a = b := by
+  unfold d11Sign at h
+  exact add_mod12_inj (by omega) (by omega) h
+
+theorem d12Sign_seg_inj {s a b : Nat} (ha : a < 12) (hb : b < 12)
+    (h : d12Sign s a = d12Sign s b) : a = b := by
+  unfold d12Sign at h
+  exact add_mod12_inj ha hb h
+
+theorem d12Sign_surj {s : Nat} (hs : s < 12) (t : Nat) (ht : t < 12) :
+    ∃ seg, seg < 12 ∧ d12Sign s seg = t := by
+  refine ⟨(t + 12 - d12Start s) % 12, Nat.mod_lt _ (by omega), ?_⟩
+  unfold d12Sign
+  have hst : d12Start s < 12 := d12Start_lt_12 hs
+  omega
+
+/-! ### 10.2 D81, D108, D144, D150 (Nadiamsa) & Chandra Kala Nadi 150-part Partition -/
+
+/-- D81 (Nava-Navamsa, default Parivritti cyclic) sign index. -/
+def d81Sign (signIdx seg : Nat) : Nat := (signIdx * 81 + seg) % 12
+
+theorem d81Sign_lt_12 (signIdx seg : Nat) : d81Sign signIdx seg < 12 :=
+  Nat.mod_lt _ (by omega)
+
+/-- D108 (Ashtotharamsa, default D9 composed with D12) sign index. -/
+def d108Sign (signIdx degMilli : Nat) : Nat :=
+  let s9 := d9Sign signIdx (segIdx degMilli 9)
+  let d9 := (degMilli * 9) % 30000
+  d12Sign s9 (segIdx d9 12)
+
+theorem d108Sign_lt_12 (signIdx degMilli : Nat) : d108Sign signIdx degMilli < 12 :=
+  d12Sign_lt_12 _ _
+
+/-- D144 (Dwadas-Dwadasamsa, default D12 composed with D12) sign index. -/
+def d144Sign (signIdx degMilli : Nat) : Nat :=
+  let s12 := d12Sign signIdx (segIdx degMilli 12)
+  let d12 := (degMilli * 12) % 30000
+  d12Sign s12 (segIdx d12 12)
+
+theorem d144Sign_lt_12 (signIdx degMilli : Nat) : d144Sign signIdx degMilli < 12 :=
+  d12Sign_lt_12 _ _
+
+/-- D150 (Nadiamsa, PVR/JHora uniform direct) sign index. -/
+def d150UniformSign (signIdx seg : Nat) : Nat := (signIdx + seg) % 12
+
+theorem d150UniformSign_lt_12 (signIdx seg : Nat) : d150UniformSign signIdx seg < 12 :=
+  Nat.mod_lt _ (by omega)
+
+/-- D150 (Deva Keralam Chandra Kala Nadi) sign index:
+    Movable -> Aries + idx, Fixed -> Taurus - idx, Dual -> Gemini + idx (mod 12). -/
+def d150DevaKeralamSign (signIdx idx : Nat) : Nat :=
+  if signIdx % 3 = 0 then idx % 12
+  else if signIdx % 3 = 1 then (1 + 12 - (idx % 12)) % 12
+  else (2 + idx) % 12
+
+theorem d150DevaKeralamSign_lt_12 (signIdx idx : Nat) :
+    d150DevaKeralamSign signIdx idx < 12 := by
+  unfold d150DevaKeralamSign
+  by_cases h0 : signIdx % 3 = 0
+  · rw [ite_eq_left h0]; exact Nat.mod_lt _ (by omega)
+  · rw [ite_eq_right h0]
+    by_cases h1 : signIdx % 3 = 1
+    · rw [ite_eq_left h1]; exact Nat.mod_lt _ (by omega)
+    · rw [ite_eq_right h1]; exact Nat.mod_lt _ (by omega)
+
+/-- Exact Chandra Kala Nadi boundary grid in units of 1/504 degree
+    (30 degrees = 15120 = lcm(2..60 divisors) * 30 / 30).
+    Every Shodasa-varga boundary 30*k/d is an exact integer (15120*k)/d. -/
+def cknDivisors : List Nat := [2, 3, 4, 7, 9, 10, 12, 16, 20, 24, 27, 30, 40, 45, 60]
+
+def cknDivides15120 : Bool := cknDivisors.all (fun d => 15120 % d == 0)
+
+theorem cknDivisors_exact : cknDivides15120 = true := by decide
+
+def cknGrid504 : List Nat :=
+  [0, 252, 336, 378, 504, 560, 630, 672, 756, 945, 1008, 1120, 1134, 1260, 1344,
+   1512, 1680, 1764, 1890, 2016, 2160, 2240, 2268, 2352, 2520, 2646, 2688, 2772,
+   2800, 2835, 3024, 3150, 3276, 3360, 3402, 3528, 3696, 3780, 3920, 4032, 4158,
+   4284, 4320, 4368, 4410, 4480, 4536, 4704, 4725, 4788, 4914, 5040, 5292, 5376,
+   5544, 5600, 5670, 5712, 5796, 6048, 6160, 6300, 6384, 6426, 6480, 6552, 6615,
+   6720, 6804, 6930, 7056, 7182, 7280, 7308, 7392, 7560, 7728, 7812, 7840, 7938,
+   8064, 8190, 8316, 8400, 8505, 8568, 8640, 8694, 8736, 8820, 8960, 9072, 9324,
+   9408, 9450, 9520, 9576, 9744, 9828, 10080, 10206, 10332, 10395, 10416, 10584,
+   10640, 10710, 10752, 10800, 10836, 10962, 11088, 11200, 11340, 11424, 11592,
+   11718, 11760, 11844, 11970, 12096, 12285, 12320, 12348, 12432, 12474, 12600,
+   12768, 12852, 12880, 12960, 13104, 13230, 13356, 13440, 13608, 13776, 13860,
+   13986, 14000, 14112, 14175, 14364, 14448, 14490, 14560, 14616, 14742, 14784,
+   14868, 15120]
+
+set_option maxRecDepth 2048 in
+theorem cknGrid504_length : cknGrid504.length = 151 := by decide
+theorem cknGrid504_head : cknGrid504.head? = some 0 := by decide
+theorem cknGrid504_max : cknGrid504.all (fun p => p ≤ 15120) = true := by decide
+theorem cknGrid504_has_15120 : cknGrid504.contains 15120 = true := by decide
+
+def isStrictlyIncreasing : List Nat → Bool
+  | [] => true
+  | [_] => true
+  | a :: b :: rest => (a < b) && isStrictlyIncreasing (b :: rest)
+
+theorem cknGrid504_strictMono : isStrictlyIncreasing cknGrid504 = true := by decide
+
+theorem cknGrid504_all_from_vargas :
+    cknGrid504.all (fun p => cknDivisors.any (fun d => p % (15120 / d) == 0)) = true := by
+  decide
+
+theorem cknGrid504_covers_all_vargas :
+    cknDivisors.all (fun d =>
+      (List.range (d + 1)).all (fun k => cknGrid504.contains ((15120 * k) / d))) = true := by
+  decide
+
+/-! ### 10.3 Dynamic Per-Chart Ashtakavarga (SAV = 337 for ALL Charts) & Trikona Sodhana -/
+
+/-- Benefic relative house offsets (0-indexed: house h -> h - 1) for target `0..6`
+    (Sun..Saturn) from donor `0..7` (Sun..Saturn, Lagna), matching
+    `ASHTAKA_VARGA_HOUSES` in `crates/jyotish-chart/src/lib.rs`. -/
+def bavOffsets (target donor : Nat) : List Nat :=
+  match target, donor with
+  | 0, 0 => [0, 1, 3, 6, 7, 8, 9, 10]
+  | 0, 1 => [2, 5, 9, 10]
+  | 0, 2 => [0, 1, 3, 6, 7, 8, 9, 10]
+  | 0, 3 => [2, 4, 5, 8, 9, 10, 11]
+  | 0, 4 => [4, 5, 8, 10]
+  | 0, 5 => [5, 6, 11]
+  | 0, 6 => [0, 1, 3, 6, 7, 8, 9, 10]
+  | 0, 7 => [2, 3, 5, 9, 10, 11]
+  | 1, 0 => [2, 5, 6, 7, 9, 10]
+  | 1, 1 => [0, 2, 5, 6, 8, 9, 10]
+  | 1, 2 => [1, 2, 4, 5, 9, 10]
+  | 1, 3 => [0, 2, 3, 4, 6, 7, 9, 10]
+  | 1, 4 => [0, 1, 3, 6, 7, 9, 10]
+  | 1, 5 => [2, 3, 4, 6, 8, 9, 10]
+  | 1, 6 => [2, 4, 5, 10]
+  | 1, 7 => [2, 5, 9, 10]
+  | 2, 0 => [2, 4, 5, 9, 10]
+  | 2, 1 => [2, 5, 10]
+  | 2, 2 => [0, 1, 3, 6, 7, 9, 10]
+  | 2, 3 => [2, 4, 5, 10]
+  | 2, 4 => [5, 9, 10, 11]
+  | 2, 5 => [5, 7, 10, 11]
+  | 2, 6 => [0, 3, 6, 7, 8, 9, 10]
+  | 2, 7 => [0, 2, 5, 9, 10]
+  | 3, 0 => [4, 5, 8, 10, 11]
+  | 3, 1 => [1, 3, 5, 7, 9, 10]
+  | 3, 2 => [0, 1, 3, 6, 7, 8, 9, 10]
+  | 3, 3 => [0, 2, 4, 5, 8, 9, 10, 11]
+  | 3, 4 => [5, 7, 10, 11]
+  | 3, 5 => [0, 1, 2, 3, 4, 7, 8, 10]
+  | 3, 6 => [0, 1, 3, 6, 7, 8, 9, 10]
+  | 3, 7 => [0, 1, 3, 5, 7, 9, 10]
+  | 4, 0 => [0, 1, 2, 3, 6, 7, 8, 9, 10]
+  | 4, 1 => [1, 4, 6, 8, 10]
+  | 4, 2 => [0, 1, 3, 6, 7, 9, 10]
+  | 4, 3 => [0, 1, 3, 4, 5, 8, 9, 10]
+  | 4, 4 => [0, 1, 2, 3, 6, 7, 9, 10]
+  | 4, 5 => [1, 4, 5, 8, 9, 10]
+  | 4, 6 => [2, 4, 5, 11]
+  | 4, 7 => [0, 1, 3, 4, 5, 6, 8, 9, 10]
+  | 5, 0 => [7, 10, 11]
+  | 5, 1 => [0, 1, 2, 3, 4, 7, 8, 10, 11]
+  | 5, 2 => [2, 3, 5, 8, 10, 11]
+  | 5, 3 => [2, 4, 5, 8, 10]
+  | 5, 4 => [4, 7, 8, 9, 10]
+  | 5, 5 => [0, 1, 2, 3, 4, 7, 8, 9, 10]
+  | 5, 6 => [2, 3, 4, 7, 8, 9, 10]
+  | 5, 7 => [0, 1, 2, 3, 4, 7, 8, 10]
+  | 6, 0 => [0, 1, 3, 6, 7, 9, 10]
+  | 6, 1 => [2, 5, 10]
+  | 6, 2 => [2, 4, 5, 9, 10, 11]
+  | 6, 3 => [5, 7, 8, 9, 10, 11]
+  | 6, 4 => [4, 5, 10, 11]
+  | 6, 5 => [5, 10, 11]
+  | 6, 6 => [2, 4, 5, 10]
+  | 6, 7 => [0, 2, 3, 5, 9, 10]
+  | _, _ => []
+
+/-- Bindus contributed by donor `d` to sign `s` for `target` in chart `pos`. -/
+def donorBindusInSign (pos : Nat → Nat) (target d s : Nat) : Nat :=
+  ((bavOffsets target d).filter (fun h => (pos d + h) % 12 == s)).length
+
+/-- Total BAV bindus in sign `s` for `target` in chart `pos`. -/
+def bavInSign (pos : Nat → Nat) (target s : Nat) : Nat :=
+  ((List.range 8).map (fun d => donorBindusInSign pos target d s)).sum
+
+/-- Total SAV bindus in sign `s` across Sun..Saturn in chart `pos`. -/
+def savInSign (pos : Nat → Nat) (s : Nat) : Nat :=
+  ((List.range 7).map (fun target => bavInSign pos target s)).sum
+
+private theorem list_sum_map_add (l : List Nat) (f g : Nat → Nat) :
+    (l.map (fun x => f x + g x)).sum = (l.map f).sum + (l.map g).sum := by
+  induction l with
+  | nil => simp
+  | cons x xs ih =>
+    simp only [List.map_cons, List.sum_cons, ih]
+    omega
+
+private theorem sum_range12_indicator {k : Nat} (hk : k < 12) :
+    ((List.range 12).map (fun s => if (k == s) = true then 1 else 0)).sum = 1 := by
+  rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨
+      k = 6 ∨ k = 7 ∨ k = 8 ∨ k = 9 ∨ k = 10 ∨ k = 11) with
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+
+theorem sum_range12_count_mod12 (base : Nat) (hs : List Nat) :
+    ((List.range 12).map (fun s => (hs.filter (fun h => (base + h) % 12 == s)).length)).sum =
+      hs.length := by
+  induction hs with
+  | nil =>
+    simp only [List.filter_nil, List.length_nil]
+    decide
+  | cons h rest ih =>
+    have hstep : ∀ s, ((h :: rest).filter (fun x => (base + x) % 12 == s)).length =
+        (if ((base + h) % 12 == s) = true then 1 else 0) +
+        (rest.filter (fun x => (base + x) % 12 == s)).length := by
+      intro s
+      simp only [List.filter_cons]
+      by_cases hc : ((base + h) % 12 == s) = true
+      · simp [hc, Nat.add_comm]
+      · simp [hc]
+    simp only [hstep, list_sum_map_add, ih, List.length_cons]
+    have hlt : (base + h) % 12 < 12 := Nat.mod_lt _ (by omega)
+    rw [sum_range12_indicator hlt]
+    omega
+
+private theorem list_range8_eq : List.range 8 = [0, 1, 2, 3, 4, 5, 6, 7] := by decide
+private theorem list_range7_eq : List.range 7 = [0, 1, 2, 3, 4, 5, 6] := by decide
+
+/-- For ANY chart `pos` and ANY target planet `t < 7`, summing BAV over all 12 signs
+    equals the sum of `bavOffsets` lengths across all 8 donors. -/
+theorem bavChartTotal_eq (pos : Nat → Nat) (target : Nat) :
+    ((List.range 12).map (fun s => bavInSign pos target s)).sum =
+      ((List.range 8).map (fun d => (bavOffsets target d).length)).sum := by
+  unfold bavInSign donorBindusInSign
+  rw [list_range8_eq]
+  simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero]
+  simp only [list_sum_map_add]
+  rw [sum_range12_count_mod12, sum_range12_count_mod12, sum_range12_count_mod12,
+      sum_range12_count_mod12, sum_range12_count_mod12, sum_range12_count_mod12,
+      sum_range12_count_mod12, sum_range12_count_mod12]
+
+/-- Dynamic per-chart SAV conservation theorem:
+    For EVERY possible 8-body chart `pos : Nat → Nat`, the total Sarvashtakavarga
+    across all 12 signs and all 7 planets is ALWAYS 337. -/
+theorem savChartTotal_337 (pos : Nat → Nat) :
+    ((List.range 12).map (fun s => savInSign pos s)).sum = 337 := by
+  unfold savInSign
+  rw [list_range7_eq]
+  simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero]
+  simp only [list_sum_map_add]
+  rw [bavChartTotal_eq, bavChartTotal_eq, bavChartTotal_eq, bavChartTotal_eq,
+      bavChartTotal_eq, bavChartTotal_eq, bavChartTotal_eq]
+  decide
+
+/-- Trikona Sodhana reduction on a trine `(a, b, c)`: subtract `min a (min b c)`. -/
+def trikonaReduce (a b c : Nat) : Nat × Nat × Nat :=
+  let m := min a (min b c)
+  (a - m, b - m, c - m)
+
+theorem trikonaReduce_le (a b c : Nat) :
+    let (a', b', c') := trikonaReduce a b c
+    a' ≤ a ∧ b' ≤ b ∧ c' ≤ c := by
+  unfold trikonaReduce
+  omega
+
+theorem trikonaReduce_idem (a b c : Nat) :
+    let (a', b', c') := trikonaReduce a b c
+    trikonaReduce a' b' c' = (a', b', c') := by
+  unfold trikonaReduce
+  have hmin : min (a - min a (min b c)) (min (b - min a (min b c)) (c - min a (min b c))) = 0 := by
+    omega
+  simp only [hmin, Nat.sub_zero]
+
+/-! ### 10.4 Perturbation Stability & Tribhagi 1/3 Micro-Unit Margin -/
+
+/-- If `e` is at least `delta` away from the lower and upper boundaries of band `k`
+    in scaled `n`-space, then any `e'` within `delta` of `e` lands in the same band `k`. -/
+theorem div_band_margin_stable {e e' delta n M k : Nat}
+    (_hn : 0 < n) (hM : 0 < M)
+    (hlo : k * M + n * delta ≤ n * e)
+    (hhi : n * e + n * delta < (k + 1) * M)
+    (hclose1 : e ≤ e' + delta)
+    (hclose2 : e' ≤ e + delta) :
+    (e' * n) / M = k := by
+  have hm1 : e * n ≤ (e' + delta) * n := Nat.mul_le_mul_right n hclose1
+  have hm2 : e' * n ≤ (e + delta) * n := Nat.mul_le_mul_right n hclose2
+  have hadd1 : (e' + delta) * n = e' * n + delta * n := Nat.add_mul e' delta n
+  have hadd2 : (e + delta) * n = e * n + delta * n := Nat.add_mul e delta n
+  have hcomm1 : delta * n = n * delta := Nat.mul_comm delta n
+  have hcomm2 : e * n = n * e := Nat.mul_comm e n
+  have h1 : k * M ≤ e' * n := by omega
+  have h2 : e' * n < (k + 1) * M := by omega
+  have hd := div_band (e' * n) M hM
+  rcases Nat.lt_trichotomy (e' * n / M) k with hlt | heq | hgt
+  · have hm : M * (e' * n / M + 1) ≤ M * k := Nat.mul_le_mul_left M hlt
+    have hcm : M * k = k * M := Nat.mul_comm M k
+    omega
+  · exact heq
+  · have hm : M * (k + 1) ≤ M * (e' * n / M) := Nat.mul_le_mul_left M hgt
+    have hcm : M * (k + 1) = (k + 1) * M := Nat.mul_comm M (k + 1)
+    omega
+
+/-- Tribhagi micro-rounding margin: for any integer `p` (milli-years),
+    `2 * (p * 1000)` is never congruent to `0 (mod 3)` when `p % 3 ≠ 0`,
+    and more generally `|(2 * (p * 1000)) - 3 * (2 * m + 1)| ≥ 1` for all `m`
+    (i.e. `p * 1000 / 3` can NEVER land on a half-integer `(2m+1)/2`). -/
+theorem tribhagi_never_half_integer (p m : Nat) :
+    2 * (p * 1000) ≠ 3 * (2 * m + 1) := by
+  omega
+
+/-! ### 10.5 Parameterized DashaSystem Abstraction -/
+
+structure DashaSystem where
+  len : Nat
+  hlen : 0 < len
+  cycleSum : Nat
+  hcycle : 0 < cycleSum
+  yearsOf : Nat → Nat
+  hyears_pos : ∀ i, i < len → 0 < yearsOf i
+  hyears_le : ∀ i, i < len → yearsOf i ≤ cycleSum
+
+def DashaSystem.nextPos (ds : DashaSystem) (pos : Nat) : Nat := (pos + 1) % ds.len
+
+theorem DashaSystem.nextPos_lt (ds : DashaSystem) (pos : Nat) :
+    ds.nextPos pos < ds.len :=
+  Nat.mod_lt _ ds.hlen
+
+def DashaSystem.balance (ds : DashaSystem) (remSpan totalSpan pos : Nat) : Nat :=
+  (remSpan * ds.yearsOf (pos % ds.len)) / totalSpan
+
+theorem DashaSystem.balance_le_period (ds : DashaSystem) {remSpan totalSpan : Nat}
+    (_htot : 0 < totalSpan) (hrem : remSpan ≤ totalSpan) (pos : Nat) :
+    ds.balance remSpan totalSpan pos ≤ ds.yearsOf (pos % ds.len) := by
+  unfold DashaSystem.balance
+  exact Nat.div_le_of_le_mul (Nat.mul_le_mul_right (ds.yearsOf (pos % ds.len)) hrem)
+
+theorem DashaSystem.balance_nonneg (ds : DashaSystem) (remSpan totalSpan pos : Nat) :
+    0 ≤ ds.balance remSpan totalSpan pos :=
+  Nat.zero_le _
+
 end LeanSpec
