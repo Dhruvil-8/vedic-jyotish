@@ -1033,6 +1033,7 @@ async fn mcp_get_h() -> Json<Value> {
 
 #[derive(Debug, Deserialize)]
 struct SearchQuery {
+    #[serde(alias = "query")]
     q: Option<String>,
     #[allow(dead_code)]
     limit: Option<i64>,

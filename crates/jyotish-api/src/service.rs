@@ -2547,9 +2547,61 @@ pub fn calendar_month<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Va
     // Scan ~395 days starting Nov 1 of (year - 1) so lunar cycles and available_masas are exact.
     let start_scan_jd = tuple_to_jd_local((year - 1, 11, 1, 12.0));
     let mut cycles: Vec<LunarCycle> = Vec::new();
+    let mut cached_lm: Option<(usize, bool, bool)> = None;
     for offset in 0..425 {
         let (sy, sm, sd, _) = jd_local_to_tuple(start_scan_jd + offset as f64);
-        let ds = scan_day(sy, sm, sd)?;
+        let ds = if let Some((c_amanta, c_adhik, c_nija)) = cached_lm {
+            let jd_noon_ut = tuple_to_jd_local((sy, sm, sd, 12.0)) - tz / 24.0;
+            let sunrise_jd = jyotish_panchanga::sunrise_jd_ut_with_mode(
+                eph, jd_noon_ut, lat, lon, tz, rise_mode,
+            )
+            .ok()
+            .filter(|x| x.is_finite())
+            .unwrap_or(jd_noon_ut);
+            let sunset_jd = jyotish_panchanga::sunset_jd_ut_with_mode(
+                eph, jd_noon_ut, lat, lon, tz, rise_mode,
+            )
+            .ok()
+            .filter(|x| x.is_finite())
+            .unwrap_or(jd_noon_ut + 0.25);
+            let basics = jyotish_panchanga::panchanga_at_with_mode(
+                eph, sunrise_jd, lat, lon, tz, rise_mode,
+            )
+            .map_err(|e| internal_err("PanchangaError", &e))?;
+            let near_boundary = matches!(basics.tithi_index, 1..=2 | 14..=17 | 29..=30);
+            let (amanta_idx, is_adhik, is_nija) = if near_boundary {
+                let lm = jyotish_panchanga::lunar_month_at(eph, sunrise_jd, lat, lon, tz)
+                    .map_err(|e| internal_err("PanchangaError", &e))?;
+                (((lm.index + 11) % 12) as usize, lm.adhika_maasa, lm.nija_maasa)
+            } else {
+                (c_amanta, c_adhik, c_nija)
+            };
+            cached_lm = Some((amanta_idx, is_adhik, is_nija));
+            let is_krishna = basics.tithi_index >= 16;
+            let purnimanta_idx = if is_krishna && !is_adhik {
+                (amanta_idx + 1) % 12
+            } else {
+                amanta_idx
+            };
+            let tradition_idx = if is_purnimanta { purnimanta_idx } else { amanta_idx };
+            DayScan {
+                y: sy,
+                m: sm,
+                d: sd,
+                sunrise_jd,
+                sunset_jd,
+                amanta_idx,
+                purnimanta_idx,
+                tradition_idx,
+                is_adhik,
+                is_nija,
+                basics,
+            }
+        } else {
+            let d = scan_day(sy, sm, sd)?;
+            cached_lm = Some((d.amanta_idx, d.is_adhik, d.is_nija));
+            d
+        };
         if let Some(last) = cycles.last_mut() {
             if last.masa_idx == ds.tradition_idx
                 && last.is_adhik == ds.is_adhik
