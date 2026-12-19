@@ -58,3 +58,11 @@ version = "0.1.0"
 edition = "2021"
 license = "AGPL-3.0-or-later"
 description = "vedic-jyotish: PyJHora-compatible Vedic astrology engine in Rust (parity-first), with Lean-verified arithmetic core"
+
+[profile.wasm-release]
+inherits = "release"
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
