@@ -1704,11 +1704,18 @@ pub fn annual_dasha<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Valu
 // Transits
 // ---------------------------------------------------------------------------
 
+#[cfg(not(target_arch = "wasm32"))]
 fn now_jd_ut() -> f64 {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs_f64())
         .unwrap_or(0.0);
+    secs / 86400.0 + 2440587.5
+}
+
+#[cfg(target_arch = "wasm32")]
+fn now_jd_ut() -> f64 {
+    let secs = js_sys::Date::now() / 1000.0;
     secs / 86400.0 + 2440587.5
 }
 

@@ -865,6 +865,7 @@ dependencies = [
  "axum",
  "chrono",
  "chrono-tz",
+ "js-sys",
  "jyotish-annual",
  "jyotish-chart",
  "jyotish-core",
@@ -1050,6 +1051,7 @@ dependencies = [
 name = "jyotish-vratha"
 version = "0.1.0"
 dependencies = [
+ "js-sys",
  "jyotish-ephem",
  "jyotish-panchanga",
 ]

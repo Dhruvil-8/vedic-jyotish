@@ -41,6 +41,9 @@ jyotish-pancha-paksha = { path = "../jyotish-pancha-paksha" }
 jyotish-surya-siddhanta = { path = "../jyotish-surya-siddhanta" }
 jyotish-khanda = { path = "../jyotish-khanda" }
 
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+
 [features]
 # `server` is the native REST/MCP binary. It implies `swiss` because
 # the server's profile handling, eclipse endpoints and exact-tier

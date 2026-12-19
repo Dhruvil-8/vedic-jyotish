@@ -16,5 +16,8 @@ include = ["src/**/*", "data/**", "Cargo.toml"]
 jyotish-ephem = { version = "0.1.0", path = "../jyotish-ephem", default-features = false }
 jyotish-panchanga = { version = "0.1.0", path = "../jyotish-panchanga" }
 
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+
 [dev-dependencies]
 jyotish-ephem = { path = "../jyotish-ephem", features = ["swiss"] }

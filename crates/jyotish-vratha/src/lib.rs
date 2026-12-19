@@ -2109,10 +2109,13 @@ pub fn tithi_pravesha<E: Ephemeris>(
     window_days: i64,
 ) -> Result<Vec<TithiPravesha>, String> {
     let current_year = {
+        #[cfg(not(target_arch = "wasm32"))]
         let secs = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs_f64())
             .unwrap_or(0.0);
+        #[cfg(target_arch = "wasm32")]
+        let secs = js_sys::Date::now() / 1000.0;
         let jd_ut = secs / 86400.0 + 2440587.5;
         gregorian_ymd_from_jd_local(jd_ut + tz_hours / 24.0).0
     };
