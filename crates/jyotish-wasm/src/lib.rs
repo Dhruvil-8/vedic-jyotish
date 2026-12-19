@@ -368,6 +368,10 @@ impl WasmEngine {
         self.dispatch("chart/panchanga", request_json)
     }
 
+    pub fn calendar(&self, request_json: &str) -> Result<String, JsValue> {
+        self.dispatch("chart/calendar", request_json)
+    }
+
     pub fn muhurta(&self, request_json: &str) -> Result<String, JsValue> {
         self.dispatch("chart/muhurta", request_json)
     }

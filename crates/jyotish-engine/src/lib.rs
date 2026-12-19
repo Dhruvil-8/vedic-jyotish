@@ -112,6 +112,7 @@ pub const ENDPOINTS: &[&str] = &[
     "chart/annual-dasha",
     "chart/tajaka",
     "chart/panchanga",
+    "chart/calendar",
     "chart/muhurta",
     "muhurta/evaluate",
     "chart/strength",
@@ -166,6 +167,9 @@ impl<E: Ephemeris + 'static> Engine<E> {
             "chart/annual-dasha" => service::annual_dasha(&self.eph, request),
             "chart/tajaka" => service::tajaka_handler(&self.eph, request),
             "chart/panchanga" => service::panchanga_at(&self.eph, request),
+            "chart/calendar" | "calculate-calendar" | "calendar" => {
+                service::calendar_month(&self.eph, request)
+            }
             "chart/muhurta" => service::muhurta_at(&self.eph, request),
             "muhurta/evaluate" => service::muhurtha_evaluate(&self.eph, request),
             "chart/strength" => service::strength_handler(&self.eph, request),

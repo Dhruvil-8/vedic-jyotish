@@ -494,6 +494,96 @@ async fn chart_full_h(
     Ok(chart_json_response(bytes))
 }
 
+fn normalize_web_birth_payload(req: &Value) -> Value {
+    let mut wrapped = if req.get("birth_data").is_some() {
+        req.clone()
+    } else {
+        let mut outer = Map::new();
+        outer.insert("birth_data".to_string(), req.clone());
+        if let Some(p) = req.get("profile") {
+            outer.insert("profile".to_string(), p.clone());
+        }
+        Value::Object(outer)
+    };
+    if let Some(bd) = wrapped.get_mut("birth_data").and_then(Value::as_object_mut) {
+        let has_tz = bd.get("timezone_offset_hours").and_then(Value::as_f64).is_some()
+            || bd.get("timezone").and_then(Value::as_f64).is_some();
+        if !has_tz {
+            if let (Some(lat), Some(lon)) = (
+                bd.get("lat").and_then(Value::as_f64),
+                bd.get("lon").and_then(Value::as_f64),
+            ) {
+                let tz = crate::photon::timezone_offset_hours(lon, lat).unwrap_or(5.5);
+                bd.insert("timezone_offset_hours".to_string(), json!(tz));
+            }
+        }
+    }
+    wrapped
+}
+
+async fn match_web_h(
+    State(state): State<Arc<AppState>>,
+    req: Result<Json<Value>, axum::extract::rejection::JsonRejection>,
+) -> Result<Response, ApiError> {
+    let Json(mut raw_req) = req.map_err(|e| ApiError::validation(format!("invalid JSON body: {e}")))?;
+    if let Some(obj) = raw_req.as_object_mut() {
+        for side in ["boy", "girl"] {
+            if let Some(val) = obj.get(side).cloned() {
+                let norm = normalize_web_birth_payload(&val);
+                obj.insert(side.to_string(), norm);
+            }
+        }
+    }
+    let out = run_blocking(move || {
+        let eph = ephemeris_lahiri(&state.config);
+        service::compatibility_handler(&eph, &raw_req)
+    })
+    .await?;
+    Ok(Json(out).into_response())
+}
+
+async fn calculate_chart_h(
+    State(state): State<Arc<AppState>>,
+    req: Result<Json<Value>, axum::extract::rejection::JsonRejection>,
+) -> Result<Response, ApiError> {
+    let Json(raw_req) = req.map_err(|e| ApiError::validation(format!("invalid JSON body: {e}")))?;
+    let req = normalize_web_birth_payload(&raw_req);
+    let out = run_blocking(move || {
+        let eph = profile_and_eph(&state, &req)?;
+        let mut result = service::chart_complete(&eph, &req)?;
+        if let Some(obj) = result.as_object_mut() {
+            let d1 = obj
+                .get("divisional_charts")
+                .and_then(|d| d.get("D1"))
+                .cloned()
+                .unwrap_or(Value::Null);
+            let d9 = obj
+                .get("divisional_charts")
+                .and_then(|d| d.get("D9"))
+                .cloned()
+                .unwrap_or(Value::Null);
+            let moon = obj.get("moon").cloned().unwrap_or(Value::Null);
+            if let Some(loc) = obj.get("location").and_then(Value::as_object).cloned() {
+                if let Some(city) = loc.get("city").cloned() {
+                    obj.insert("city".into(), city);
+                }
+                if let Some(lat) = loc.get("lat").cloned() {
+                    obj.insert("latitude".into(), lat);
+                }
+                if let Some(lon) = loc.get("lon").cloned() {
+                    obj.insert("longitude".into(), lon);
+                }
+            }
+            obj.insert("chart_data".into(), d1);
+            obj.insert("navamsa_chart".into(), d9);
+            obj.insert("moon_intelligence".into(), moon);
+        }
+        Ok(result)
+    })
+    .await?;
+    Ok(Json(out).into_response())
+}
+
 birth_handler!(
     chart_complete_h,
     chart_complete,
@@ -514,9 +604,45 @@ birth_handler!(tajaka_h, tajaka_handler, |s: &AppState, r: &Value| {
 birth_handler!(strength_h, strength_handler, |s: &AppState, r: &Value| {
     profile_and_eph(s, r)
 });
-birth_handler!(transits_h, transits_at, |s: &AppState, r: &Value| {
-    profile_and_eph(s, r)
-});
+async fn calendar_h(
+    State(state): State<Arc<AppState>>,
+    req: Result<Json<Value>, axum::extract::rejection::JsonRejection>,
+) -> Result<Response, ApiError> {
+    let Json(mut raw_req) = req.map_err(|e| ApiError::validation(format!("invalid JSON body: {e}")))?;
+    if let Some(obj) = raw_req.as_object_mut() {
+        let has_tz = obj.get("timezone_offset_hours").and_then(Value::as_f64).is_some()
+            || obj.get("timezone").and_then(Value::as_f64).is_some();
+        if !has_tz {
+            if let (Some(lat), Some(lon)) = (
+                obj.get("lat").and_then(Value::as_f64),
+                obj.get("lon").and_then(Value::as_f64),
+            ) {
+                let tz = crate::photon::timezone_offset_hours(lon, lat).unwrap_or(5.5);
+                obj.insert("timezone_offset_hours".to_string(), json!(tz));
+            }
+        }
+    }
+    let out = run_blocking(move || {
+        let eph = ephemeris_lahiri(&state.config);
+        service::calendar_month(&eph, &raw_req)
+    })
+    .await?;
+    Ok(Json(out).into_response())
+}
+
+async fn transits_h(
+    State(state): State<Arc<AppState>>,
+    req: Result<Json<Value>, axum::extract::rejection::JsonRejection>,
+) -> Result<Response, ApiError> {
+    let Json(raw_req) = req.map_err(|e| ApiError::validation(format!("invalid JSON body: {e}")))?;
+    let req = normalize_web_birth_payload(&raw_req);
+    let out = run_blocking(move || {
+        let eph = profile_and_eph(&state, &req)?;
+        service::transits_at(&eph, &req)
+    })
+    .await?;
+    Ok(Json(out).into_response())
+}
 birth_handler!(sphutas_h, sphutas_block, |s: &AppState, r: &Value| {
     profile_and_eph(s, r)
 });
@@ -562,14 +688,6 @@ birth_handler!(muhurtha_evaluate_h, muhurtha_evaluate, |s: &AppState,
 });
 birth_handler!(eclipse_h, eclipse_handler, |s: &AppState,
                                             _r: &Value|
- -> Result<
-    crate::config::SwissEphemeris,
-    ApiError,
-> {
-    Ok(ephemeris_lahiri(&s.config))
-});
-birth_handler!(match_h, compatibility_handler, |s: &AppState,
-                                                _r: &Value|
  -> Result<
     crate::config::SwissEphemeris,
     ApiError,
@@ -1057,8 +1175,10 @@ pub fn build_router(config: Config) -> Router {
     });
     let router = Router::new()
         .route("/", get(root_h))
+        .route("/health", get(healthz_h))
         .route("/healthz", get(healthz_h))
         .route("/readyz", get(readyz_h))
+        .route("/calculate_chart", post(calculate_chart_h))
         .route("/api/v1/capabilities", get(capabilities_h))
         .route("/api/v1/chart/full", post(chart_full_h))
         .route("/api/v1/chart/complete", post(chart_complete_h))
@@ -1071,6 +1191,8 @@ pub fn build_router(config: Config) -> Router {
         .route("/api/v1/chart/eclipse", post(eclipse_h))
         .route("/api/v1/chart/eclipses", get(eclipses_h))
         .route("/api/v1/chart/panchanga", post(panchanga_h))
+        .route("/api/v1/chart/calendar", post(calendar_h))
+        .route("/calculate_calendar", post(calendar_h))
         .route("/api/v1/chart/muhurta", post(muhurta_h))
         .route("/api/v1/chart/muhurtha/evaluate", post(muhurtha_evaluate_h))
         .route("/api/v1/muhurtha/evaluate", post(muhurtha_evaluate_h))
@@ -1082,7 +1204,7 @@ pub fn build_router(config: Config) -> Router {
         .route("/api/v1/chart/yogas", post(yogas_h))
         .route("/api/v1/chart/longevity", post(longevity_h))
         .route("/calculate_transits", post(transits_h))
-        .route("/api/v1/match/compatibility", post(match_h))
+        .route("/api/v1/match/compatibility", post(match_web_h))
         .route("/search_city", get(search_city_h))
         .route(
             "/api/v1/ext/panchanga/exact-rise-set",

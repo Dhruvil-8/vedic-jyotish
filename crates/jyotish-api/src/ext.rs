@@ -333,10 +333,10 @@ pub fn vratha_observances(cfg: &Config, req: &Value) -> Result<Value, ApiError> 
             moment.lon,
         )
         .map_err(|e| internal_err("VrathaError", &e))?,
-        "instant" => jyotish_vratha::vrathas_for_date(
-            &eph, moment.jd_ut, moment.tz, moment.lat, moment.lon,
-        )
-        .map_err(|e| internal_err("VrathaError", &e))?,
+        "instant" => {
+            jyotish_vratha::vrathas_for_date(&eph, moment.jd_ut, moment.tz, moment.lat, moment.lon)
+                .map_err(|e| internal_err("VrathaError", &e))?
+        }
         other => {
             return Err(ApiError::validation(format!(
                 "unsupported vratha observances mode: {other} (day, instant)"
@@ -785,9 +785,7 @@ pub fn chart_bhava_spans(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
         "1_start" | "kn_rao_start" | "knrao_start" => {
             jyotish_chart::bhava_spans_kn_rao_start_at_ascendant(lagna, &planets)
         }
-        "2" | "whole_sign" | "wholesign" => {
-            jyotish_chart::bhava_spans_whole_sign(lagna, &planets)
-        }
+        "2" | "whole_sign" | "wholesign" => jyotish_chart::bhava_spans_whole_sign(lagna, &planets),
         "3" => jyotish_chart::bhava_spans_kp_at(
             &eph,
             birth.jd_ut,
