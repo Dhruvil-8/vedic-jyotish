@@ -1,0 +1,97 @@
+# Vedic Jyotish API & MCP (`https://dhruvil8-vedicjyotish.hf.space`)
+
+> Pure-Rust Vedic Jyotish astronomical calculation engine exposing a REST API and Streamable HTTP MCP server (`/mcp/`). Uses Swiss Ephemeris when `EPHE_PATH` is configured, with automatic Moshier fallback.
+
+## Base URL & Health
+- Base URL: `https://dhruvil8-vedicjyotish.hf.space`
+- `GET /` — Service banner & status
+- `GET /health` or `GET /healthz` — Liveness check
+- `GET /readyz` — Readiness + ephemeris mode (`ephemeris`: `swiss` or `moshier-fallback`)
+- `GET /api/v1/capabilities` — Implemented endpoints, supported dashas, ayanamsas, and ephemeris status
+- `GET /api/v1/samples` — List sample request bodies (if configured)
+- `GET /api/v1/samples/{name}` — Fetch a named sample body
+
+## MCP Server (for AI Agents)
+- Endpoint: `POST https://dhruvil8-vedicjyotish.hf.space/mcp/` (also accepts `/mcp`; `GET /mcp/` for SSE/info)
+- Protocol: JSON-RPC 2.0 Streamable HTTP (49 tools mirroring the REST API)
+- Quick discovery:
+  ```bash
+  curl -sS -X POST https://dhruvil8-vedicjyotish.hf.space/mcp/ \
+    -H "Content-Type: application/json" \
+    -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+  ```
+
+## Shared Request Shape (`birth_data` & `profile`)
+Most `POST /api/v1/chart/*` endpoints accept:
+```json
+{
+  "birth_data": {
+    "date": "01/01/1990",
+    "time": "12:00:00",
+    "city": "New Delhi",
+    "lat": 28.6139,
+    "lon": 77.2090,
+    "timezone_offset_hours": 5.5
+  },
+  "profile": {
+    "ayanamsa": "Lahiri",
+    "node_type": "Mean",
+    "house_system": "WholeSign",
+    "dasha_year": "MeanSidereal365.256364",
+    "dasha_start": "birth"
+  }
+}
+```
+- `date`: `"DD/MM/YYYY"` (24h `time`: `"HH:MM"` or `"HH:MM:SS"`)
+- `profile.ayanamsa`: `Lahiri` (default), `TrueChitra` / `True-Lahiri` (Jagannatha Hora default), `Raman`, `KP`, `Yukteshwar`, `TruePushya`, `Fagan`, `Tropical`, `SuryaSiddhanta`, `SsCitra`, `Ushashashi`, `Aryabhata`, `Aryabhata-Msun`, `SuryaSiddhanta-Msun`, `SS-Revati`, `TrueRevati`, `TrueMula`, `KP-Senthil`
+- `profile.node_type`: `Mean` (default) or `True`
+- `profile.house_system`: `WholeSign` (default), `Placidus`, `Sripati`, `Equal`, `Koch`
+- `profile.dasha_year`: `MeanSidereal365.256364` (default), `Sidereal365.256363004` (True Sidereal), `Savana360`, `Tropical365.2422`, `Lunar354.36707`
+- `profile.dasha_start`: `birth` (default — clamps all dashas to birth instant) or `pre_birth` (theoretical pre-birth balance start)
+
+## Core REST Endpoints
+- `POST /api/v1/chart/full` (alias: `POST /calculate_chart`) — Core chart, planets, D1, vargas, Vimshottari, Ashtakavarga, transits
+- `POST /api/v1/chart/complete` — Full aggregate (adds strength, sphutas, doshas, yogas, upagrahas, special lagnas, Jaimini)
+- `POST /api/v1/chart/rasi` — D1 Rasi chart only
+- `POST /api/v1/chart/varga` — Single divisional chart (`division`: `D1`..`D150`, optional `chart_method`)
+- `POST /api/v1/chart/bhava-chalit` — Bhava Chalit cusps & shifted placements
+- `POST /api/v1/chart/dasha` — Any graha/rasi dasha (`system`: `Vimshottari`, `Yogini`, `Ashtottari`, `Chara`, `Narayana`, `Kalachakra`, etc., `level`: 1..3)
+- `POST /api/v1/chart/annual-dasha` — Annual / Tajaka dashas (`years_completed`)
+- `POST /api/v1/chart/tajaka` — Varshaphala (annual solar return) chart
+- `POST /api/v1/chart/strength` — Shadbala, Bhava Bala, Vimshopaka (Shad/Sapta/Dasa/Shodasa), Harsha, Panchavargeeya, Dwadasavargeeya, aspect table
+- `POST /api/v1/chart/sphutas` — All 14 sphutas (including exact Gulika-based TriSphuta, ChatusSphuta, PanchaSphuta, Prana, Deha, Mrityu, Sookshma TriSphuta)
+- `POST /api/v1/chart/doshas` — Manglik, Kala Sarpa, Guru Chandala, Pitra, combustion, retrograde
+- `POST /api/v1/chart/argala` — Argala & Virodhargala for houses 1–12
+- `POST /api/v1/chart/yogas` — Classical & Raja yogas
+- `POST /api/v1/chart/longevity` — Ayurdaya calculation data
+- `POST /api/v1/chart/panchanga` — Tithi, Nakshatra, Yoga, Karana, Vara, Sunrise/Sunset (`rise_set_mode`: `hindu` or `apparent`), Choghadiya, Hora, Kaala windows
+- `POST /api/v1/chart/calendar` (alias: `POST /calculate_calendar`) — Monthly lunar/solar Panchanga calendar with festivals & vrats
+- `POST /api/v1/chart/muhurta` — Muhurta windows
+- `POST /api/v1/chart/muhurtha/evaluate` (aliases: `/api/v1/muhurtha/evaluate`, `/calculate_muhurtha`) — Evaluate a candidate date/time muhurta
+- `POST /api/v1/chart/eclipse` & `GET /api/v1/chart/eclipses` — Solar/lunar eclipse times & listings
+- `POST /calculate_transits` — Current/target-date Gochar transits
+- `POST /api/v1/match/compatibility` — Ashtakoota (North) / Porutham (South) compatibility. Each side (`boy`, `girl`) accepts either `{ "birth_data": { ... } }` (or flat `{ "date", "time", "lat", "lon", "timezone_offset_hours" }`) **or** shorthand `{ "nakshatra_index": 0..26, "pada": 1..4 }`.
+- `GET /search_city?q=<name>` — Geocoding lookup (aliases `query`)
+
+## Extended REST Endpoints (`/api/v1/ext/*`)
+- Panchanga: `exact-rise-set`, `sign-entries`, `windows`, `nakshatra-pada`
+- Vratha: `observances`, `festivals`, `tithi-pravesha`, `nakshatra-dates`, `sankalpa-mantra`, `conjunctions`
+- `POST /api/v1/ext/pancha-pakshi`
+- Surya Siddhanta: `positions`, `panchanga`
+- Chart: `bhava-spans`, `graha-arudhas`, `stronger-rasi`, `arudha-varga`, `ashtakavarga-options`
+- Dasha: `applicability`, `sudarsana`
+- Sphuta: `exact`, `upagrahas-exact`, `gulika-exact`
+- Yogas: `classical`, `raja`
+- Eclipse: `magnitude`
+- Khanda: `ahargana`
+
+## Example `curl`
+```bash
+curl -sS -X POST https://dhruvil8-vedicjyotish.hf.space/api/v1/match/compatibility \
+  -H "Content-Type: application/json" \
+  -d '{"boy":{"nakshatra_index":1,"pada":2},"girl":{"nakshatra_index":4,"pada":1},"system":"north"}'
+```
+
+## Notes
+- For **Jagannatha Hora** matching, pass `"ayanamsa": "TrueChitra"`, `"node_type": "True"`, `"dasha_year": "Sidereal365.256363004"`, `"dasha_start": "pre_birth"`.
+- For **D-2 Uma Shambhu** (JHora's `D-2 (US)`), query `/api/v1/chart/varga` with `"division": "D2", "chart_method": 1`.

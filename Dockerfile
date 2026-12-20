@@ -29,12 +29,14 @@ RUN adduser --disabled-password --gecos '' appuser
 WORKDIR /app
 
 COPY --from=builder /app/target/release/jyotish-api ./jyotish-api
+COPY --from=builder /app/crates/jyotish-api/samples ./samples
 RUN chown -R appuser:appuser /app
 
 USER appuser
 EXPOSE 7860
 
 ENV PORT=7860 \
+    SAMPLES_DIR=/app/samples \
     RUST_LOG=info
 
 CMD ["./jyotish-api", "serve"]

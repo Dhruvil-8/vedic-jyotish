@@ -42,6 +42,13 @@ curl -s -X POST http://localhost:7860/api/v1/chart/full \
 MCP runs over stdio with `./target/release/jyotish-api mcp`, or over HTTP at
 `POST /mcp/`.
 
+## Live API & MCP (Hugging Face Spaces)
+
+- Base URL: `https://dhruvil8-vedicjyotish.hf.space`
+- MCP endpoint (49 tools, JSON-RPC 2.0): `POST https://dhruvil8-vedicjyotish.hf.space/mcp/`
+- Full AI-agent reference of all REST & MCP endpoints, request shapes, and profile options: [`llms.txt`](./llms.txt)
+- Health & ephemeris status: `GET /health`, `GET /readyz`, `GET /api/v1/capabilities`
+
 ## Library use
 
 ```toml

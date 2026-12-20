@@ -529,8 +529,15 @@ async fn match_web_h(
     if let Some(obj) = raw_req.as_object_mut() {
         for side in ["boy", "girl"] {
             if let Some(val) = obj.get(side).cloned() {
-                let norm = normalize_web_birth_payload(&val);
-                obj.insert(side.to_string(), norm);
+                let is_birth_side = val.as_object().is_some_and(|o| {
+                    o.contains_key("birth_data")
+                        || o.contains_key("date")
+                        || o.contains_key("time")
+                });
+                if is_birth_side {
+                    let norm = normalize_web_birth_payload(&val);
+                    obj.insert(side.to_string(), norm);
+                }
             }
         }
     }

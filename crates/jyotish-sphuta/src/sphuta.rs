@@ -1227,49 +1227,42 @@ fn part_info_from_events(
         return None;
     }
     let jd_local = jd_ut + tz_hours / 24.0;
-    let midnight_ut = ((jd_local + 0.5).floor() - 0.5) - tz_hours / 24.0;
     if jd_ut < sunrise {
-        // Pre-dawn branch (Python: tob_hrs < srise).
+        // Pre-dawn branch: night runs from previous evening's sunset to today's sunrise.
         let sunset_prev = prev_sunset?;
         if sunset_prev.partial_cmp(&sunrise) != Some(std::cmp::Ordering::Less) {
             return None;
         }
-        let srise_h = (sunrise - midnight_ut) * 24.0;
-        let sset_prev_h = (sunset_prev - (midnight_ut - 1.0)) * 24.0;
-        let dur_h = (sset_prev_h - srise_h).abs();
-        if !dur_h.is_finite() || dur_h <= 0.0 {
+        let night_days = sunrise - sunset_prev;
+        if !night_days.is_finite() || night_days <= 0.0 {
             return None;
         }
+        let part_days = night_days / 8.0;
         let part = NIGHT_RULERS[civil_vaara(jd_local - 1.0)]
             .iter()
             .position(|&ruler| ruler == planet_id)? as f64;
-        let start_h = srise_h + part * dur_h / 8.0;
         return Some(InternalUpagrahaInfo {
-            part_start_jd_ut: midnight_ut + start_h / 24.0,
-            part_duration_days: dur_h / 8.0 / 24.0,
+            part_start_jd_ut: sunset_prev + part * part_days,
+            part_duration_days: part_days,
         });
     }
     if jd_ut >= sunset {
-        // Post-sunset branch (Python: tob_hrs > sset; equality at
-        // sunset itself is treated as post-sunset here, a
-        // measure-zero boundary difference).
+        // Post-sunset branch: night runs from today's sunset to next morning's sunrise.
         let sunrise_next = next_sunrise?;
         if sunset.partial_cmp(&sunrise_next) != Some(std::cmp::Ordering::Less) {
             return None;
         }
-        let sset_h = (sunset - midnight_ut) * 24.0;
-        let srise_next_h = (sunrise_next - (midnight_ut + 1.0)) * 24.0;
-        let dur_h = (sset_h - srise_next_h).abs();
-        if !dur_h.is_finite() || dur_h <= 0.0 {
+        let night_days = sunrise_next - sunset;
+        if !night_days.is_finite() || night_days <= 0.0 {
             return None;
         }
+        let part_days = night_days / 8.0;
         let part = NIGHT_RULERS[civil_vaara(jd_local)]
             .iter()
             .position(|&ruler| ruler == planet_id)? as f64;
-        let start_h = srise_next_h + part * dur_h / 8.0;
         return Some(InternalUpagrahaInfo {
-            part_start_jd_ut: midnight_ut + start_h / 24.0,
-            part_duration_days: dur_h / 8.0 / 24.0,
+            part_start_jd_ut: sunset + part * part_days,
+            part_duration_days: part_days,
         });
     }
     // Daytime branch (unchanged absolute-instant formula).
@@ -1646,9 +1639,13 @@ mod tests {
             );
             assert!(values.contains_key(key));
         }
+        // Corrected night route (anchors to previous evening's sunset
+        // and uses true night length sunrise - sunset_prev; PyJHora's
+        // original formula mistakenly anchored to sunrise and used
+        // daytime length). tri = (306.78 + 355.89 + 121.19) % 360.
         assert!(
-            close(values["tri"].longitude_deg, 241.95717541810425, 1.0),
-            "night stub tri={} vs oracle-derived 241.95717541810425",
+            close(values["tri"].longitude_deg, 63.86144100950776, 1.0),
+            "night stub tri={} vs expected 63.86144100950776",
             values["tri"].longitude_deg
         );
         for key in [
@@ -1713,7 +1710,7 @@ mod tests {
         }
         assert_eq!(values.len(), 14);
         assert!(
-            close(values["tri"].longitude_deg, 241.95717541810425, 1.0),
+            close(values["tri"].longitude_deg, 63.86144100950776, 1.0),
             "night stub tri={}",
             values["tri"].longitude_deg
         );
@@ -2049,11 +2046,9 @@ mod tests {
 
     #[test]
     fn upagrahas_night_both_present_supplied_and_unsupplied() {
-        // Delhi 1990-01-01 02:00 IST (pre-dawn). Python oracle night
-        // values (drik.gulika_raw / maandi_raw, py -3.11):
-        // Gulika 299.28717541810425, Maandi 311.95197189874045.
-        const GULIKA_NIGHT_ORACLE: f64 = 299.28717541810425;
-        const MAANDI_NIGHT_ORACLE: f64 = 311.95197189874045;
+        // Corrected night route (true night interval sunset_prev..sunrise).
+        const GULIKA_NIGHT_EXPECTED: f64 = 121.1914410095078;
+        const MAANDI_NIGHT_EXPECTED: f64 = 132.37593299331306;
         let jd_local_night = 2447892.5 + 2.0 / 24.0;
         let jd_ut_night = jd_local_night - TZ / 24.0;
         // Supplied Gulika (daytime oracle value, deliberately not the
@@ -2065,8 +2060,8 @@ mod tests {
         assert_eq!(out[0].name, "Maandi");
         assert_eq!(out[0].source, GulikaSource::Approx);
         assert!(
-            close(out[0].longitude_deg, MAANDI_NIGHT_ORACLE, 1.0),
-            "night stub maandi {} vs oracle {MAANDI_NIGHT_ORACLE}",
+            close(out[0].longitude_deg, MAANDI_NIGHT_EXPECTED, 1.0),
+            "night stub maandi {} vs expected {MAANDI_NIGHT_EXPECTED}",
             out[0].longitude_deg
         );
         assert_eq!(out[1].name, "Gulika");
@@ -2081,13 +2076,13 @@ mod tests {
         assert_eq!(out[0].source, GulikaSource::Approx);
         assert_eq!(out[1].source, GulikaSource::Approx);
         assert!(
-            close(out[1].longitude_deg, GULIKA_NIGHT_ORACLE, 1.0),
-            "night stub gulika {} vs oracle {GULIKA_NIGHT_ORACLE}",
+            close(out[1].longitude_deg, GULIKA_NIGHT_EXPECTED, 1.0),
+            "night stub gulika {} vs expected {GULIKA_NIGHT_EXPECTED}",
             out[1].longitude_deg
         );
         assert!(
-            close(out[0].longitude_deg, MAANDI_NIGHT_ORACLE, 1.0),
-            "night stub maandi {} vs oracle {MAANDI_NIGHT_ORACLE}",
+            close(out[0].longitude_deg, MAANDI_NIGHT_EXPECTED, 1.0),
+            "night stub maandi {} vs expected {MAANDI_NIGHT_EXPECTED}",
             out[0].longitude_deg
         );
     }
@@ -2333,8 +2328,8 @@ mod tests {
         let ctx_night = BirthCtx::new(jd_ut_night, TZ, LAT, LON, LAGNA);
         let g_night = gulika_longitude(&StubEphemeris, &ctx_night).unwrap();
         assert!(
-            close(g_night, 299.28717541810425, 1.0),
-            "stub night gulika {g_night} vs oracle 299.28717541810425"
+            close(g_night, 121.1914410095078, 1.0),
+            "stub night gulika {g_night} vs expected 121.1914410095078"
         );
         // Solver failure (NaN Sun) is an Err under both names.
         assert!(gulika_longitude(&NaNSunEphemeris, &ctx).is_err());
