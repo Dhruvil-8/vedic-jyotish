@@ -1255,11 +1255,16 @@ fn dig_bala_ctx(ctx: &Ctx, method: u32) -> [f64; 7] {
         }
         dbp
     } else {
-        // Method 1 (default; used by shad_bala): distance from the
-        // powerless-house cusp, NO wrap or clamp in the oracle.
+        // Method 1 (default; used by shad_bala): shortest arc distance
+        // from the powerless-house cusp, wrapped to [0, 180] so Dig Bala
+        // is always strictly within [0, 60] shashtiamsas.
         for p in 0..7 {
             let powerless = bm[DIG_POWERLESS_HOUSES[p]];
-            dbp[p] = py_round2((powerless - ctx.lons[p]).abs() / 3.0);
+            let mut diff = (powerless - ctx.lons[p]).abs() % 360.0;
+            if diff > 180.0 {
+                diff = 360.0 - diff;
+            }
+            dbp[p] = py_round2(diff / 3.0);
         }
         dbp
     }
@@ -1305,7 +1310,11 @@ fn nathonnath_bala(ctx: &Ctx, ev: &SunEvents) -> [f64; 7] {
 }
 
 fn paksha_bala(ctx: &Ctx) -> [f64; 7] {
-    let pb = py_round2((ctx.lons[SUN] - ctx.lons[MOON]).abs() / 3.0);
+    let mut diff = (ctx.lons[SUN] - ctx.lons[MOON]).abs() % 360.0;
+    if diff > 180.0 {
+        diff = 360.0 - diff;
+    }
+    let pb = py_round2(diff / 3.0);
     let mut pbp = [pb; 7];
     let (benefics, malefics) = benefics_and_malefics(ctx);
     for &p in &benefics {

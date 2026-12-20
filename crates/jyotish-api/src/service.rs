@@ -1478,10 +1478,14 @@ pub fn dasha_periods<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Val
             internal_err("DashaError", &e)
         }
     })?;
-    let periods: Vec<Value> = jyotish_dashas::pivot_periods(&rows, graha_depth)
-        .iter()
-        .map(dasha_node_json)
-        .collect();
+    let clamp_to_birth = profile.clamp_dasha_to_birth()?;
+    let pivoted = jyotish_dashas::pivot_periods(&rows, graha_depth);
+    let final_nodes = if clamp_to_birth {
+        clamp_dasha_nodes_to_birth(pivoted, (birth.year, birth.month, birth.day, birth.frac_hour))
+    } else {
+        pivoted
+    };
+    let periods: Vec<Value> = final_nodes.iter().map(dasha_node_json).collect();
     Ok(json!({
         "system": system,
         "depth": graha_depth,
@@ -1552,10 +1556,14 @@ fn rasi_dasha_value<E: Ephemeris + 'static>(
             internal_err("DashaError", &e)
         }
     })?;
-    let periods: Vec<Value> = jyotish_dashas::pivot_periods(&rows, level)
-        .iter()
-        .map(dasha_node_json)
-        .collect();
+    let clamp_to_birth = profile.clamp_dasha_to_birth()?;
+    let pivoted = jyotish_dashas::pivot_periods(&rows, level);
+    let final_nodes = if clamp_to_birth {
+        clamp_dasha_nodes_to_birth(pivoted, (birth.year, birth.month, birth.day, birth.frac_hour))
+    } else {
+        pivoted
+    };
+    let periods: Vec<Value> = final_nodes.iter().map(dasha_node_json).collect();
     Ok(json!({
         "system": system,
         "depth": level,
