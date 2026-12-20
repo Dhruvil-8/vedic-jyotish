@@ -872,6 +872,7 @@ dependencies = [
  "jyotish-dashas",
  "jyotish-eclipse",
  "jyotish-ephem",
+ "jyotish-interpret",
  "jyotish-khanda",
  "jyotish-longevity",
  "jyotish-match",
@@ -953,6 +954,14 @@ dependencies = [
  "serde_json",
  "thiserror",
  "uniffi",
+]
+
+[[package]]
+name = "jyotish-interpret"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

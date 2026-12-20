@@ -40,6 +40,7 @@ jyotish-vratha = { path = "../jyotish-vratha" }
 jyotish-pancha-paksha = { path = "../jyotish-pancha-paksha" }
 jyotish-surya-siddhanta = { path = "../jyotish-surya-siddhanta" }
 jyotish-khanda = { path = "../jyotish-khanda" }
+jyotish-interpret = { path = "../jyotish-interpret" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys = "0.3"

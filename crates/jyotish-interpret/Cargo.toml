@@ -1,0 +1,10 @@
+[package]
+name = "jyotish-interpret"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Rule-based Vedic Jyotish interpretation engine shared by REST, MCP, Web WASM, and Android FFI"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

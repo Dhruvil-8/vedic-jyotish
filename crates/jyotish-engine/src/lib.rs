@@ -121,6 +121,7 @@ pub const ENDPOINTS: &[&str] = &[
     "chart/argala",
     "chart/yogas",
     "chart/longevity",
+    "chart/interpret",
     "calculate_transits",
     "match/compatibility",
 ];
@@ -178,6 +179,7 @@ impl<E: Ephemeris + 'static> Engine<E> {
             "chart/argala" => service::argala_block(&self.eph, request),
             "chart/yogas" => service::yogas_block(&self.eph, request),
             "chart/longevity" => service::longevity_block(&self.eph, request),
+            "chart/interpret" => service::interpret_handler(request),
             "calculate-transits" | "transits" => service::transits_at(&self.eph, request),
             "match/compatibility" | "compatibility" => {
                 service::compatibility_handler(&self.eph, request)

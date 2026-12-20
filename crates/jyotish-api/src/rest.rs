@@ -549,6 +549,14 @@ async fn match_web_h(
     Ok(Json(out).into_response())
 }
 
+async fn interpret_h(
+    req: Result<Json<Value>, axum::extract::rejection::JsonRejection>,
+) -> Result<Response, ApiError> {
+    let Json(raw_req) = req.map_err(|e| ApiError::validation(format!("invalid JSON body: {e}")))?;
+    let out = service::interpret_handler(&raw_req)?;
+    Ok(Json(out).into_response())
+}
+
 async fn calculate_chart_h(
     State(state): State<Arc<AppState>>,
     req: Result<Json<Value>, axum::extract::rejection::JsonRejection>,
@@ -1211,6 +1219,7 @@ pub fn build_router(config: Config) -> Router {
         .route("/api/v1/chart/argala", post(argala_h))
         .route("/api/v1/chart/yogas", post(yogas_h))
         .route("/api/v1/chart/longevity", post(longevity_h))
+        .route("/api/v1/chart/interpret", post(interpret_h))
         .route("/calculate_transits", post(transits_h))
         .route("/api/v1/match/compatibility", post(match_web_h))
         .route("/search_city", get(search_city_h))

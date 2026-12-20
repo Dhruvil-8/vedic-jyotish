@@ -1172,7 +1172,171 @@ pub fn chart_complete<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Va
     obj.insert("bhava_chalit".into(), bhava_chalit);
     obj.insert("chara_dasha".into(), chara_dasha);
     obj.insert("moon".into(), moon);
+    let interpretations = build_interpretations_value(&out);
+    out.as_object_mut()
+        .expect("chart object")
+        .insert("interpretations".into(), interpretations);
     Ok(out)
+}
+
+/// Build dynamic, classical Parashari interpretations from a completed chart payload.
+pub fn build_interpretations_value(chart: &Value) -> Value {
+    // 1. Varga principles (D1..D150)
+    let mut varga_principles = Map::new();
+    for v in [
+        "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D16", "D20",
+        "D24", "D27", "D30", "D40", "D45", "D60", "D81", "D108", "D144", "D150",
+    ] {
+        varga_principles.insert(v.to_string(), json!(jyotish_interpret::varga_principle(v)));
+    }
+
+    // 2. Varga-aware house meanings (houses 1..=12 per key division)
+    let mut house_meanings = Map::new();
+    for v in ["D1", "D2", "D7", "D9", "D10", "D12", "D24"] {
+        let mut hmap = Map::new();
+        for h in 1u8..=12 {
+            hmap.insert(
+                h.to_string(),
+                json!(jyotish_interpret::house_meaning_for_varga(v, h)),
+            );
+        }
+        house_meanings.insert(v.to_string(), Value::Object(hmap));
+    }
+
+    // 3. Dynamic planet interpretations (D1 planetary_table)
+    let mut planets = Map::new();
+    if let Some(rows) = chart.get("planetary_table").and_then(Value::as_array) {
+        for p in rows {
+            let Some(name) = p.get("name").and_then(Value::as_str) else { continue };
+            let sign = p.get("sign").and_then(Value::as_str).unwrap_or("");
+            let house = p.get("house").and_then(Value::as_u64).unwrap_or(1) as u8;
+            let input = jyotish_interpret::PlanetPlacementInput {
+                planet: name.to_string(),
+                sign: sign.to_string(),
+                house,
+                varga: Some("D1".to_string()),
+                dignity: p.get("dignity").and_then(Value::as_str).map(str::to_string),
+                retrograde: p.get("retrograde").and_then(Value::as_bool).unwrap_or(false),
+                combust: p.get("combust").and_then(Value::as_bool).unwrap_or(false),
+                nakshatra: p.get("nakshatra").and_then(Value::as_str).map(str::to_string),
+                pada: p
+                    .get("nakshatra_pada")
+                    .or_else(|| p.get("pada"))
+                    .and_then(Value::as_u64)
+                    .map(|n| n as u8),
+            };
+            if let Ok(v) = serde_json::to_value(jyotish_interpret::interpret_planet(&input)) {
+                planets.insert(name.to_string(), v);
+            }
+        }
+    }
+
+    // 4. Classical yoga interpretations (distinct per yoga name + participating planets)
+    let mut yogas = Map::new();
+    let yoga_arr = chart
+        .pointer("/yogas/yogas_engine_raw/classical_yogas")
+        .or_else(|| chart.pointer("/yogas/classical"))
+        .or_else(|| chart.pointer("/yogas/yogas"))
+        .and_then(Value::as_array);
+    if let Some(arr) = yoga_arr {
+        for y in arr {
+            let Some(name) = y.get("name").and_then(Value::as_str) else { continue };
+            let pls: Vec<String> = y
+                .get("planets")
+                .and_then(Value::as_array)
+                .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+                .unwrap_or_default();
+            let raw_desc = y.get("description").and_then(Value::as_str);
+            yogas.insert(
+                name.to_string(),
+                json!(jyotish_interpret::interpret_yoga(name, &pls, raw_desc)),
+            );
+        }
+    }
+
+    // 5. Classical dosha interpretations
+    let mut doshas = Map::new();
+    let dosha_obj = chart
+        .pointer("/doshas/doshas")
+        .or_else(|| chart.get("doshas"))
+        .and_then(Value::as_object);
+    if let Some(obj) = dosha_obj {
+        for (k, v) in obj {
+            if matches!(k.as_str(), "note" | "moon_nakshatra" | "moon_pada") {
+                continue;
+            }
+            let present = v
+                .as_bool()
+                .or_else(|| v.as_array().and_then(|a| a.first()).and_then(Value::as_bool))
+                .or_else(|| v.get("present").and_then(Value::as_bool))
+                .unwrap_or(false);
+            doshas.insert(k.clone(), json!(jyotish_interpret::interpret_dosha(k, present)));
+        }
+    }
+
+    // 6. Mahadasha plain-language themes
+    let mut dashas = Map::new();
+    for pl in ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"] {
+        dashas.insert(pl.to_string(), json!(jyotish_interpret::interpret_dasha(pl, None)));
+    }
+
+    json!({
+        "varga_principles": Value::Object(varga_principles),
+        "house_meanings": Value::Object(house_meanings),
+        "planets": Value::Object(planets),
+        "yogas": Value::Object(yogas),
+        "doshas": Value::Object(doshas),
+        "dashas": Value::Object(dashas),
+    })
+}
+
+/// `POST /api/v1/chart/interpret` — interpret a planet, house, yoga, dosha, or dasha.
+pub fn interpret_handler(req: &Value) -> Result<Value, ApiError> {
+    if let Some(obj) = req.get("planet_placement") {
+        let input: jyotish_interpret::PlanetPlacementInput = serde_json::from_value(obj.clone())
+            .map_err(|e| ApiError::validation(format!("invalid planet_placement: {e}")))?;
+        return serde_json::to_value(jyotish_interpret::interpret_planet(&input))
+            .map_err(|e| internal_err("InterpretError", &e.to_string()));
+    }
+    if let Some(varga) = req.get("varga").and_then(Value::as_str) {
+        let house = req.get("house").and_then(Value::as_u64).map(|h| h as u8);
+        return Ok(json!({
+            "varga": varga,
+            "principle": jyotish_interpret::varga_principle(varga),
+            "house": house,
+            "house_meaning": house.map(|h| jyotish_interpret::house_meaning_for_varga(varga, h)),
+        }));
+    }
+    if let Some(name) = req.get("yoga").and_then(Value::as_str) {
+        let pls: Vec<String> = req
+            .get("planets")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+            .unwrap_or_default();
+        let raw_desc = req.get("description").and_then(Value::as_str);
+        return Ok(json!({
+            "yoga": name,
+            "explanation": jyotish_interpret::interpret_yoga(name, &pls, raw_desc),
+        }));
+    }
+    if let Some(key) = req.get("dosha").and_then(Value::as_str) {
+        let present = req.get("present").and_then(Value::as_bool).unwrap_or(true);
+        return Ok(json!({
+            "dosha": key,
+            "explanation": jyotish_interpret::interpret_dosha(key, present),
+        }));
+    }
+    if let Some(md) = req.get("md_lord").and_then(Value::as_str) {
+        let ad = req.get("ad_lord").and_then(Value::as_str);
+        return Ok(json!({
+            "md_lord": md,
+            "ad_lord": ad,
+            "explanation": jyotish_interpret::interpret_dasha(md, ad),
+        }));
+    }
+    Err(ApiError::validation(
+        "Provide one of: planet_placement, varga, yoga, dosha, or md_lord",
+    ))
 }
 
 /// `POST /api/v1/chart/rasi` (`service.chart_rasi`).
