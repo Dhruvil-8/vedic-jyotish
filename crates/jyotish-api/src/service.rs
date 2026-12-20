@@ -1326,6 +1326,47 @@ pub fn build_interpretations_value(chart: &Value) -> Value {
         }
     }
 
+    // 4b. Chart-specific house cards (D1)
+    let mut houses = Map::new();
+    for h in 1u8..=12 {
+        let Some(sign_code) = house_sign_code(h) else { continue };
+        let Some(lord) = house_lord_name(h) else { continue };
+        let lord_row = planet_row(&lord);
+        let occupants: Vec<String> = planet_rows
+            .iter()
+            .filter(|p| p.get("house").and_then(Value::as_u64) == Some(h as u64))
+            .filter_map(|p| p.get("name").and_then(Value::as_str).map(str::to_string))
+            .collect();
+        let input = jyotish_interpret::HouseCardInput {
+            house: h,
+            sign: sign_code,
+            varga: Some("D1".to_string()),
+            lord: lord.clone(),
+            lord_house: house_of(&lord),
+            lord_sign: lord_row
+                .and_then(|r| r.get("sign"))
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            lord_dignity: lord_row
+                .and_then(|r| r.get("dignity"))
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            lord_retrograde: lord_row
+                .and_then(|r| r.get("retrograde"))
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+            lord_combust: lord_row
+                .and_then(|r| r.get("combust"))
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+            lord_strength_ratio: strength_ratio(&lord),
+            occupants,
+        };
+        if let Ok(v) = serde_json::to_value(jyotish_interpret::interpret_house_card(&input)) {
+            houses.insert(h.to_string(), v);
+        }
+    }
+
     // 5. Classical yoga interpretations (distinct per yoga name + participating planets)
     let mut yogas = Map::new();
     let yoga_arr = chart
@@ -1352,6 +1393,7 @@ pub fn build_interpretations_value(chart: &Value) -> Value {
 
     // 6. Classical dosha interpretations with chart-specific context
     let mut doshas = Map::new();
+    let mut dosha_cards = Map::new();
     let dosha_obj = chart
         .pointer("/doshas/doshas")
         .or_else(|| chart.get("doshas"))
@@ -1410,6 +1452,11 @@ pub fn build_interpretations_value(chart: &Value) -> Value {
                 moon_nakshatra: moon_nakshatra.clone(),
                 conditions,
             };
+            let card = jyotish_interpret::interpret_dosha_card(k, present, &ctx);
+            dosha_cards.insert(
+                k.clone(),
+                serde_json::to_value(card).unwrap_or(Value::Null),
+            );
             doshas.insert(
                 k.clone(),
                 json!(jyotish_interpret::interpret_dosha_with_context(k, present, &ctx)),
@@ -1419,6 +1466,7 @@ pub fn build_interpretations_value(chart: &Value) -> Value {
 
     // 7. Mahadasha plain-language themes with actual planet placement context
     let mut dashas = Map::new();
+    let mut dasha_cards = Map::new();
     for pl in PLANET_NAMES {
         let row = planet_row(pl);
         let brief = jyotish_interpret::PlanetBrief {
@@ -1441,6 +1489,11 @@ pub fn build_interpretations_value(chart: &Value) -> Value {
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
         };
+        let card = jyotish_interpret::interpret_dasha_card(pl, None, Some(&brief), None);
+        dasha_cards.insert(
+            pl.to_string(),
+            serde_json::to_value(card).unwrap_or(Value::Null),
+        );
         dashas.insert(
             pl.to_string(),
             json!(jyotish_interpret::interpret_dasha_with_context(
@@ -1468,10 +1521,13 @@ pub fn build_interpretations_value(chart: &Value) -> Value {
         "varga_principles": Value::Object(varga_principles),
         "house_meanings": Value::Object(house_meanings),
         "planets": Value::Object(planets),
+        "houses": Value::Object(houses),
         "house_lords": Value::Object(house_lords),
         "yogas": Value::Object(yogas),
         "doshas": Value::Object(doshas),
+        "dosha_cards": Value::Object(dosha_cards),
         "dashas": Value::Object(dashas),
+        "dasha_cards": Value::Object(dasha_cards),
         "sign_properties": jyotish_interpret::sign_properties_json(),
         "moon_sign": moon_sign,
         "general_caution": jyotish_interpret::general_caution(),
@@ -1484,6 +1540,12 @@ pub fn interpret_handler(req: &Value) -> Result<Value, ApiError> {
         let input: jyotish_interpret::PlanetPlacementInput = serde_json::from_value(obj.clone())
             .map_err(|e| ApiError::validation(format!("invalid planet_placement: {e}")))?;
         return serde_json::to_value(jyotish_interpret::interpret_planet(&input))
+            .map_err(|e| internal_err("InterpretError", &e.to_string()));
+    }
+    if let Some(obj) = req.get("house_card") {
+        let input: jyotish_interpret::HouseCardInput = serde_json::from_value(obj.clone())
+            .map_err(|e| ApiError::validation(format!("invalid house_card: {e}")))?;
+        return serde_json::to_value(jyotish_interpret::interpret_house_card(&input))
             .map_err(|e| internal_err("InterpretError", &e.to_string()));
     }
     if let Some(varga) = req.get("varga").and_then(Value::as_str) {
@@ -1524,21 +1586,55 @@ pub fn interpret_handler(req: &Value) -> Result<Value, ApiError> {
                 .map(|a| a.iter().filter_map(|x| x.as_u64().map(|n| n as u8)).collect())
                 .unwrap_or_default(),
         };
+        let card = jyotish_interpret::interpret_dosha_card(key, present, &ctx);
+        let explanation = card
+            .classical_reference
+            .clone()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| jyotish_interpret::interpret_dosha_with_context(key, present, &ctx));
         return Ok(json!({
             "dosha": key,
-            "explanation": jyotish_interpret::interpret_dosha_with_context(key, present, &ctx),
+            "explanation": explanation,
+            "card": card,
         }));
     }
     if let Some(md) = req.get("md_lord").and_then(Value::as_str) {
         let ad = req.get("ad_lord").and_then(Value::as_str);
+        let md_brief = match req.get("md_brief") {
+            Some(v) => Some(
+                serde_json::from_value::<jyotish_interpret::PlanetBrief>(v.clone())
+                    .map_err(|e| ApiError::validation(format!("invalid md_brief: {e}")))?,
+            ),
+            None => None,
+        };
+        let ad_brief = match req.get("ad_brief") {
+            Some(v) => Some(
+                serde_json::from_value::<jyotish_interpret::PlanetBrief>(v.clone())
+                    .map_err(|e| ApiError::validation(format!("invalid ad_brief: {e}")))?,
+            ),
+            None => None,
+        };
+        let card = jyotish_interpret::interpret_dasha_card(
+            md,
+            ad,
+            md_brief.as_ref(),
+            ad_brief.as_ref(),
+        );
+        let explanation = jyotish_interpret::interpret_dasha_with_context(
+            md,
+            ad,
+            md_brief.as_ref(),
+            ad_brief.as_ref(),
+        );
         return Ok(json!({
             "md_lord": md,
             "ad_lord": ad,
-            "explanation": jyotish_interpret::interpret_dasha(md, ad),
+            "explanation": explanation,
+            "card": card,
         }));
     }
     Err(ApiError::validation(
-        "Provide one of: planet_placement, varga, yoga, dosha, or md_lord",
+        "Provide one of: planet_placement, house_card, varga, yoga, dosha, or md_lord",
     ))
 }
 

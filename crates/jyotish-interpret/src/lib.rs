@@ -315,6 +315,255 @@ pub fn sign_traits(sign: &str) -> Option<SignTraits> {
     })
 }
 
+/// A labelled chart factor backing a UI interpretation card.
+#[derive(Debug, Clone, Serialize)]
+pub struct InterpretationFactor {
+    pub label: String,
+    pub value: String,
+}
+
+impl InterpretationFactor {
+    fn new(label: impl Into<String>, value: impl Into<String>) -> Self {
+        Self {
+            label: label.into(),
+            value: value.into(),
+        }
+    }
+}
+
+/// Card-ready structure consumed directly by web, desktop and Android UI.
+#[derive(Debug, Clone, Serialize)]
+pub struct InterpretationCard {
+    pub summary_short: String,
+    pub themes: Vec<String>,
+    pub factors: Vec<InterpretationFactor>,
+    pub status_label: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub classical_reference: Option<String>,
+    pub caution: String,
+}
+
+const CARD_CAUTION: &str =
+    "General classical tendency — judge with the full chart, aspects, strength, varga and dasha.";
+
+fn card_caution() -> String {
+    CARD_CAUTION.to_string()
+}
+
+/// Short, UI-friendly theme label for a house.
+pub fn house_theme(house: u8) -> &'static str {
+    match house.clamp(1, 12) {
+        1 => "Self & Vitality",
+        2 => "Wealth & Family",
+        3 => "Courage & Siblings",
+        4 => "Home & Mother",
+        5 => "Intellect & Creativity",
+        6 => "Service & Health",
+        7 => "Partnerships & Marriage",
+        8 => "Transformation & Longevity",
+        9 => "Dharma & Fortune",
+        10 => "Career & Status",
+        11 => "Gains & Community",
+        _ => "Expansion & Liberation",
+    }
+}
+
+fn clip_card_text(text: &str, max_chars: usize) -> String {
+    let cleaned = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if cleaned.chars().count() <= max_chars {
+        return cleaned;
+    }
+    let mut out: String = cleaned
+        .chars()
+        .take(max_chars.saturating_sub(1))
+        .collect();
+    out = out.trim_end().to_string();
+    out.push('…');
+    out
+}
+
+fn first_sentence(text: &str, max_chars: usize) -> String {
+    let cleaned = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if cleaned.is_empty() {
+        return String::new();
+    }
+    let head = cleaned
+        .find(". ")
+        .map(|idx| &cleaned[..=idx])
+        .unwrap_or(cleaned.as_str());
+    clip_card_text(head, max_chars)
+}
+
+fn push_theme(themes: &mut Vec<String>, item: impl Into<String>) {
+    let raw = item.into();
+    let theme = raw.trim();
+    if theme.is_empty() || themes.len() >= 10 {
+        return;
+    }
+    if !themes
+        .iter()
+        .any(|existing| existing.eq_ignore_ascii_case(theme))
+    {
+        themes.push(theme.to_string());
+    }
+}
+
+fn display_dignity(raw: &str) -> String {
+    let lower = raw.trim().to_ascii_lowercase();
+    if lower.is_empty() {
+        return String::new();
+    }
+    if lower.contains("exalt") {
+        "Exalted".into()
+    } else if lower.contains("debilit") {
+        "Debilitated".into()
+    } else if lower.contains("mool") || lower.contains("mula") {
+        "Moolatrikona".into()
+    } else if lower.contains("own") || lower.contains("swa") {
+        "Own Sign".into()
+    } else if lower.contains("friend") {
+        "Friend".into()
+    } else if lower.contains("enemy") {
+        "Enemy".into()
+    } else if lower.contains("neutral") {
+        "Neutral".into()
+    } else {
+        raw.trim().to_string()
+    }
+}
+
+fn strength_short_label(ratio: f64) -> &'static str {
+    if ratio >= 1.25 {
+        "Strong"
+    } else if ratio >= 0.95 {
+        "Adequate"
+    } else {
+        "Developing"
+    }
+}
+
+fn strength_sentence(ratio: f64) -> String {
+    if ratio >= 1.25 {
+        format!("Shadbala is strong ({ratio:.2}× required), supporting delivery.")
+    } else if ratio >= 0.95 {
+        format!("Shadbala is adequate ({ratio:.2}× required).")
+    } else {
+        format!(
+            "Shadbala is below the classical requirement ({ratio:.2}×), so results mature through effort and support."
+        )
+    }
+}
+
+fn dignity_card_status(dignity: Option<&str>, ratio: Option<f64>) -> String {
+    let lower = dignity.unwrap_or("").trim().to_ascii_lowercase();
+    let valid_ratio = ratio.filter(|r| r.is_finite() && *r > 0.0);
+    let strong_ratio = valid_ratio.map(|r| r >= 1.25).unwrap_or(false);
+    let low_ratio = valid_ratio.map(|r| r < 0.95).unwrap_or(false);
+    if lower.contains("exalt") {
+        "Exalted placement".into()
+    } else if lower.contains("debilit") {
+        if strong_ratio {
+            "Debilitated but strengthened".into()
+        } else {
+            "Challenging placement".into()
+        }
+    } else if lower.contains("own") || lower.contains("mool") || lower.contains("swa") {
+        "Strong dignity placement".into()
+    } else if strong_ratio {
+        "Strong placement".into()
+    } else if low_ratio {
+        "Developing placement".into()
+    } else if lower.contains("enemy") {
+        "Needs conscious balance".into()
+    } else if lower.is_empty() && valid_ratio.is_none() {
+        "Chart placement".into()
+    } else {
+        "Balanced placement".into()
+    }
+}
+
+fn dignity_sentence(dignity: &str, ratio: Option<f64>) -> Option<String> {
+    let raw = dignity.trim();
+    let valid_ratio = ratio.filter(|r| r.is_finite() && *r > 0.0);
+    if raw.is_empty() && valid_ratio.is_none() {
+        return None;
+    }
+    let mut parts: Vec<String> = Vec::new();
+    if !raw.is_empty() {
+        let lower = raw.to_ascii_lowercase();
+        parts.push(if lower.contains("exalt") {
+            "Exalted dignity gives this placement clear strength.".to_string()
+        } else if lower.contains("debilit") {
+            "Debilitated dignity asks for patience and support; check Neecha Bhanga and dasha.".to_string()
+        } else if lower.contains("own") || lower.contains("mool") || lower.contains("swa") {
+            "Own-sign dignity makes its expression self-reliant and steady.".to_string()
+        } else if lower.contains("friend") {
+            "Friendly dignity gives supportive expression.".to_string()
+        } else if lower.contains("enemy") {
+            "Inimical dignity asks for conscious balance with the sign lord's priorities.".to_string()
+        } else if lower.contains("neutral") {
+            "Neutral dignity keeps results mixed, shaped by aspects and dasha.".to_string()
+        } else {
+            format!("Dignity: {}.", display_dignity(raw))
+        });
+    }
+    if let Some(r) = valid_ratio {
+        parts.push(strength_sentence(r));
+    }
+    Some(parts.join(" "))
+}
+
+fn sign_factor_value(traits: &SignTraits) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if !traits.element.is_empty() {
+        parts.push(traits.element.clone());
+    }
+    if !traits.quality.is_empty() {
+        parts.push(traits.quality.clone());
+    }
+    if !traits.lord.is_empty() {
+        parts.push(format!("lord {}", traits.lord));
+    }
+    if !traits.guna.is_empty() {
+        parts.push(format!("guna {}", traits.guna));
+    }
+    if !traits.purushartha.is_empty() {
+        parts.push(format!("purushartha {}", traits.purushartha));
+    }
+    parts.join(" · ")
+}
+
+fn sign_traits_sentence(traits: &Option<SignTraits>) -> Option<String> {
+    let t = traits.as_ref()?;
+    let positive = t.positive_trait.trim().trim_end_matches('.');
+    let growth = t.growth_area.trim().trim_end_matches('.');
+    if positive.is_empty() && growth.is_empty() {
+        return None;
+    }
+    Some(match (positive.is_empty(), growth.is_empty()) {
+        (false, false) => format!("Sign strengths: {positive}; watch: {growth}."),
+        (false, true) => format!("Sign strengths: {positive}."),
+        (true, false) => format!("Growth area: {growth}."),
+        (true, true) => return None,
+    })
+}
+
+fn push_sign_themes(themes: &mut Vec<String>, traits: &Option<SignTraits>) {
+    let Some(t) = traits.as_ref() else { return };
+    if !t.element.is_empty() {
+        push_theme(themes, format!("{} sign", t.element));
+    }
+    if !t.quality.is_empty() {
+        push_theme(themes, t.quality.clone());
+    }
+    if !t.guna.is_empty() {
+        push_theme(themes, t.guna.clone());
+    }
+    if !t.purushartha.is_empty() {
+        push_theme(themes, t.purushartha.clone());
+    }
+}
+
 fn lookup_planet_in_house(planet: &str, house: u8) -> Option<&'static str> {
     let p = normalize_planet(planet)?;
     if !(1..=12).contains(&house) {
@@ -366,11 +615,73 @@ pub fn moon_sign_interpretation(sign: &str) -> Option<Value> {
         .get(key.as_str())?
         .as_object()?
         .clone();
-    obj.insert("sign".into(), json!(SIGNS[idx - 1].full));
+    let sign_full = SIGNS[idx - 1].full;
+    obj.insert("sign".into(), json!(sign_full));
     obj.insert(
         "source".into(),
         json!("Classical Janma Rasi general tendencies (PyJHora language resource)"),
     );
+
+    let traits = sign_traits(sign_full);
+    let sections = obj
+        .get("sections")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let summary_source = sections
+        .iter()
+        .find(|sec| {
+            sec.get("heading")
+                .and_then(Value::as_str)
+                .map(|h| h.to_ascii_lowercase().contains("mental"))
+                .unwrap_or(false)
+        })
+        .or_else(|| {
+            sections.iter().find(|sec| {
+                sec.get("heading")
+                    .and_then(Value::as_str)
+                    .map(|h| h.to_ascii_lowercase().contains("general"))
+                    .unwrap_or(false)
+            })
+        })
+        .or_else(|| sections.first())
+        .and_then(|sec| sec.get("text").and_then(Value::as_str))
+        .unwrap_or("");
+    let summary_short = if summary_source.trim().is_empty() {
+        format!("Moon in {sign_full} sets the Janma Rasi, colouring emotional habits and receptivity.")
+    } else {
+        format!(
+            "Moon in {sign_full} — {}",
+            clip_card_text(summary_source.trim(), 230)
+        )
+    };
+
+    let mut themes: Vec<String> = vec!["Janma Rasi".into(), format!("Moon in {sign_full}")];
+    push_sign_themes(&mut themes, &traits);
+    let mut factors = vec![InterpretationFactor::new("Moon sign", sign_full)];
+    if let Some(t) = &traits {
+        let sign_quality = sign_factor_value(t);
+        if !sign_quality.is_empty() {
+            factors.push(InterpretationFactor::new("Sign qualities", sign_quality));
+        }
+        if !t.positive_trait.trim().is_empty() {
+            factors.push(InterpretationFactor::new("Positive traits", t.positive_trait.clone()));
+        }
+        if !t.growth_area.trim().is_empty() {
+            factors.push(InterpretationFactor::new("Growth area", t.growth_area.clone()));
+        }
+    }
+    let card = InterpretationCard {
+        summary_short,
+        themes,
+        factors,
+        status_label: format!("Moon in {sign_full}"),
+        classical_reference: None,
+        caution: card_caution(),
+    };
+    if let Ok(card_value) = serde_json::to_value(card) {
+        obj.insert("card".into(), card_value);
+    }
     Some(Value::Object(obj))
 }
 
@@ -416,6 +727,7 @@ pub struct PlanetInterpretation {
     pub headline: String,
     pub summary: String,
     pub modifiers: Vec<String>,
+    pub card: InterpretationCard,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub classical_house_reference: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -562,6 +874,166 @@ pub fn interpret_planet(input: &PlanetPlacementInput) -> PlanetInterpretation {
         None
     };
 
+    // Build the concise, chart-specific card consumed by UI clients.
+    let ratio = input.strength_ratio.filter(|r| r.is_finite() && *r > 0.0);
+    let raw_dignity = input.dignity.as_deref().unwrap_or("").trim();
+    let mut summary_parts = vec![format!(
+        "In {}, {} in {} (House {}) channels {} through {}.",
+        varga, input.planet, sign_label, house, karaka, h_mean
+    )];
+    if let Some(sentence) = dignity_sentence(raw_dignity, ratio) {
+        summary_parts.push(sentence);
+    }
+    if !input.conjunct_planets.is_empty() {
+        let names: Vec<String> = input
+            .conjunct_planets
+            .iter()
+            .take(4)
+            .map(|name| {
+                normalize_planet(name)
+                    .unwrap_or(name.as_str())
+                    .to_string()
+            })
+            .collect();
+        let extra = if input.conjunct_planets.len() > 4 {
+            format!(" (+{} more)", input.conjunct_planets.len() - 4)
+        } else {
+            String::new()
+        };
+        summary_parts.push(format!("Conjunct {}{} in this chart.", names.join(", "), extra));
+    }
+    if let (Some(lord), Some(lord_house)) = (
+        input.house_lord.as_deref().filter(|s| !s.trim().is_empty()),
+        input.house_lord_house.filter(|h| (1..=12).contains(h)),
+    ) {
+        summary_parts.push(format!(
+            "House lord {lord} sits in House {lord_house}."
+        ));
+    }
+    if input.retrograde && !matches!(normalize_planet(&input.planet), Some("Rahu") | Some("Ketu")) {
+        summary_parts.push("Retrograde motion internalizes and intensifies its themes.".to_string());
+    }
+    if input.combust {
+        summary_parts.push("Combustion blends its expression with solar themes.".to_string());
+    }
+    if let Some(sentence) = sign_traits_sentence(&traits) {
+        summary_parts.push(sentence);
+    }
+
+    let mut card_themes: Vec<String> = Vec::new();
+    push_theme(&mut card_themes, house_theme(house));
+    if varga != "D1" {
+        push_theme(&mut card_themes, format!("{varga} lens"));
+    }
+    if !raw_dignity.is_empty() {
+        let label = display_dignity(raw_dignity);
+        if !label.is_empty() {
+            push_theme(&mut card_themes, label);
+        }
+    }
+    if let Some(r) = ratio {
+        push_theme(&mut card_themes, format!("{} Shadbala", strength_short_label(r)));
+    }
+    push_sign_themes(&mut card_themes, &traits);
+    if let Some(nak) = input.nakshatra.as_deref().filter(|n| !n.trim().is_empty()) {
+        let pada = input.pada.map(|p| format!(" (Pada {p})")).unwrap_or_default();
+        push_theme(&mut card_themes, format!("{nak}{pada}"));
+    }
+    for name in input.conjunct_planets.iter().take(3) {
+        let label = normalize_planet(name).unwrap_or(name.as_str());
+        push_theme(&mut card_themes, format!("With {label}"));
+    }
+    if input.retrograde && !matches!(normalize_planet(&input.planet), Some("Rahu") | Some("Ketu")) {
+        push_theme(&mut card_themes, "Retrograde");
+    }
+    if input.combust {
+        push_theme(&mut card_themes, "Combust");
+    }
+
+    let mut card_factors: Vec<InterpretationFactor> = vec![
+        InterpretationFactor::new(
+            "Placement",
+            format!("House {house} in {sign_label} ({varga})"),
+        ),
+        InterpretationFactor::new(
+            "House theme",
+            format!("{}: {}", house_theme(house), h_mean),
+        ),
+        InterpretationFactor::new("Varga lens", varga_principle(&varga).to_string()),
+    ];
+    if let Some(t) = &traits {
+        let qualities = sign_factor_value(t);
+        if !qualities.is_empty() {
+            card_factors.push(InterpretationFactor::new("Sign qualities", qualities));
+        }
+    }
+    if !raw_dignity.is_empty() {
+        card_factors.push(InterpretationFactor::new("Dignity", display_dignity(raw_dignity)));
+    }
+    if let Some(r) = ratio {
+        card_factors.push(InterpretationFactor::new(
+            "Shadbala",
+            format!("{r:.2}× required ({})", strength_short_label(r)),
+        ));
+    }
+    if let Some(nak) = input.nakshatra.as_deref().filter(|n| !n.trim().is_empty()) {
+        let pada = input.pada.map(|p| format!(" (Pada {p})")).unwrap_or_default();
+        card_factors.push(InterpretationFactor::new(
+            "Nakshatra",
+            format!("{nak}{pada}"),
+        ));
+    }
+    if !input.conjunct_planets.is_empty() {
+        let names: Vec<String> = input
+            .conjunct_planets
+            .iter()
+            .map(|name| {
+                let label = normalize_planet(name).unwrap_or(name.as_str());
+                let nature = if natural_benefic(label) {
+                    "natural benefic"
+                } else {
+                    "natural malefic"
+                };
+                format!("{label} ({nature})")
+            })
+            .collect();
+        card_factors.push(InterpretationFactor::new("Conjunct planets", names.join(", ")));
+    }
+    if let (Some(lord), Some(lord_house)) = (
+        input.house_lord.as_deref().filter(|s| !s.trim().is_empty()),
+        input.house_lord_house.filter(|h| (1..=12).contains(h)),
+    ) {
+        card_factors.push(InterpretationFactor::new(
+            "House lord",
+            format!("{lord} placed in House {lord_house}"),
+        ));
+    }
+    let mut motion: Vec<&str> = Vec::new();
+    if input.retrograde
+        && !matches!(normalize_planet(&input.planet), Some("Rahu") | Some("Ketu"))
+    {
+        motion.push("Retrograde");
+    }
+    if input.combust {
+        motion.push("Combust");
+    }
+    if !motion.is_empty() {
+        card_factors.push(InterpretationFactor::new("Motion", motion.join(", ")));
+    }
+
+    let mut status_label = dignity_card_status(input.dignity.as_deref(), ratio);
+    if status_label == "Chart placement" && varga != "D1" {
+        status_label = format!("{varga} placement");
+    }
+    let card = InterpretationCard {
+        summary_short: summary_parts.join(" "),
+        themes: card_themes,
+        factors: card_factors,
+        status_label,
+        classical_reference: classical_house_reference.clone(),
+        caution: card_caution(),
+    };
+
     PlanetInterpretation {
         planet: input.planet.clone(),
         varga,
@@ -571,6 +1043,7 @@ pub fn interpret_planet(input: &PlanetPlacementInput) -> PlanetInterpretation {
         headline,
         summary,
         modifiers,
+        card,
         classical_house_reference,
         sign_traits: traits,
     }
@@ -608,6 +1081,7 @@ pub struct HouseLordInterpretation {
     pub headline: String,
     pub summary: String,
     pub modifiers: Vec<String>,
+    pub card: InterpretationCard,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub classical_reference: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -692,6 +1166,108 @@ pub fn interpret_house_lord(input: &HouseLordInput) -> HouseLordInterpretation {
         .and_then(|lh| lookup_house_lord(house, lh))
         .map(str::to_string);
 
+    let ratio = input.strength_ratio.filter(|r| r.is_finite() && *r > 0.0);
+    let raw_dignity = input.dignity.as_deref().unwrap_or("").trim();
+    let mut card_summary_parts = vec![match (lord_house, lord_sign_label.as_deref()) {
+        (Some(lh), Some(ls)) => format!(
+            "{lord} rules House {house} ({}) and sits in House {lh} in {ls}, routing these matters through {} and {lord_karaka}.",
+            house_theme(house),
+            house_meaning_for_varga("D1", lh)
+        ),
+        (Some(lh), None) => format!(
+            "{lord} rules House {house} ({}) and sits in House {lh}, routing these matters through that house.",
+            house_theme(house)
+        ),
+        _ => format!(
+            "{lord} rules House {house} ({}); its placement and dignity decide how these matters are delivered.",
+            house_theme(house)
+        ),
+    }];
+    if let Some(sentence) = dignity_sentence(raw_dignity, ratio) {
+        card_summary_parts.push(sentence);
+    }
+    if input.retrograde && !matches!(lord.as_str(), "Rahu" | "Ketu") {
+        card_summary_parts.push("Retrograde motion internalizes the lord's delivery.".to_string());
+    }
+    if input.combust {
+        card_summary_parts.push("Combustion blends the lord's expression with solar themes.".to_string());
+    }
+    if let Some(sentence) = sign_traits_sentence(&traits) {
+        card_summary_parts.push(sentence);
+    }
+
+    let mut card_themes: Vec<String> = vec![format!("House {house}: {}", house_theme(house))];
+    push_sign_themes(&mut card_themes, &traits);
+    push_theme(&mut card_themes, format!("Lord: {lord}"));
+    if let Some(lh) = lord_house {
+        push_theme(&mut card_themes, format!("Lord in House {lh}"));
+    }
+    if !raw_dignity.is_empty() {
+        push_theme(&mut card_themes, display_dignity(raw_dignity));
+    }
+    if let Some(r) = ratio {
+        push_theme(&mut card_themes, format!("{} Shadbala", strength_short_label(r)));
+    }
+    if input.retrograde && !matches!(lord.as_str(), "Rahu" | "Ketu") {
+        push_theme(&mut card_themes, "Retrograde");
+    }
+    if input.combust {
+        push_theme(&mut card_themes, "Combust");
+    }
+
+    let mut card_factors: Vec<InterpretationFactor> = vec![
+        InterpretationFactor::new(
+            "House",
+            format!("House {house} in {sign_label}"),
+        ),
+        InterpretationFactor::new(
+            "House theme",
+            format!("{}: {}", house_theme(house), h_mean),
+        ),
+        InterpretationFactor::new("Ruling lord", lord.clone()),
+    ];
+    if let Some(lh) = lord_house {
+        let placement = match lord_sign_label.as_deref() {
+            Some(ls) => format!("House {lh} in {ls}"),
+            None => format!("House {lh}"),
+        };
+        card_factors.push(InterpretationFactor::new("Lord placement", placement));
+    }
+    if !raw_dignity.is_empty() {
+        card_factors.push(InterpretationFactor::new("Lord dignity", display_dignity(raw_dignity)));
+    }
+    if let Some(r) = ratio {
+        card_factors.push(InterpretationFactor::new(
+            "Lord Shadbala",
+            format!("{r:.2}× required ({})", strength_short_label(r)),
+        ));
+    }
+    if let Some(t) = &traits {
+        let qualities = sign_factor_value(t);
+        if !qualities.is_empty() {
+            card_factors.push(InterpretationFactor::new("Sign qualities", qualities));
+        }
+    }
+    let mut motion: Vec<&str> = Vec::new();
+    if input.retrograde && !matches!(lord.as_str(), "Rahu" | "Ketu") {
+        motion.push("Retrograde");
+    }
+    if input.combust {
+        motion.push("Combust");
+    }
+    if !motion.is_empty() {
+        card_factors.push(InterpretationFactor::new("Motion", motion.join(", ")));
+    }
+
+    let card = InterpretationCard {
+        summary_short: card_summary_parts.join(" "),
+        themes: card_themes,
+        factors: card_factors,
+        status_label: dignity_card_status(input.dignity.as_deref(), ratio),
+        classical_reference: classical_reference.clone(),
+        caution: card_caution(),
+    };
+
     HouseLordInterpretation {
         house,
         sign: sign_label.to_string(),
@@ -701,8 +1277,249 @@ pub fn interpret_house_lord(input: &HouseLordInput) -> HouseLordInterpretation {
         headline,
         summary,
         modifiers,
+        card,
         classical_reference,
         sign_traits: traits,
+    }
+}
+
+/// Structured input for a chart-specific house card.
+#[derive(Debug, Clone, Deserialize)]
+pub struct HouseCardInput {
+    pub house: u8,
+    pub sign: String,
+    #[serde(default)]
+    pub varga: Option<String>,
+    #[serde(default)]
+    pub lord: String,
+    #[serde(default)]
+    pub lord_house: Option<u8>,
+    #[serde(default)]
+    pub lord_sign: Option<String>,
+    #[serde(default)]
+    pub lord_dignity: Option<String>,
+    #[serde(default)]
+    pub lord_retrograde: bool,
+    #[serde(default)]
+    pub lord_combust: bool,
+    #[serde(default)]
+    pub lord_strength_ratio: Option<f64>,
+    #[serde(default)]
+    pub occupants: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct HouseCard {
+    pub house: u8,
+    pub sign: String,
+    pub varga: String,
+    pub category: &'static str,
+    pub meaning: String,
+    pub headline: String,
+    pub occupants: Vec<String>,
+    pub card: InterpretationCard,
+}
+
+/// Compose a chart-specific house card including its ruling lord and occupants.
+pub fn interpret_house_card(input: &HouseCardInput) -> HouseCard {
+    let varga = input.varga.as_deref().unwrap_or("D1").to_ascii_uppercase();
+    let house = input.house.clamp(1, 12);
+    let sign_label = find_sign(&input.sign)
+        .map(|s| s.full)
+        .unwrap_or(input.sign.as_str());
+    let h_mean = house_meaning_for_varga(&varga, house);
+    let h_cat = house_category(house);
+    let traits = sign_traits(&input.sign);
+    let lord = normalize_planet(&input.lord)
+        .map(str::to_string)
+        .unwrap_or_else(|| input.lord.trim().to_string());
+    let lord_house = input.lord_house.filter(|h| (1..=12).contains(h));
+    let lord_sign_label = input
+        .lord_sign
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| {
+            find_sign(s)
+                .map(|x| x.full.to_string())
+                .unwrap_or_else(|| s.to_string())
+        });
+    let ratio = input
+        .lord_strength_ratio
+        .filter(|r| r.is_finite() && *r > 0.0);
+    let raw_dignity = input.lord_dignity.as_deref().unwrap_or("").trim();
+
+    let headline = format!("House {house} in {sign_label} ({varga})");
+    let mut summary_parts = vec![format!(
+        "House {house} ({}) in {sign_label} governs {h_mean}.",
+        house_theme(house)
+    )];
+    if !lord.is_empty() {
+        let lord_text = match (lord_house, lord_sign_label.as_deref()) {
+            (Some(lh), Some(ls)) => format!(
+                "{lord} rules this house and sits in House {lh} in {ls}, linking these matters to {} and {}.",
+                house_meaning_for_varga("D1", lh),
+                planet_karakatva(&lord)
+            ),
+            (Some(lh), None) => format!(
+                "{lord} rules this house and sits in House {lh}, linking these matters to that house and {}.",
+                planet_karakatva(&lord)
+            ),
+            _ => format!(
+                "{lord} rules this house; its placement and dignity decide how these matters are delivered."
+            ),
+        };
+        summary_parts.push(lord_text);
+        if let Some(sentence) = dignity_sentence(raw_dignity, ratio) {
+            summary_parts.push(sentence);
+        }
+        if input.lord_retrograde && !matches!(lord.as_str(), "Rahu" | "Ketu") {
+            summary_parts.push("Its lord is retrograde, internalizing delivery.".to_string());
+        }
+        if input.lord_combust {
+            summary_parts.push("Its lord is combust, blending delivery with solar themes.".to_string());
+        }
+    }
+    if !input.occupants.is_empty() {
+        summary_parts.push(format!(
+            "Occupying planets: {}.",
+            input.occupants.join(", ")
+        ));
+    } else {
+        summary_parts
+            .push("No planets occupy this house; its themes operate mainly through the sign lord.".to_string());
+    }
+    if let Some(sentence) = sign_traits_sentence(&traits) {
+        summary_parts.push(sentence);
+    }
+
+    let classical_reference = if varga == "D1" {
+        lord_house
+            .and_then(|lh| lookup_house_lord(house, lh))
+            .map(str::to_string)
+    } else {
+        None
+    };
+
+    let mut themes: Vec<String> = Vec::new();
+    push_theme(&mut themes, house_theme(house));
+    if varga != "D1" {
+        push_theme(&mut themes, format!("{varga} lens"));
+    }
+    push_sign_themes(&mut themes, &traits);
+    if !lord.is_empty() {
+        push_theme(&mut themes, format!("Lord: {lord}"));
+    }
+    if let Some(lh) = lord_house {
+        push_theme(&mut themes, format!("Lord in House {lh}"));
+    }
+    if !raw_dignity.is_empty() {
+        push_theme(&mut themes, display_dignity(raw_dignity));
+    }
+    if let Some(r) = ratio {
+        push_theme(&mut themes, format!("{} Shadbala", strength_short_label(r)));
+    }
+    if input.occupants.is_empty() {
+        push_theme(&mut themes, "Vacant house");
+    } else {
+        push_theme(
+            &mut themes,
+            format!(
+                "{} planet{} here",
+                input.occupants.len(),
+                if input.occupants.len() == 1 { "" } else { "s" }
+            ),
+        );
+    }
+
+    let mut factors: Vec<InterpretationFactor> = vec![
+        InterpretationFactor::new("House", format!("House {house} in {sign_label}")),
+        InterpretationFactor::new(
+            "House theme",
+            format!("{}: {}", house_theme(house), h_mean),
+        ),
+    ];
+    if !lord.is_empty() {
+        factors.push(InterpretationFactor::new(
+            "Ruling lord",
+            lord.clone(),
+        ));
+    }
+    if let Some(lh) = lord_house {
+        let placement = match lord_sign_label.as_deref() {
+            Some(ls) => format!("House {lh} in {ls}"),
+            None => format!("House {lh}"),
+        };
+        factors.push(InterpretationFactor::new("Lord placement", placement));
+    }
+    if !raw_dignity.is_empty() {
+        factors.push(InterpretationFactor::new(
+            "Lord dignity",
+            display_dignity(raw_dignity),
+        ));
+    }
+    if let Some(r) = ratio {
+        factors.push(InterpretationFactor::new(
+            "Lord Shadbala",
+            format!("{r:.2}× required ({})", strength_short_label(r)),
+        ));
+    }
+    if let Some(t) = &traits {
+        let qualities = sign_factor_value(t);
+        if !qualities.is_empty() {
+            factors.push(InterpretationFactor::new("Sign qualities", qualities));
+        }
+    }
+    factors.push(InterpretationFactor::new(
+        "Occupants",
+        if input.occupants.is_empty() {
+            "None".to_string()
+        } else {
+            input.occupants.join(", ")
+        },
+    ));
+    let mut motion: Vec<&str> = Vec::new();
+    if input.lord_retrograde && !matches!(lord.as_str(), "Rahu" | "Ketu") {
+        motion.push("Retrograde");
+    }
+    if input.lord_combust {
+        motion.push("Combust");
+    }
+    if !motion.is_empty() {
+        factors.push(InterpretationFactor::new("Lord motion", motion.join(", ")));
+    }
+    if varga != "D1" {
+        factors.push(InterpretationFactor::new(
+            "Varga lens",
+            varga_principle(&varga).to_string(),
+        ));
+    }
+
+    let status_label = if lord.is_empty() {
+        "House focus".into()
+    } else {
+        format!(
+            "Lord: {}",
+            dignity_card_status(input.lord_dignity.as_deref(), ratio)
+        )
+    };
+    let card = InterpretationCard {
+        summary_short: summary_parts.join(" "),
+        themes,
+        factors,
+        status_label,
+        classical_reference: classical_reference.clone(),
+        caution: card_caution(),
+    };
+
+    HouseCard {
+        house,
+        sign: sign_label.to_string(),
+        varga,
+        category: h_cat,
+        meaning: h_mean.to_string(),
+        headline,
+        occupants: input.occupants.clone(),
+        card,
     }
 }
 
@@ -716,6 +1533,91 @@ pub struct YogaInterpretation {
     pub explanation: String,
     pub planets: Vec<String>,
     pub matched_classical_reference: bool,
+    pub card: InterpretationCard,
+}
+
+fn build_yoga_card(
+    rule: &str,
+    result: &str,
+    explanation: &str,
+    planets: &[String],
+    matched: bool,
+) -> InterpretationCard {
+    let source_text = if !result.trim().is_empty() {
+        result
+    } else if !rule.trim().is_empty() {
+        rule
+    } else {
+        explanation
+    };
+    let core = first_sentence(source_text, 230);
+    let formed = if planets.is_empty() {
+        String::new()
+    } else {
+        format!(" Formed in this chart by {}.", planets.join(", "))
+    };
+    let summary_short = if core.is_empty() {
+        format!("Detected yoga combination.{formed}")
+    } else {
+        format!("{core}{formed}")
+    };
+
+    let mut themes: Vec<String> = Vec::new();
+    for planet in planets.iter().take(4) {
+        let label = normalize_planet(planet).unwrap_or(planet.as_str());
+        push_theme(&mut themes, label);
+    }
+    push_theme(
+        &mut themes,
+        if matched {
+            "Classical rule matched"
+        } else {
+            "Detected combination"
+        },
+    );
+
+    let mut factors = vec![InterpretationFactor::new(
+        "Participating planets",
+        if planets.is_empty() {
+            "Not specified".to_string()
+        } else {
+            planets.join(", ")
+        },
+    )];
+    if !rule.trim().is_empty() {
+        factors.push(InterpretationFactor::new("Formation rule", rule.trim()));
+    }
+    if !result.trim().is_empty() {
+        factors.push(InterpretationFactor::new(
+            "Classical result",
+            clip_card_text(result, 260),
+        ));
+    }
+    factors.push(InterpretationFactor::new(
+        "Reference status",
+        if matched {
+            "Matched classical yoga reference"
+        } else {
+            "Engine yoga rule / general result"
+        },
+    ));
+
+    InterpretationCard {
+        summary_short,
+        themes,
+        factors,
+        status_label: if matched {
+            "Classical rule matched".into()
+        } else {
+            "Detected yoga".into()
+        },
+        classical_reference: if rule.trim().is_empty() {
+            None
+        } else {
+            Some(format!("Formation: {}\nResult: {}", rule.trim(), result.trim()))
+        },
+        caution: card_caution(),
+    }
 }
 
 fn prettify_key(key: &str) -> String {
@@ -816,6 +1718,7 @@ pub fn interpret_yoga_detailed(
         } else {
             format!("Classical yoga ({name}).{formed}")
         };
+        let card = build_yoga_card(&rule, &result, &explanation, planets, true);
         return YogaInterpretation {
             key: name.to_string(),
             title,
@@ -824,6 +1727,7 @@ pub fn interpret_yoga_detailed(
             explanation,
             planets: planets.to_vec(),
             matched_classical_reference: true,
+            card,
         };
     }
 
@@ -843,6 +1747,7 @@ pub fn interpret_yoga_detailed(
         "Formed by the detected planetary/house relationship; judge strength by dignity, aspects and dasha.".to_string()
     });
     let explanation = format!("{result}{formed} Classical rule: {rule}");
+    let card = build_yoga_card(&rule, &result, &explanation, planets, false);
     YogaInterpretation {
         key: name.to_string(),
         title: prettify_key(name),
@@ -851,6 +1756,7 @@ pub fn interpret_yoga_detailed(
         explanation,
         planets: planets.to_vec(),
         matched_classical_reference: false,
+        card,
     }
 }
 
@@ -1023,8 +1929,243 @@ pub fn interpret_dosha(key: &str, present: bool) -> String {
     interpret_dosha_with_context(key, present, &DoshaContext::default())
 }
 
+/// Card-ready, non-fatalistic dosha result for UI display.
+#[derive(Debug, Clone, Serialize)]
+pub struct DoshaCard {
+    pub key: String,
+    pub display_name: String,
+    pub status: String,
+    pub status_label: String,
+    pub headline: String,
+    pub summary_short: String,
+    pub themes: Vec<String>,
+    pub factors: Vec<InterpretationFactor>,
+    pub classical_reference: Option<String>,
+    pub caution: String,
+}
+
+fn dosha_display_name(key: &str) -> String {
+    let k = key.to_ascii_lowercase();
+    if k.contains("kala") && k.contains("sarpa") {
+        "Kala Sarpa".into()
+    } else if k.contains("manglik") || k.contains("mangal") || k.contains("kuja") {
+        "Manglik / Kuja".into()
+    } else if k.contains("pitru") || k.contains("pitra") {
+        "Pitru Dosha".into()
+    } else if k.contains("guru") && (k.contains("chandal") || k.contains("chandala")) {
+        "Guru Chandala".into()
+    } else if k.contains("kalathra") {
+        "Kalathra Dosha".into()
+    } else if k.contains("ganda") {
+        "Ganda Moola".into()
+    } else if k.contains("ghata") {
+        "Ghata Dosha".into()
+    } else if k.contains("shrapit") {
+        "Shrapit Dosha".into()
+    } else {
+        prettify_key(&key.replace(' ', "_"))
+    }
+}
+
+fn pitru_condition_texts(ctx: &DoshaContext) -> Vec<String> {
+    if ctx.conditions.is_empty() {
+        return Vec::new();
+    }
+    let data = classical_data();
+    data.raw
+        .get("doshas")
+        .and_then(|d| d.get("pitru"))
+        .and_then(Value::as_array)
+        .map(|arr| {
+            ctx.conditions
+                .iter()
+                .filter_map(|&idx| arr.get(idx as usize).and_then(Value::as_str))
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Compose a structured dosha card from the engine's actual dosha flags/context.
+pub fn interpret_dosha_card(key: &str, present: bool, ctx: &DoshaContext) -> DoshaCard {
+    let k = key.to_ascii_lowercase();
+    let display_name = dosha_display_name(key);
+    let is_manglik = k.contains("manglik") || k.contains("mangal") || k.contains("kuja");
+    let exceptions_apply = present && ctx.exceptions && is_manglik;
+    let (status, status_label) = if !present {
+        ("not_present", "Not formed in this chart")
+    } else if exceptions_apply {
+        ("present_with_exceptions", "Present — classical exceptions apply")
+    } else {
+        ("present", "Present in this chart")
+    };
+    let explanation = interpret_dosha_with_context(key, present, ctx);
+
+    let mut themes: Vec<String> = Vec::new();
+    push_theme(&mut themes, status_label);
+    if is_manglik {
+        push_theme(&mut themes, "Mars");
+        push_theme(&mut themes, "Partnership intensity");
+    } else if k.contains("kala") && k.contains("sarpa") {
+        push_theme(&mut themes, "Rahu–Ketu axis");
+        push_theme(&mut themes, "Concentrated focus");
+    } else if k.contains("guru") && (k.contains("chandal") || k.contains("chandala")) {
+        push_theme(&mut themes, "Jupiter");
+        push_theme(&mut themes, "Rahu/Ketu");
+        push_theme(&mut themes, "Discernment");
+    } else if k.contains("pitru") || k.contains("pitra") {
+        push_theme(&mut themes, "Lineage karma");
+        push_theme(&mut themes, "Ancestral duties");
+    } else if k.contains("ganda") {
+        push_theme(&mut themes, "Moon nakshatra");
+        if let Some(nak) = ctx.moon_nakshatra.as_deref().filter(|s| !s.trim().is_empty()) {
+            push_theme(&mut themes, nak.trim().to_string());
+        }
+    } else if k.contains("kalathra") {
+        push_theme(&mut themes, "7th-house partnership");
+        push_theme(&mut themes, "Communication");
+    } else if k.contains("ghata") {
+        push_theme(&mut themes, "Mars–Saturn");
+        push_theme(&mut themes, "Discipline");
+    } else if k.contains("shrapit") {
+        push_theme(&mut themes, "Saturn–Rahu");
+        push_theme(&mut themes, "Patience");
+    } else {
+        push_theme(&mut themes, display_name.clone());
+    }
+    if let Some(h) = ctx.house.filter(|h| (1..=12).contains(h)) {
+        push_theme(&mut themes, format!("House {h}: {}", house_theme(h)));
+    }
+
+    let summary_short = if !present {
+        format!("{display_name} is not triggered by the engine's classical checks for this chart.")
+    } else if is_manglik {
+        match ctx.house.filter(|h| (1..=12).contains(h)) {
+            Some(h) => format!(
+                "Mars is in House {h} in this chart and the classical Manglik/Kuja check is flagged; assess the full chart and both partners rather than treating it as a verdict."
+            ),
+            None => "The classical Manglik/Kuja check is flagged in this chart; assess the full chart and both partners rather than treating it as a verdict.".to_string(),
+        }
+    } else if k.contains("kala") && k.contains("sarpa") {
+        match ctx.house.filter(|h| (1..=12).contains(h)) {
+            Some(h) => format!(
+                "All seven traditional planets lie on one side of the Rahu–Ketu axis (Rahu in House {h} in this chart), classically read as concentrated focus rather than a verdict."
+            ),
+            None => "All seven traditional planets lie on one side of the Rahu–Ketu axis, classically read as concentrated focus rather than a verdict.".to_string(),
+        }
+    } else if k.contains("guru") && (k.contains("chandal") || k.contains("chandala")) {
+        match ctx.house.filter(|h| (1..=12).contains(h)) {
+            Some(h) => format!(
+                "Jupiter shares a house/sign with Rahu or Ketu in House {h} in this chart; this blends wisdom with unconventional questioning and asks for clear ethics and discernment."
+            ),
+            None => "Jupiter shares a house/sign with Rahu or Ketu in this chart; this blends wisdom with unconventional questioning and asks for clear ethics and discernment.".to_string(),
+        }
+    } else if k.contains("pitru") || k.contains("pitra") {
+        let reasons = pitru_condition_texts(ctx);
+        if reasons.is_empty() {
+            clip_card_text(&explanation, 240)
+        } else {
+            let joined = reasons
+                .iter()
+                .map(|r| r.trim().trim_end_matches('.'))
+                .collect::<Vec<_>>()
+                .join("; ");
+            format!("Classical Pitru indicators present in this chart: {joined}.")
+        }
+    } else if k.contains("ganda") {
+        match ctx
+            .moon_nakshatra
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
+        {
+            Some(nak) => format!(
+                "Moon is in {} in this chart, one of the six Gandamoola nakshatras; classical tradition emphasizes early-life support and care, not a verdict.",
+                nak.trim()
+            ),
+            None => clip_card_text(&explanation, 240),
+        }
+    } else if k.contains("kalathra") {
+        "The engine's Kalathra/7th-house checks flag partnership themes in this chart; conscious communication and comparing both charts matter more than a label.".to_string()
+    } else if k.contains("ghata") {
+        match ctx.house.filter(|h| (1..=12).contains(h)) {
+            Some(h) => format!(
+                "Mars and Saturn share a house/sign in House {h} in this chart; drive and discipline combine and need constructive channelling."
+            ),
+            None => "Mars and Saturn share a house/sign in this chart; drive and discipline combine and need constructive channelling.".to_string(),
+        }
+    } else if k.contains("shrapit") {
+        match ctx.house.filter(|h| (1..=12).contains(h)) {
+            Some(h) => format!(
+                "Saturn and Rahu share a house/sign in House {h} in this chart; the classical reading stresses patience, integrity and long-term karmic lessons."
+            ),
+            None => "Saturn and Rahu share a house/sign in this chart; the classical reading stresses patience, integrity and long-term karmic lessons.".to_string(),
+        }
+    } else {
+        clip_card_text(&explanation, 240)
+    };
+    let mut summary_short = summary_short;
+    if exceptions_apply {
+        summary_short.push_str(
+            " Classical exceptions/cancellation factors are present in this chart and reduce intensity.",
+        );
+    }
+
+    let mut factors: Vec<InterpretationFactor> = vec![InterpretationFactor::new(
+        "Status",
+        status_label,
+    )];
+    if let Some(h) = ctx.house.filter(|h| (1..=12).contains(h)) {
+        factors.push(InterpretationFactor::new(
+            "Relevant house",
+            format!("House {h}: {}", house_theme(h)),
+        ));
+    }
+    if is_manglik {
+        factors.push(InterpretationFactor::new(
+            "Classical exceptions",
+            if exceptions_apply {
+                "Present in this chart"
+            } else {
+                "None flagged"
+            },
+        ));
+    }
+    if !ctx.conditions.is_empty() {
+        factors.push(InterpretationFactor::new(
+            "Pitru indicators",
+            format!("{} classical condition(s) flagged", ctx.conditions.len()),
+        ));
+    }
+    if let Some(nak) = ctx.moon_nakshatra.as_deref().filter(|s| !s.trim().is_empty()) {
+        factors.push(InterpretationFactor::new("Moon nakshatra", nak.trim()));
+    }
+    factors.push(InterpretationFactor::new(
+        "Chart basis",
+        "Engine dosha flags and classical conditions for this chart",
+    ));
+
+    DoshaCard {
+        key: key.to_string(),
+        display_name: display_name.clone(),
+        status: status.to_string(),
+        status_label: status_label.to_string(),
+        headline: format!("{display_name} — {status_label}"),
+        summary_short,
+        themes,
+        factors,
+        classical_reference: if explanation.trim().is_empty() {
+            None
+        } else {
+            Some(explanation)
+        },
+        caution: card_caution(),
+    }
+}
+
 /// Brief chart placement context for a planet used in dasha explanations.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Deserialize)]
 pub struct PlanetBrief {
     pub house: Option<u8>,
     pub sign: Option<String>,
@@ -1099,6 +2240,169 @@ pub fn interpret_dasha_with_context(
 /// Plain-language interpretation of an active Mahadasha (+ optional Antardasha).
 pub fn interpret_dasha(md_lord: &str, ad_lord: Option<&str>) -> String {
     interpret_dasha_with_context(md_lord, ad_lord, None, None)
+}
+
+/// Card-ready interpretation of a Mahadasha (+ optional Antardasha) using
+/// the actual placement context of the period lords.
+#[derive(Debug, Clone, Serialize)]
+pub struct DashaCard {
+    pub md_lord: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ad_lord: Option<String>,
+    pub headline: String,
+    pub status_label: String,
+    pub summary_short: String,
+    pub themes: Vec<String>,
+    pub factors: Vec<InterpretationFactor>,
+    pub caution: String,
+}
+
+fn brief_house_sign(brief: Option<&PlanetBrief>) -> Option<String> {
+    let b = brief?;
+    let house = b.house.filter(|h| (1..=12).contains(h));
+    let sign = b
+        .sign
+        .as_deref()
+        .map(|s| find_sign(s).map(|x| x.full).unwrap_or(s));
+    match (house, sign) {
+        (Some(h), Some(s)) => Some(format!("House {h} in {s}")),
+        (Some(h), None) => Some(format!("House {h}")),
+        (None, Some(s)) => Some(format!("in {s}")),
+        _ => None,
+    }
+}
+
+fn brief_motion(brief: Option<&PlanetBrief>) -> Option<String> {
+    let b = brief?;
+    let mut parts: Vec<&str> = Vec::new();
+    if b.retrograde {
+        parts.push("Retrograde");
+    }
+    if b.combust {
+        parts.push("Combust");
+    }
+    if parts.is_empty() {
+        None
+    } else {
+        Some(parts.join(", "))
+    }
+}
+
+fn add_brief_card_parts(
+    label: &str,
+    planet: &str,
+    brief: Option<&PlanetBrief>,
+    themes: &mut Vec<String>,
+    factors: &mut Vec<InterpretationFactor>,
+    summary_parts: &mut Vec<String>,
+) {
+    if let Some(placement) = brief_house_sign(brief) {
+        push_theme(themes, format!("{label}: {placement}"));
+        factors.push(InterpretationFactor::new(
+            format!("{label} placement"),
+            placement.clone(),
+        ));
+        summary_parts.push(format!(
+            "In this chart, {planet} ({label}) is placed in {placement}."
+        ));
+    }
+    let Some(b) = brief else { return };
+    let ratio = b.strength_ratio.filter(|r| r.is_finite() && *r > 0.0);
+    let dignity = b.dignity.as_deref().unwrap_or("").trim();
+    if let Some(sentence) = dignity_sentence(dignity, ratio) {
+        summary_parts.push(sentence);
+    }
+    if !dignity.is_empty() {
+        factors.push(InterpretationFactor::new(
+            format!("{label} dignity"),
+            display_dignity(dignity),
+        ));
+    }
+    if let Some(r) = ratio {
+        factors.push(InterpretationFactor::new(
+            format!("{label} Shadbala"),
+            format!("{r:.2}× required ({})", strength_short_label(r)),
+        ));
+    }
+    if let Some(motion) = brief_motion(brief) {
+        push_theme(themes, motion.clone());
+        factors.push(InterpretationFactor::new(format!("{label} motion"), motion));
+    }
+}
+
+/// Compose a structured dasha card from actual chart placement briefs.
+pub fn interpret_dasha_card(
+    md_lord: &str,
+    ad_lord: Option<&str>,
+    md_brief: Option<&PlanetBrief>,
+    ad_brief: Option<&PlanetBrief>,
+) -> DashaCard {
+    let md_k = planet_karakatva(md_lord);
+    let ad = ad_lord.filter(|s| !s.trim().is_empty());
+    let mut themes: Vec<String> = Vec::new();
+    push_theme(&mut themes, md_lord);
+    push_theme(&mut themes, "Mahadasha");
+    let mut factors: Vec<InterpretationFactor> = vec![
+        InterpretationFactor::new("Mahadasha lord", md_lord),
+        InterpretationFactor::new("Mahadasha focus", md_k),
+    ];
+    let mut summary_parts = vec![format!("{md_lord} Mahadasha brings {md_k} into focus.")];
+    add_brief_card_parts(
+        "Mahadasha",
+        md_lord,
+        md_brief,
+        &mut themes,
+        &mut factors,
+        &mut summary_parts,
+    );
+    if let Some(b) = md_brief {
+        if let Some(h) = b.house.filter(|h| (1..=12).contains(h)) {
+            push_theme(&mut themes, format!("House {h}: {}", house_theme(h)));
+        }
+    }
+    if let Some(ad_name) = ad {
+        let ad_k = planet_karakatva(ad_name);
+        push_theme(&mut themes, ad_name);
+        push_theme(&mut themes, "Antardasha");
+        factors.push(InterpretationFactor::new("Antardasha lord", ad_name));
+        factors.push(InterpretationFactor::new("Antardasha focus", ad_k));
+        summary_parts.push(format!("{ad_name} Antardasha adds {ad_k}."));
+        add_brief_card_parts(
+            "Antardasha",
+            ad_name,
+            ad_brief,
+            &mut themes,
+            &mut factors,
+            &mut summary_parts,
+        );
+        if let Some(b) = ad_brief {
+            if let Some(h) = b.house.filter(|h| (1..=12).contains(h)) {
+                push_theme(&mut themes, format!("House {h}: {}", house_theme(h)));
+            }
+        }
+    } else if md_brief.is_none() {
+        summary_parts.push(format!(
+            "Check {md_lord}'s house placement and dignity in this chart for the specific life areas it activates."
+        ));
+    }
+
+    DashaCard {
+        md_lord: md_lord.to_string(),
+        ad_lord: ad.map(str::to_string),
+        headline: match ad {
+            Some(ad_name) => format!("{md_lord} Mahadasha / {ad_name} Antardasha"),
+            None => format!("{md_lord} Mahadasha"),
+        },
+        status_label: if ad.is_some() {
+            "Mahadasha + Antardasha".into()
+        } else {
+            "Mahadasha".into()
+        },
+        summary_short: summary_parts.join(" "),
+        themes,
+        factors,
+        caution: card_caution(),
+    }
 }
 
 #[cfg(test)]
@@ -1261,5 +2565,186 @@ mod tests {
         assert!(out.contains("House 9"));
         assert!(out.contains("Exalted"));
         assert!(out.contains("Venus"));
+    }
+
+    #[test]
+    fn planet_card_is_chart_specific_and_varga_aware() {
+        let strong = interpret_planet(&PlanetPlacementInput {
+            planet: "Jupiter".into(),
+            sign: "Cn".into(),
+            house: 9,
+            varga: Some("D1".into()),
+            dignity: Some("Exalted".into()),
+            retrograde: false,
+            combust: false,
+            nakshatra: Some("Pushya".into()),
+            pada: Some(2),
+            strength_ratio: Some(1.3),
+            conjunct_planets: vec!["Moon".into()],
+            house_lord: Some("Moon".into()),
+            house_lord_house: Some(7),
+        });
+        assert!(strong.card.summary_short.contains("House 9"));
+        assert!(strong.card.summary_short.contains("Cancer"));
+        assert!(strong.card.summary_short.contains("Exalted"));
+        assert!(strong.card.summary_short.contains("Conjunct Moon"));
+        assert!(strong.card.summary_short.contains("House lord Moon sits in House 7"));
+        assert!(strong.card.status_label.contains("Exalted"));
+        assert!(strong.card.themes.iter().any(|t| t == "Exalted"));
+        assert!(strong
+            .card
+            .factors
+            .iter()
+            .any(|f| f.label == "Dignity" && f.value == "Exalted"));
+        assert!(strong.card.classical_reference.is_some());
+
+        let weak = interpret_planet(&PlanetPlacementInput {
+            planet: "Jupiter".into(),
+            sign: "Cp".into(),
+            house: 3,
+            varga: Some("D1".into()),
+            dignity: Some("Debilitated".into()),
+            retrograde: true,
+            combust: false,
+            nakshatra: None,
+            pada: None,
+            strength_ratio: Some(0.7),
+            conjunct_planets: vec![],
+            house_lord: None,
+            house_lord_house: None,
+        });
+        assert_ne!(strong.card.summary_short, weak.card.summary_short);
+        assert!(weak.card.summary_short.contains("Debilitated"));
+        assert!(weak.card.summary_short.contains("below the classical requirement"));
+        assert!(weak.card.themes.iter().any(|t| t == "Retrograde"));
+        assert!(weak
+            .card
+            .themes
+            .iter()
+            .any(|t| t == "Developing Shadbala"));
+
+        let varga = interpret_planet(&PlanetPlacementInput {
+            planet: "Venus".into(),
+            sign: "Li".into(),
+            house: 5,
+            varga: Some("D9".into()),
+            dignity: Some("Own".into()),
+            retrograde: false,
+            combust: false,
+            nakshatra: None,
+            pada: None,
+            strength_ratio: Some(1.1),
+            conjunct_planets: vec![],
+            house_lord: None,
+            house_lord_house: None,
+        });
+        assert!(varga.card.summary_short.contains("D9"));
+        assert!(varga.card.classical_reference.is_none());
+        assert!(varga.card.factors.iter().any(|f| f.label == "Varga lens"));
+        assert!(varga.card.themes.iter().any(|t| t == "D9 lens"));
+    }
+
+    #[test]
+    fn house_and_lord_cards_reflect_actual_placements() {
+        let house = interpret_house_card(&HouseCardInput {
+            house: 10,
+            sign: "Le".into(),
+            varga: Some("D1".into()),
+            lord: "Sun".into(),
+            lord_house: Some(7),
+            lord_sign: Some("Aq".into()),
+            lord_dignity: Some("Enemy".into()),
+            lord_retrograde: false,
+            lord_combust: false,
+            lord_strength_ratio: Some(0.9),
+            occupants: vec!["Saturn".into()],
+        });
+        assert!(house.card.summary_short.contains("Sun rules this house"));
+        assert!(house.card.summary_short.contains("House 7"));
+        assert!(house.card.summary_short.contains("Saturn"));
+        assert_eq!(house.occupants, vec!["Saturn".to_string()]);
+        assert!(house.card.status_label.starts_with("Lord:"));
+        assert!(house.card.factors.iter().any(|f| f.label == "Ruling lord"));
+        assert!(house.card.classical_reference.is_some());
+
+        let lord = interpret_house_lord(&HouseLordInput {
+            house: 10,
+            sign: "Le".into(),
+            lord: "Sun".into(),
+            lord_house: Some(7),
+            lord_sign: Some("Aq".into()),
+            dignity: Some("Enemy".into()),
+            retrograde: false,
+            combust: false,
+            strength_ratio: Some(1.08),
+        });
+        assert!(lord.card.summary_short.contains("Sun rules House 10"));
+        assert!(lord.card.summary_short.contains("House 7"));
+        assert!(lord.card.factors.iter().any(|f| f.label == "Lord placement"));
+    }
+
+    #[test]
+    fn yoga_dosha_dasha_and_moon_cards_are_structured() {
+        let yoga = interpret_yoga_detailed("gaja_kesari_yoga", &["Jupiter".into(), "Moon".into()], None);
+        assert!(yoga.card.summary_short.contains("Jupiter"));
+        assert!(yoga.card.themes.iter().any(|t| t == "Classical rule matched"));
+        assert!(yoga.card.factors.iter().any(|f| f.label == "Formation rule"));
+        assert!(yoga.card.classical_reference.is_some());
+
+        let manglik = interpret_dosha_card(
+            "manglik",
+            true,
+            &DoshaContext {
+                house: Some(7),
+                exceptions: true,
+                ..Default::default()
+            },
+        );
+        assert_eq!(manglik.status, "present_with_exceptions");
+        assert!(manglik.summary_short.contains("House 7"));
+        assert!(manglik.summary_short.contains("exceptions"));
+        assert!(manglik.factors.iter().any(|f| f.label == "Classical exceptions"));
+
+        let pitru = interpret_dosha_card(
+            "pitru_dosha",
+            true,
+            &DoshaContext {
+                conditions: vec![1, 3, 5],
+                ..Default::default()
+            },
+        );
+        assert!(pitru.summary_short.contains("Classical Pitru indicators"));
+        assert!(pitru.factors.iter().any(|f| f.label == "Pitru indicators"));
+
+        let absent = interpret_dosha_card("ghata", false, &DoshaContext::default());
+        assert_eq!(absent.status, "not_present");
+        assert!(absent.summary_short.contains("not triggered"));
+
+        let dasha = interpret_dasha_card(
+            "Jupiter",
+            Some("Venus"),
+            Some(&PlanetBrief {
+                house: Some(9),
+                sign: Some("Cancer".into()),
+                dignity: Some("Exalted".into()),
+                strength_ratio: Some(1.3),
+                retrograde: false,
+                combust: false,
+            }),
+            None,
+        );
+        assert!(dasha.headline.contains("Jupiter"));
+        assert!(dasha.summary_short.contains("House 9"));
+        assert!(dasha.summary_short.contains("Venus Antardasha"));
+        assert!(dasha.factors.iter().any(|f| f.label == "Mahadasha placement"));
+
+        let moon = moon_sign_interpretation("Taurus").expect("moon sign data");
+        let card = moon.get("card").expect("moon sign card");
+        assert!(card.get("summary_short").and_then(Value::as_str).is_some());
+        assert!(!card
+            .get("themes")
+            .and_then(Value::as_array)
+            .map(|a| a.is_empty())
+            .unwrap_or(true));
     }
 }
