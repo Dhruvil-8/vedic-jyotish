@@ -242,6 +242,16 @@ AGPL-3.0 terms described in `NOTICE`.
 
 AGPL-3.0-or-later. See `LICENSE` and `NOTICE`.
 
+The shared interpretation layer (`crates/jyotish-interpret`) embeds
+curated classical reference data in
+`crates/jyotish-interpret/data/classical_interpretations.json` (used by the
+REST/MCP API, Web WASM, desktop and Android FFI builds). That dataset adapts
+PyJHora's English language resources under AGPL-3.0 — © Open Astro
+Technologies, USA / Sundar Sundaresan — and VedAstro sign metadata under the
+MIT License — © 2014–2022 VedAstro @ VedAstro.org. Exact files, extracted
+fields, modifications and the full MIT notice text are documented in `NOTICE`
+and `crates/jyotish-interpret/data/README.md`.
+
 Because this project ports PyJHora (AGPL) and uses the Swiss Ephemeris
 (AGPL or commercial from Astrodienst), the combined work is AGPL. If you
 run a modified version as a network service, AGPL section 13 requires you

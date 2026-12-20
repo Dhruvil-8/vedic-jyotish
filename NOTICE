@@ -1,9 +1,8 @@
 vedic-jyotish - NOTICE
 =======================
 
-This project is a Rust rewrite of the PyJHora Vedic astrology engine.
-It is licensed under the GNU Affero General Public License v3.0 or later
-(AGPL-3.0-or-later); see the LICENSE file for the full text.
+This project is licensed under the GNU Affero General Public License v3.0 or
+later (AGPL-3.0-or-later); see the LICENSE file for the full text.
 
 Attribution and origins
 -----------------------
@@ -13,11 +12,72 @@ Attribution and origins
   parity verified against PyJHora and the Jagannatha Hora desktop
   application. PyJHora itself credits P. V. R. Narasimha Rao's book
   "Vedic Astrology: An Integrated Approach" (and Jagannatha Hora).
-- Classical rules implemented here follow P. V. R. Narasimha Rao,
+
+  PyJHora interpretation language resources (AGPL-3.0):
+  `crates/jyotish-interpret/data/classical_interpretations.json` includes a
+  curated, deterministic extraction from PyJHora's English language files
+  (`src/jhora/lang/prediction_msgs_en.json`, `yoga_msgs_en.json` and
+  `dosha_msgs_en.json`):
+    * `planets_in_houses` — classical planet-in-house reference passages
+      (9 grahas x 12 houses),
+    * `house_lords` — `lord_of_a_house_joining_lord_of_another_house`
+      placement references (12 houses x 12 lord houses),
+    * `janma_rasi` — `janma_raasi_1` Moon-sign general tendencies
+      ("Mental Tendencies", "Physical Tendencies", "General Tendencies"),
+    * `yogas` — formation rule and result text from `yoga_msgs_en.json`
+      (284 classical yoga entries),
+    * `doshas` — reference and house-specific text from `dosha_msgs_en.json`,
+    * `_meta.caution` — PyJHora's `general_prediction_caution`.
+  The extracted text is redistributed under AGPL-3.0, the license of the
+  source repository. Modifications are limited to selecting the required
+  tables, normalizing HTML tags/known typos and re-indexing by house/planet
+  name; see `crates/jyotish-interpret/data/README.md`. The Rust
+  `jyotish-interpret` crate composes these references with the calculated
+  chart's actual placements, dignity, strength, house lords, varga and dasha.
+  They are general classical references, not verdicts.
+
+- Classical rules implemented in the engine follow P. V. R. Narasimha Rao,
   "Vedic Astrology: An Integrated Approach" (free PDF from the author),
-  and classical sources (Brihat Parashara Hora Shastra etc.). Rule
-  statements are facts of the tradition; this project does not reproduce
-  copyrighted commentary text.
+  and classical sources (Brihat Parashara Hora Shastra etc.). Classical
+  reference excerpts included in `classical_interpretations.json` remain
+  the property of their respective source under the PyJHora AGPL-3.0
+  license described above.
+
+- VedAstro (MIT License) — sign metadata adapted from
+  `Library/Data/Enum/SignProperties.cs` in
+  https://github.com/VedAstro/VedAstro:
+    * Fields adapted into `sign_properties` in
+      `crates/jyotish-interpret/data/classical_interpretations.json`:
+      `abbreviation`, `quality`, `element`, `direction`, `guna`, `symbol`,
+      `lord`, `mode_of_rising`, `body_part`, `positive_trait`,
+      `purushartha`, `growth_area`, `constitution`, `fruitfulness`.
+  The adapted metadata is used inside this AGPL-3.0-or-later crate for sign
+  characterization in UI and interpretation outputs. The original VedAstro
+  MIT license notice is reproduced below.
+
+    The MIT License
+
+    Copyright (c) 2014–2022 VedAstro @ VedAstro.org
+
+    Permission is hereby granted, free of charge, to any person obtaining
+    a copy of this software and associated documentation files (the
+    "Software"), to deal in the Software without restriction, including
+    without limitation the rights to use, copy, modify, merge, publish,
+    distribute, sublicense, and/or sell copies of the Software, and to
+    permit persons to whom the Software is furnished to do so, subject to
+    the following conditions:
+
+    The above copyright notice and this permission notice shall be
+    included in all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+    EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+    NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+    LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+    OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+    WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 - Swiss Ephemeris: (c) Astrodienst, Alois Treindl et al. The C library is
   distributed under a dual license (AGPL-3.0-or-later for open-source use,
   or a commercial license from Astrodienst). This project uses the AGPL
@@ -27,5 +87,6 @@ Attribution and origins
   https://www.astro.com/swisseph/ for the source and license details.
   Users who prefer a different data set can point `EPHE_PATH` at it.
 
-Local modifications relative to upstream PyJHora are documented in
-code comments at the relevant sites.
+Local modifications relative to upstream PyJHora, VedAstro and Swiss
+Ephemeris are documented in code comments and the data README at the
+relevant sites.
