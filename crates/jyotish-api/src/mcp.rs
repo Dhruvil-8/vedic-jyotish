@@ -623,6 +623,7 @@ pub fn handle_request(cfg: &Config, req: &Value) -> Option<Value> {
                 "protocolVersion": PROTOCOL_VERSION,
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": SERVER_NAME, "version": crate::rest::VERSION},
+                "instructions": "Vedic Jyotish calculation engine (REST + MCP). Call `search_city` first if you only have a city name. Use `chart_complete` for a full birth chart in one call (D1, vargas, dashas, strengths, sphutas, yogas, doshas, upagrahas, special lagnas), or targeted tools: `chart_varga` (division D1..D150, optional chart_method), `chart_dasha` (Vimshottari/Yogini/Ashtottari/Chara/Narayana/etc.), `chart_strength` (Shadbala/Vimshopaka/Bhava Bala), `chart_sphutas`, `chart_panchanga` (rise_set_mode hindu|apparent), `chart_calendar` (monthly lunar/solar calendar + festivals), `chart_transits` (live Gochar), `match_compatibility` (accepts full birth_data or {nakshatra_index, pada} shorthand), `chart_tajaka` (Varshaphala). Default profile: Lahiri, Mean node, WholeSign, MeanSidereal365.256364, dasha_start='birth'. For Jagannatha Hora matching pass ayanamsa='TrueChitra', node_type='True', dasha_year='Sidereal365.256363004', dasha_start='pre_birth' (and chart_method=1 for D2 Uma Shambhu).",
             }),
         )),
         "ping" => Some(ok(id, json!({}))),
