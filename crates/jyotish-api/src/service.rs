@@ -1367,28 +1367,66 @@ pub fn build_interpretations_value(chart: &Value) -> Value {
         }
     }
 
-    // 5. Classical yoga interpretations (distinct per yoga name + participating planets)
+    // 5. Classical + Raja yoga interpretations (distinct per yoga name + participating planets)
     let mut yogas = Map::new();
-    let yoga_arr = chart
+    let yoga_briefs: Vec<(String, jyotish_interpret::PlanetBrief)> = PLANET_NAMES
+        .iter()
+        .filter_map(|&name| {
+            let row = planet_row(name)?;
+            Some((
+                name.to_string(),
+                jyotish_interpret::PlanetBrief {
+                    house: house_of(name),
+                    sign: row.get("sign").and_then(Value::as_str).map(str::to_string),
+                    dignity: row
+                        .get("dignity")
+                        .and_then(Value::as_str)
+                        .map(str::to_string),
+                    strength_ratio: strength_ratio(name),
+                    retrograde: row
+                        .get("retrograde")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false),
+                    combust: row
+                        .get("combust")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false),
+                },
+            ))
+        })
+        .collect();
+    let mut yoga_sources: Vec<&Value> = Vec::new();
+    if let Some(arr) = chart
         .pointer("/yogas/yogas_engine_raw/classical_yogas")
         .or_else(|| chart.pointer("/yogas/classical"))
         .or_else(|| chart.pointer("/yogas/yogas"))
-        .and_then(Value::as_array);
-    if let Some(arr) = yoga_arr {
-        for y in arr {
-            let Some(name) = y.get("name").and_then(Value::as_str) else { continue };
-            let pls: Vec<String> = y
-                .get("planets")
-                .and_then(Value::as_array)
-                .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
-                .unwrap_or_default();
-            let raw_desc = y.get("description").and_then(Value::as_str);
-            let detailed = jyotish_interpret::interpret_yoga_detailed(name, &pls, raw_desc);
-            yogas.insert(
-                name.to_string(),
-                serde_json::to_value(detailed).unwrap_or(Value::Null),
-            );
+        .and_then(Value::as_array)
+    {
+        yoga_sources.extend(arr.iter());
+    }
+    if let Some(arr) = chart
+        .pointer("/yogas/yogas_engine_raw/raja_yogas")
+        .and_then(Value::as_array)
+    {
+        yoga_sources.extend(arr.iter());
+    }
+    for y in yoga_sources {
+        let Some(name) = y.get("name").and_then(Value::as_str) else { continue };
+        if yogas.contains_key(name) {
+            continue;
         }
+        let pls: Vec<String> = y
+            .get("planets")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+            .unwrap_or_default();
+        let raw_desc = y.get("description").and_then(Value::as_str);
+        let detailed =
+            jyotish_interpret::interpret_yoga_with_briefs(name, &pls, raw_desc, &yoga_briefs);
+        yogas.insert(
+            name.to_string(),
+            serde_json::to_value(detailed).unwrap_or(Value::Null),
+        );
     }
 
     // 6. Classical dosha interpretations with chart-specific context
@@ -1564,7 +1602,21 @@ pub fn interpret_handler(req: &Value) -> Result<Value, ApiError> {
             .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
             .unwrap_or_default();
         let raw_desc = req.get("description").and_then(Value::as_str);
-        let detailed = jyotish_interpret::interpret_yoga_detailed(name, &pls, raw_desc);
+        let briefs: Vec<(String, jyotish_interpret::PlanetBrief)> = req
+            .get("planet_briefs")
+            .and_then(Value::as_object)
+            .map(|obj| {
+                obj.iter()
+                    .filter_map(|(planet, brief)| {
+                        serde_json::from_value::<jyotish_interpret::PlanetBrief>(brief.clone())
+                            .ok()
+                            .map(|b| (planet.clone(), b))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let detailed =
+            jyotish_interpret::interpret_yoga_with_briefs(name, &pls, raw_desc, &briefs);
         return Ok(json!({
             "yoga": name,
             "explanation": detailed.explanation,
@@ -3496,13 +3548,20 @@ pub fn yogas_block<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value
         .iter()
         .map(|y| json!({"name": y.name, "planets": y.planets}))
         .collect();
+    let raja_detected =
+        jyotish_yogas::detect_raja_yogas_for_lagna(&positions, core.lagna_sign());
+    let raja_yogas: Vec<Value> = raja_detected
+        .iter()
+        .map(|y| json!({"name": y.name, "planets": y.planets}))
+        .collect();
     Ok(json!({
         "yogas_engine_raw": {
             "ava_saha": ava_saha,
             "classical_yogas": classical,
+            "raja_yogas": raja_yogas,
         },
         "catalogue_keys_ported": jyotish_yogas::CLASSICAL_YOGAS_PORTED,
-        "note": "Engine yoga identifications (PyJHora). Verify against placements before interpreting; engine descriptions are not used as evidence by the skill. Classical detections cover the ported jyotish-yogas catalogue subset.",
+        "note": "Engine yoga identifications (PyJHora). Verify against placements before interpreting; engine descriptions are not used as evidence by the skill. Classical detections cover the ported jyotish-yogas catalogue subset; raja_yogas uses the correct natal lagna (the parity wrapper detect_raja_yogas preserves PyJHora's lagna-0 quirk).",
     }))
 }
 

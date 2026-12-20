@@ -6,13 +6,13 @@
 ## Sources & Attribution
 
 - **PyJHora language resources** — `src/jhora/lang/prediction_msgs_en.json`,
-  `yoga_msgs_en.json`, `dosha_msgs_en.json` from
+  `yoga_msgs_en.json`, `raja_yoga_msgs_en.json`, `dosha_msgs_en.json` from
   <https://github.com/naturalstupid/PyJHora> (AGPL-3.0, © Open Astro Technologies,
   USA / Sundar Sundaresan). Extract includes:
   - `planets_in_houses` (9 planets × 12 houses classical placement references)
   - `lord_of_a_house_joining_lord_of_another_house` (house-lord placement references)
   - `janma_raasi_1` (Moon-sign general tendencies, three sections per sign)
-  - Yoga rule/result text (`yoga_msgs_en.json`, 284 classical yogas)
+  - Yoga rule/result text (`yoga_msgs_en.json`, 284 classical yogas; `raja_yoga_msgs_en.json`, 3 Raja Yoga entries)
   - Dosha reference text (`dosha_msgs_en.json`, by-house / general references)
 - **VedAstro** — sign metadata (`quality`, `element`, `lord`, `positive_trait`,
   `growth_area`, `body_part`, `purushartha`, `guna`, `constitution`, `direction`,

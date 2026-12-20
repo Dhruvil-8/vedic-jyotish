@@ -180,8 +180,25 @@ fn neecha_bhanga(view: &View, nav: &View, lagna: usize, p1: u8, p2: u8) -> bool 
 /// (Harsh/Saral/Vimal) is appended to `planets` after the pair.
 pub fn detect_raja_yogas(positions: &[ChartPosition], lagna_sign: usize) -> Vec<DetectedYoga> {
     let _ = lagna_sign;
+    // Preserve the PyJHora driver's lagna-0 quirk for parity callers.
+    detect_raja_yogas_for_lagna_inner(positions, 0)
+}
+
+/// Correct-lagna variant of [`detect_raja_yogas`] for user-facing API/UI
+/// callers (the parity wrapper above intentionally reproduces the
+/// PyJHora `get_raja_yoga_details` lagna-0 quirk).
+pub fn detect_raja_yogas_for_lagna(
+    positions: &[ChartPosition],
+    lagna_sign: usize,
+) -> Vec<DetectedYoga> {
+    detect_raja_yogas_for_lagna_inner(positions, lagna_sign % 12)
+}
+
+fn detect_raja_yogas_for_lagna_inner(
+    positions: &[ChartPosition],
+    lagna: usize,
+) -> Vec<DetectedYoga> {
     let chart = Chart::from_positions(positions);
-    let lagna = 0usize; // get_raja_yoga_details lagna-sign bug (see above)
     let view = View::from_chart(&chart, lagna);
     let nav = navamsa_view(&view, lagna, chart.lagna_degree);
     let pairs = raja_yoga_pairs(positions, lagna);

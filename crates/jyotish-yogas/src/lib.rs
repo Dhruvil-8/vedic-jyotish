@@ -74,7 +74,7 @@ pub use classical::{
     DetectedYoga, CLASSICAL_YOGAS_CATALOGUE_EXCLUDED, CLASSICAL_YOGAS_EXPLICIT_INPUT_ONLY,
     CLASSICAL_YOGAS_NEVER_EMITTED, CLASSICAL_YOGAS_PORTED,
 };
-pub use raja::{detect_raja_yogas, raja_yoga_245, raja_yoga_pairs};
+pub use raja::{detect_raja_yogas, detect_raja_yogas_for_lagna, raja_yoga_245, raja_yoga_pairs};
 pub use yogas_extra::{
     dhurmarana_yoga_with_maandi, galakarna_yoga_with_maandi, garuda_yoga_with_inputs, gulika_sign,
     jada_yoga_with_maandi, kapata_yoga_204_with_maandi, kshayaroga_yoga_with_maandi, maandi_sign,

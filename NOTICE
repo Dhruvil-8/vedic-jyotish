@@ -16,7 +16,7 @@ Attribution and origins
   PyJHora interpretation language resources (AGPL-3.0):
   `crates/jyotish-interpret/data/classical_interpretations.json` includes a
   curated, deterministic extraction from PyJHora's English language files
-  (`src/jhora/lang/prediction_msgs_en.json`, `yoga_msgs_en.json` and
+  (`src/jhora/lang/prediction_msgs_en.json`, `yoga_msgs_en.json`, `raja_yoga_msgs_en.json` and
   `dosha_msgs_en.json`):
     * `planets_in_houses` — classical planet-in-house reference passages
       (9 grahas x 12 houses),
@@ -25,7 +25,7 @@ Attribution and origins
     * `janma_rasi` — `janma_raasi_1` Moon-sign general tendencies
       ("Mental Tendencies", "Physical Tendencies", "General Tendencies"),
     * `yogas` — formation rule and result text from `yoga_msgs_en.json`
-      (284 classical yoga entries),
+      (284 classical yoga entries) and `raja_yoga_msgs_en.json` (3 Raja Yoga entries),
     * `doshas` — reference and house-specific text from `dosha_msgs_en.json`,
     * `_meta.caution` — PyJHora's `general_prediction_caution`.
   The extracted text is redistributed under AGPL-3.0, the license of the

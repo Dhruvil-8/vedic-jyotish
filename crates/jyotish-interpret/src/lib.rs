@@ -1533,7 +1533,289 @@ pub struct YogaInterpretation {
     pub explanation: String,
     pub planets: Vec<String>,
     pub matched_classical_reference: bool,
+    /// Broad presentation category (e.g. Raja Yoga, Pancha Mahapurusha,
+    /// Nabhasa / Pattern, Arishta / Affliction).
+    pub category: String,
+    /// UI priority tier: raja | major | notable | pattern | minor | variant | affliction.
+    pub tier: String,
+    /// Base key shared by numbered/variation entries so near-duplicates can be grouped.
+    pub group_key: String,
+    pub group_title: String,
+    pub is_variant: bool,
+    /// Chart-specific strength observation from actual participant placements
+    /// (our analysis extension; empty when no placement context was supplied).
+    pub strength_note: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cancellation_note: Option<String>,
     pub card: InterpretationCard,
+}
+
+fn yoga_group_key(key: &str) -> String {
+    let trimmed = key.trim().trim_end_matches(|c: char| c.is_ascii_digit());
+    let trimmed = trimmed.trim_end_matches('_');
+    trimmed
+        .strip_suffix("_variation")
+        .unwrap_or(trimmed)
+        .to_string()
+}
+
+fn yoga_is_variant_key(key: &str) -> bool {
+    yoga_group_key(key) != key.trim()
+}
+
+fn is_nabhasa_base(base: &str) -> bool {
+    matches!(
+        base,
+        "rajju_yoga"
+            | "musala_yoga"
+            | "nala_yoga"
+            | "maalaa_yoga"
+            | "sarpa_yoga"
+            | "gadaa_yoga"
+            | "sakata_yoga"
+            | "vihanga_yoga"
+            | "sringaataka_yoga"
+            | "hala_yoga"
+            | "vajra_yoga"
+            | "yava_yoga"
+            | "kamala_yoga"
+            | "vaapi_yoga"
+            | "yoopa_yoga"
+            | "sara_yoga"
+            | "ishu_yoga"
+            | "sakti_yoga"
+            | "danda_yoga"
+            | "nav_yoga"
+            | "naukaa_yoga"
+            | "koota_yoga"
+            | "chatra_yoga"
+            | "chaapa_yoga"
+            | "ardha_chandra_yoga"
+            | "chakra_yoga"
+            | "samudra_yoga"
+            | "veenaa_yoga"
+            | "daama_yoga"
+            | "paasa_yoga"
+            | "kedaara_yoga"
+            | "soola_yoga"
+            | "gola_yoga"
+            | "yuga_yoga"
+            | "dhur_yoga"
+    )
+}
+
+fn is_affliction_yoga(key: &str) -> bool {
+    let base = yoga_group_key(key);
+    let direct = matches!(
+        base.as_str(),
+        "asubha_yoga"
+            | "kemadruma_yoga"
+            | "dharidhra_yoga"
+            | "krisanga_yoga"
+            | "rogagrastha_yoga"
+            | "dehasthoulya_yoga"
+            | "mathibhramana_yoga"
+            | "anapathya_yoga"
+            | "aputhra_yoga"
+            | "rajabhrashta_yoga"
+            | "raja_bhanga_yoga"
+            | "galakarna_yoga"
+            | "karascheda_yoga"
+            | "sirachcheda_yoga"
+            | "dhurmarana_yoga"
+            | "yuddha_marana_yoga"
+            | "jayavirodha_yoga"
+    );
+    if direct {
+        return true;
+    }
+    [
+        "saapa",
+        "sapa",
+        "nasa",
+        "roga",
+        "marana",
+        "cheda",
+        "heena",
+        "hina",
+        "bhanga",
+        "bhandhana",
+        "apakeerthi",
+        "khalwata",
+        "nishturabhashi",
+        "vishaprayoga",
+        "sarpaganda",
+        "vakchalana",
+        "asatyavadi",
+        "parihasaka",
+        "netranasa",
+        "andha_yoga",
+        "mooka_yoga",
+        "jada_yoga",
+        "vrana_yoga",
+        "kushtaroga",
+        "kshayaroga",
+        "vaatharoga",
+        "swetakushta",
+        "guhyaroga",
+        "angaheena",
+        "pisacha_grastha",
+        "putrakalatraheena",
+        "bharyasahavyabhichara",
+        "vamsacheda",
+    ]
+    .iter()
+    .any(|needle| base.contains(needle))
+}
+
+fn yoga_classification(key: &str) -> (String, &'static str, String, String, bool) {
+    let k = key.trim().to_ascii_lowercase();
+    let group_key = yoga_group_key(&k);
+    let is_variant = yoga_is_variant_key(&k);
+    let group_title = prettify_key(&group_key);
+    let (category, base_tier): (&str, &str) = if matches!(
+        k.as_str(),
+        "dharma_karmadhipati_raja_yoga" | "vipareetha_raja_yoga" | "neecha_bhanga_raja_yoga"
+    ) {
+        ("Raja Yoga", "raja")
+    } else if matches!(
+        group_key.as_str(),
+        "ruchaka_yoga" | "bhadra_yoga" | "sasa_yoga" | "maalavya_yoga" | "hamsa_yoga"
+    ) {
+        ("Pancha Mahapurusha", "major")
+    } else if matches!(
+        group_key.as_str(),
+        "gaja_kesari_yoga"
+            | "chandra_mangala_yoga"
+            | "amala_yoga"
+            | "srik_yoga"
+            | "lakshmi_yoga"
+            | "mahabhagya_yoga"
+            | "vasumathi_yoga"
+            | "kalpadruma_yoga"
+            | "brahma_yoga"
+            | "vishnu_yoga"
+            | "siva_yoga"
+            | "hari_yoga"
+            | "hara_yoga"
+    ) {
+        ("Notable Classical Yoga", "major")
+    } else if matches!(
+        group_key.as_str(),
+        "harsha_yoga" | "sarala_yoga" | "vimala_yoga"
+    ) {
+        ("Vipareeta / Raja-like", "notable")
+    } else if is_affliction_yoga(&k) {
+        ("Arishta / Affliction", "affliction")
+    } else if is_nabhasa_base(&group_key) {
+        ("Nabhasa / Pattern", "pattern")
+    } else if k.contains("chandra")
+        || matches!(
+            group_key.as_str(),
+            "vesi_yoga"
+                | "vosi_yoga"
+                | "ubhayachara_yoga"
+                | "sunaphaa_yoga"
+                | "anaphaa_yoga"
+                | "duradhara_yoga"
+                | "adhi_yoga"
+        )
+    {
+        ("Chandra / Moon Yoga", "minor")
+    } else if group_key.contains("dhana") {
+        ("Dhana / Wealth Yoga", "minor")
+    } else {
+        ("Classical Yoga", "minor")
+    };
+    let tier = if is_variant { "variant" } else { base_tier };
+    (category.to_string(), tier, group_key, group_title, is_variant)
+}
+
+fn yoga_strength_notes(
+    planets: &[String],
+    briefs: &[(String, PlanetBrief)],
+) -> (String, Option<String>) {
+    if briefs.is_empty() {
+        return (String::new(), None);
+    }
+    let mut strong: Vec<String> = Vec::new();
+    let mut weak: Vec<String> = Vec::new();
+    let mut combust: Vec<String> = Vec::new();
+    let mut retro: Vec<String> = Vec::new();
+    for raw in planets {
+        let Some(label) = normalize_planet(raw) else {
+            continue;
+        };
+        let Some((_, brief)) = briefs
+            .iter()
+            .find(|(name, _)| name.eq_ignore_ascii_case(label))
+        else {
+            continue;
+        };
+        let mut is_strong = false;
+        let mut is_weak = false;
+        if let Some(d) = brief.dignity.as_deref() {
+            let dl = d.to_ascii_lowercase();
+            if dl.contains("exalt") || dl.contains("own") || dl.contains("mool") || dl.contains("swa") {
+                is_strong = true;
+            }
+            if dl.contains("debilit") {
+                is_weak = true;
+            }
+        }
+        if let Some(r) = brief.strength_ratio.filter(|r| r.is_finite() && *r > 0.0) {
+            if r >= 1.25 {
+                is_strong = true;
+            }
+            if r < 0.95 {
+                is_weak = true;
+            }
+        }
+        if is_strong && !strong.iter().any(|x| x == label) {
+            strong.push(label.to_string());
+        }
+        if is_weak && !weak.iter().any(|x| x == label) {
+            weak.push(label.to_string());
+        }
+        if brief.combust && !combust.iter().any(|x| x == label) {
+            combust.push(label.to_string());
+        }
+        if brief.retrograde
+            && !matches!(label, "Rahu" | "Ketu")
+            && !retro.iter().any(|x| x == label)
+        {
+            retro.push(label.to_string());
+        }
+    }
+    let mut clauses: Vec<String> = Vec::new();
+    if !strong.is_empty() {
+        clauses.push(format!("strong dignity/Shadbala: {}", strong.join(", ")));
+    }
+    if !weak.is_empty() {
+        clauses.push(format!(
+            "weak or debilitated: {}",
+            weak.join(", ")
+        ));
+    }
+    if !combust.is_empty() {
+        clauses.push(format!("combust: {}", combust.join(", ")));
+    }
+    if !retro.is_empty() {
+        clauses.push(format!("retrograde: {}", retro.join(", ")));
+    }
+    if clauses.is_empty() {
+        return (String::new(), None);
+    }
+    let note = format!("Chart strength check (our analysis): {}.", clauses.join("; "));
+    let caution = if !weak.is_empty() || !combust.is_empty() {
+        Some(
+            "Chart-strength caution (our analysis, not a full classical cancellation ruling): weak, debilitated or combust participant(s) may mute or delay results; check aspects and dasha timing."
+                .to_string(),
+        )
+    } else {
+        None
+    };
+    (note, caution)
 }
 
 fn build_yoga_card(
@@ -1719,6 +2001,7 @@ pub fn interpret_yoga_detailed(
             format!("Classical yoga ({name}).{formed}")
         };
         let card = build_yoga_card(&rule, &result, &explanation, planets, true);
+        let (category, tier, group_key, group_title, is_variant) = yoga_classification(name);
         return YogaInterpretation {
             key: name.to_string(),
             title,
@@ -1727,6 +2010,13 @@ pub fn interpret_yoga_detailed(
             explanation,
             planets: planets.to_vec(),
             matched_classical_reference: true,
+            category,
+            tier: tier.to_string(),
+            group_key,
+            group_title,
+            is_variant,
+            strength_note: String::new(),
+            cancellation_note: None,
             card,
         };
     }
@@ -1748,6 +2038,7 @@ pub fn interpret_yoga_detailed(
     });
     let explanation = format!("{result}{formed} Classical rule: {rule}");
     let card = build_yoga_card(&rule, &result, &explanation, planets, false);
+    let (category, tier, group_key, group_title, is_variant) = yoga_classification(name);
     YogaInterpretation {
         key: name.to_string(),
         title: prettify_key(name),
@@ -1756,8 +2047,44 @@ pub fn interpret_yoga_detailed(
         explanation,
         planets: planets.to_vec(),
         matched_classical_reference: false,
+        category,
+        tier: tier.to_string(),
+        group_key,
+        group_title,
+        is_variant,
+        strength_note: String::new(),
+        cancellation_note: None,
         card,
     }
+}
+
+/// Yoga interpretation enriched with actual chart placement briefs for
+/// participating planets. The strength/caution notes are our deterministic
+/// chart-strength extension (clearly labelled in the text), not a claim of
+/// full classical cancellation analysis.
+pub fn interpret_yoga_with_briefs(
+    name: &str,
+    planets: &[String],
+    raw_description: Option<&str>,
+    briefs: &[(String, PlanetBrief)],
+) -> YogaInterpretation {
+    let mut out = interpret_yoga_detailed(name, planets, raw_description);
+    let (strength_note, cancellation_note) = yoga_strength_notes(planets, briefs);
+    if !strength_note.is_empty() {
+        out.card.factors.push(InterpretationFactor::new(
+            "Chart strength (our analysis)",
+            strength_note.clone(),
+        ));
+    }
+    if let Some(note) = &cancellation_note {
+        out.card.factors.push(InterpretationFactor::new(
+            "Chart-strength caution (our analysis)",
+            note.clone(),
+        ));
+    }
+    out.strength_note = strength_note;
+    out.cancellation_note = cancellation_note;
+    out
 }
 
 /// Classical interpretation string for a detected yoga (compatibility API).
@@ -2746,5 +3073,96 @@ mod tests {
             .and_then(Value::as_array)
             .map(|a| a.is_empty())
             .unwrap_or(true));
+    }
+
+    #[test]
+    fn yoga_priority_grouping_and_chart_strength_notes() {
+        let raja = interpret_yoga_detailed(
+            "neecha_bhanga_raja_yoga",
+            &["Jupiter".into()],
+            None,
+        );
+        assert_eq!(raja.category, "Raja Yoga");
+        assert_eq!(raja.tier, "raja");
+        assert!(!raja.is_variant);
+        assert!(raja.matched_classical_reference);
+
+        let mahapurusha = interpret_yoga_detailed("hamsa_yoga", &["Jupiter".into()], None);
+        assert_eq!(mahapurusha.category, "Pancha Mahapurusha");
+        assert_eq!(mahapurusha.tier, "major");
+
+        let notable = interpret_yoga_detailed("gaja_kesari_yoga", &["Jupiter".into()], None);
+        assert_eq!(notable.tier, "major");
+
+        let nabhasa = interpret_yoga_detailed("paasa_yoga", &["Sun".into()], None);
+        assert_eq!(nabhasa.category, "Nabhasa / Pattern");
+        assert_eq!(nabhasa.tier, "pattern");
+
+        let variant = interpret_yoga_detailed("dharidhra_yoga_144", &["Sun".into()], None);
+        assert!(variant.is_variant);
+        assert_eq!(variant.tier, "variant");
+        assert_eq!(variant.group_key, "dharidhra_yoga");
+        assert!(variant.group_title.contains("Dharidhra"));
+
+        let affliction = interpret_yoga_detailed("matrunasa_yoga_198", &["Moon".into()], None);
+        assert_eq!(affliction.category, "Arishta / Affliction");
+        assert_eq!(affliction.tier, "variant");
+
+        let minor = interpret_yoga_detailed("vesi_yoga", &["Mercury".into()], None);
+        assert_eq!(minor.tier, "minor");
+
+        let briefs = vec![
+            (
+                "Jupiter".to_string(),
+                PlanetBrief {
+                    house: Some(9),
+                    sign: Some("Cancer".into()),
+                    dignity: Some("Exalted".into()),
+                    strength_ratio: Some(1.3),
+                    retrograde: false,
+                    combust: false,
+                },
+            ),
+            (
+                "Sun".to_string(),
+                PlanetBrief {
+                    house: Some(6),
+                    sign: Some("Libra".into()),
+                    dignity: Some("Debilitated".into()),
+                    strength_ratio: Some(0.7),
+                    retrograde: false,
+                    combust: true,
+                },
+            ),
+        ];
+        let strong = interpret_yoga_with_briefs(
+            "hamsa_yoga",
+            &["Jupiter".into()],
+            None,
+            &briefs,
+        );
+        assert!(strong.strength_note.contains("strong dignity/Shadbala: Jupiter"));
+        assert!(strong.cancellation_note.is_none());
+        assert!(strong
+            .card
+            .factors
+            .iter()
+            .any(|f| f.label == "Chart strength (our analysis)"));
+
+        let weak = interpret_yoga_with_briefs(
+            "gaja_kesari_yoga",
+            &["Jupiter".into(), "Sun".into()],
+            None,
+            &briefs,
+        );
+        assert!(weak.strength_note.contains("Jupiter"));
+        assert!(weak.strength_note.contains("weak or debilitated: Sun"));
+        assert!(weak.strength_note.contains("combust: Sun"));
+        assert!(weak.cancellation_note.is_some());
+        assert!(weak
+            .card
+            .factors
+            .iter()
+            .any(|f| f.label == "Chart-strength caution (our analysis)"));
     }
 }
