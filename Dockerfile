@@ -30,12 +30,14 @@ WORKDIR /app
 
 COPY --from=builder /app/target/release/jyotish-api ./jyotish-api
 COPY --from=builder /app/crates/jyotish-api/samples ./samples
+COPY ephe/sepl_18.se1 ephe/semo_18.se1 ./ephe/
 RUN chown -R appuser:appuser /app
 
 USER appuser
 EXPOSE 7860
 
 ENV PORT=7860 \
+    EPHE_PATH=/app/ephe \
     SAMPLES_DIR=/app/samples \
     RUST_LOG=info
 
