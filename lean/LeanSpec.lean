@@ -3314,4 +3314,187 @@ theorem DashaSystem.balance_nonneg (ds : DashaSystem) (remSpan totalSpan pos : N
     0 ≤ ds.balance remSpan totalSpan pos :=
   Nat.zero_le _
 
+/-! ## 11. Structural Bug-Class Invariants (Shadbala, Night Gulika, Dasha Clamp, Varga Closure)
+
+Direct formal specifications of the arithmetic invariants behind real-world
+astrological calculation defects:
+  11.1 Shortest-arc angular distance on the 360° circle and `[0, 60]` bounds
+       for `dig_bala` and `paksha_bala` (prevents unwrapped `|a - b| / 3 > 60`).
+  11.2 Day/night 8-yaama interval partitioning for Gulika/Maandi (guarantees
+       every slot start and midpoint stays strictly within `[anchor, spanEnd)`).
+  11.3 Birth-clamping invariant for dasha timelines (guarantees kept periods
+       have `birth ≤ start < end` and preserve contiguity).
+  11.4 Periodicity and closure of D150 / linear varga projections. -/
+
+/-! ### 11.1 Shortest-Arc Angular Distance & Shadbala Bounds -/
+
+/-- Shortest angular separation between two longitudes in milli-degrees
+    (`[0, 360000)` → `[0, 180000]`). -/
+def arcDiffMilli (a b : Nat) : Nat :=
+  let d := if a % circleMilli ≥ b % circleMilli
+           then a % circleMilli - b % circleMilli
+           else b % circleMilli - a % circleMilli
+  if d > 180000 then circleMilli - d else d
+
+/-- Shortest-arc separation never exceeds half a circle (180° = 180000 milli-deg). -/
+theorem arcDiffMilli_le_half (a b : Nat) : arcDiffMilli a b ≤ 180000 := by
+  unfold arcDiffMilli circleMilli
+  dsimp only
+  split <;> split <;> omega
+
+/-- Shortest-arc separation is symmetric. -/
+theorem arcDiffMilli_symm (a b : Nat) : arcDiffMilli a b = arcDiffMilli b a := by
+  unfold arcDiffMilli circleMilli
+  dsimp only
+  by_cases h1 : a % 360000 ≥ b % 360000 <;> by_cases h2 : b % 360000 ≥ a % 360000
+  · have heq : a % 360000 = b % 360000 := by omega
+    simp [heq]
+  · simp [h1, h2]
+  · simp [h1, h2]
+  · omega
+
+/-- Shortest-arc separation from a point to itself is zero. -/
+theorem arcDiffMilli_self (a : Nat) : arcDiffMilli a a = 0 := by
+  unfold arcDiffMilli circleMilli
+  dsimp only
+  simp
+
+/-- Dig Bala (in milli-shashtiamsas) is bounded to `[0, 60000]` (i.e. `[0, 60]` shashtiamsas). -/
+def digBalaMilli (powerless lon : Nat) : Nat := arcDiffMilli powerless lon / 3
+
+theorem digBalaMilli_le_60000 (powerless lon : Nat) :
+    digBalaMilli powerless lon ≤ 60000 := by
+  unfold digBalaMilli
+  have h := arcDiffMilli_le_half powerless lon
+  omega
+
+/-- Paksha Bala (in milli-shashtiamsas) is bounded to `[0, 60000]`;
+    Moon's doubled Paksha Bala is bounded to `[0, 120000]`. -/
+def pakshaBalaMilli (sun moon : Nat) : Nat := arcDiffMilli sun moon / 3
+
+theorem pakshaBalaMilli_le_60000 (sun moon : Nat) :
+    pakshaBalaMilli sun moon ≤ 60000 := by
+  unfold pakshaBalaMilli
+  have h := arcDiffMilli_le_half sun moon
+  omega
+
+theorem moonPakshaBalaMilli_le_120000 (sun moon : Nat) :
+    2 * pakshaBalaMilli sun moon ≤ 120000 := by
+  have h := pakshaBalaMilli_le_60000 sun moon
+  omega
+
+/-! ### 11.2 Day/Night 8-Yaama Interval Containment (Gulika / Maandi) -/
+
+/-- Start time of yaama `part` (`0..7`) within `[anchor, spanEnd)`. -/
+def partStart (anchor spanEnd part : Nat) : Nat :=
+  anchor + (part * (spanEnd - anchor)) / 8
+
+/-- Midpoint time (Maandi) of yaama `part` (`0..7`) within `[anchor, spanEnd)`. -/
+def partMid (anchor spanEnd part : Nat) : Nat :=
+  anchor + ((2 * part + 1) * (spanEnd - anchor)) / 16
+
+/-- Gulika slot start always stays strictly inside `[anchor, spanEnd)`. -/
+theorem partStart_in_interval {anchor spanEnd part : Nat}
+    (hlt : anchor < spanEnd) (hp : part < 8) :
+    anchor ≤ partStart anchor spanEnd part ∧ partStart anchor spanEnd part < spanEnd := by
+  unfold partStart
+  constructor
+  · omega
+  · have hm : part * (spanEnd - anchor) < 8 * (spanEnd - anchor) :=
+      Nat.mul_lt_mul_of_pos_right hp (by omega)
+    have hd : (part * (spanEnd - anchor)) / 8 < spanEnd - anchor :=
+      Nat.div_lt_of_lt_mul hm
+    omega
+
+/-- Maandi slot midpoint always stays strictly inside `[anchor, spanEnd)`. -/
+theorem partMid_in_interval {anchor spanEnd part : Nat}
+    (hlt : anchor < spanEnd) (hp : part < 8) :
+    anchor ≤ partMid anchor spanEnd part ∧ partMid anchor spanEnd part < spanEnd := by
+  unfold partMid
+  constructor
+  · omega
+  · have h2p : 2 * part + 1 < 16 := by omega
+    have hm : (2 * part + 1) * (spanEnd - anchor) < 16 * (spanEnd - anchor) :=
+      Nat.mul_lt_mul_of_pos_right h2p (by omega)
+    have hd : ((2 * part + 1) * (spanEnd - anchor)) / 16 < spanEnd - anchor :=
+      Nat.div_lt_of_lt_mul hm
+    omega
+
+/-- Within the same yaama, Gulika start never exceeds Maandi midpoint. -/
+theorem partStart_le_partMid (anchor spanEnd part : Nat) :
+    partStart anchor spanEnd part ≤ partMid anchor spanEnd part := by
+  unfold partStart partMid
+  have h1 : 2 * (part * (spanEnd - anchor)) = (2 * part) * (spanEnd - anchor) := by
+    rw [← Nat.mul_assoc]
+  have h2 : (2 * part) * (spanEnd - anchor) ≤ (2 * part + 1) * (spanEnd - anchor) :=
+    Nat.mul_le_mul_right (spanEnd - anchor) (by omega)
+  have h3 : (part * (spanEnd - anchor)) / 8 = (2 * (part * (spanEnd - anchor))) / 16 := by
+    omega
+  omega
+
+/-- Yaama start times are monotone non-decreasing across slots `p1 ≤ p2`. -/
+theorem partStart_mono {anchor spanEnd p1 p2 : Nat} (hp : p1 ≤ p2) :
+    partStart anchor spanEnd p1 ≤ partStart anchor spanEnd p2 := by
+  unfold partStart
+  have hm : p1 * (spanEnd - anchor) ≤ p2 * (spanEnd - anchor) :=
+    Nat.mul_le_mul_right (spanEnd - anchor) hp
+  exact Nat.add_le_add_left (Nat.div_le_div_right hm) anchor
+
+/-! ### 11.3 Dasha Birth-Clamping Invariant (`dasha_start = "birth"`) -/
+
+/-- Clamped start instant for a dasha period relative to `birth`. -/
+def clampStart (birth start : Nat) : Nat := max birth start
+
+/-- Every clamped period starts at or after `birth`. -/
+theorem clampStart_ge_birth (birth start : Nat) :
+    birth ≤ clampStart birth start := by
+  unfold clampStart
+  omega
+
+/-- Every surviving period (`birth < end_` and `start < end_`) remains non-empty after clamping. -/
+theorem clamp_preserves_pos_len {birth start end_ : Nat}
+    (hkeep : birth < end_) (hvalid : start < end_) :
+    clampStart birth start < end_ := by
+  unfold clampStart
+  omega
+
+/-- Adjacent valid periods `[s1, mid)` and `[mid, e2)` that both end after `birth`
+    remain contiguous after clamping (`mid` is unchanged when `birth < mid`). -/
+theorem clamp_preserves_contiguity {birth mid : Nat} (hmid : birth < mid) :
+    clampStart birth mid = mid := by
+  unfold clampStart
+  omega
+
+/-! ### 11.4 Varga Periodicity & D150 Closure -/
+
+/-- Adding a full zodiac cycle (12 signs) leaves any linear varga sign unchanged. -/
+theorem varga_linear_periodic_12 (start seg : Nat) :
+    (start + (seg + 12)) % 12 = (start + seg) % 12 := by
+  omega
+
+/-- D150 (Nadiamsa) cyclic projection always yields a valid sign index `< 12`. -/
+def d150CyclicSign (signIdx seg : Nat) : Nat := (signIdx * 150 + seg) % 12
+
+theorem d150CyclicSign_lt_12 (signIdx seg : Nat) :
+    d150CyclicSign signIdx seg < 12 := by
+  unfold d150CyclicSign
+  omega
+
+/-! ## 12. Ashtakoota Upper-Bound Conservation (36 Points) -/
+
+/-- Ashtakoota (North Indian) maximum point weights across the eight kootas. -/
+def ashtakootaMax : List Nat := [1, 2, 3, 4, 5, 6, 7, 8]
+
+/-- Ashtakoota maximum total is exactly 36 points. -/
+theorem ashtakoota_max_sum_eq_36 : ashtakootaMax.sum = 36 := by
+  decide
+
+/-- Any tuple of koota scores bounded by their classical maxima sums to at most 36. -/
+theorem ashtakoota_score_le_36
+    {varna vasya tara yoni maitri gana bhakoot nadi : Nat}
+    (h1 : varna ≤ 1) (h2 : vasya ≤ 2) (h3 : tara ≤ 3) (h4 : yoni ≤ 4)
+    (h5 : maitri ≤ 5) (h6 : gana ≤ 6) (h7 : bhakoot ≤ 7) (h8 : nadi ≤ 8) :
+    varna + vasya + tara + yoni + maitri + gana + bhakoot + nadi ≤ 36 := by
+  omega
+
 end LeanSpec
