@@ -1110,32 +1110,22 @@ fn civil_vaara(jd_local: f64) -> usize {
     ((jd_local + 1.5).floor() as i64).rem_euclid(7) as usize
 }
 
-/// Internal upagraha timing for daytime and night births, mirroring
-/// `_upagraha_longitude_full` (drik.py:1983-2017) in absolute
-/// instants. Python works with float local hours on the birth
-/// calendar date; each branch below reproduces exactly the instant
-/// Python evaluates, translated through this crate's UT solver:
+/// Internal upagraha timing for daytime and night births. Daytime
+/// mirrors `_upagraha_longitude_full` (drik.py:1983-2017); night
+/// deliberately uses the classical true night interval
+/// `sunset → next sunrise` instead of PyJHora's sunrise-anchored
+/// hour-float quirk (documented truth-side divergence):
 ///
 /// * Daytime (`sunrise <= jd < sunset`): day_rulers part from the
 ///   civil weekday of the local date (vedic == civil after sunrise),
-///   start = sunrise + part * (sunset - sunrise) / 8 in absolute
-///   instants -- unchanged from the previous daytime-only route.
-/// * Pre-dawn (`jd < sunrise`): Python replaces the sunset hour
-///   with the *previous* date's sunset float hour and uses
-///   night_rulers[vedic vaara of the birth instant], with
-///   dur = abs(prev_sunset_hour - sunrise_hour) and
-///   start_hour = sunrise_hour + part * dur / 8 as a float hour on
-///   the birth date (drik.py:1998-2000, 2005-2013). Note dur is
-///   approximately the previous *day* length, not the night
-///   length, and the resulting instant is a morning hour of the
-///   birth date -- both quirks are mirrored, not corrected.
-/// * Post-sunset (`jd >= sunset`): Python replaces the sunrise
-///   hour with the *next* date's sunrise float hour and uses
-///   night_rulers[vedic vaara], with dur =
-///   abs(sunset_hour - next_sunrise_hour) and
-///   start_hour = next_sunrise_hour + part * dur / 8 on the birth
-///   date (drik.py:2001-2003). Again the instant is a morning hour
-///   of the birth date; mirrored as-is.
+///   start = sunrise + part * (sunset - sunrise) / 8.
+/// * Pre-dawn (`jd < sunrise`): night runs from the previous local
+///   day's sunset to today's sunrise; ruler is
+///   night_rulers[previous civil weekday] (vedic vaara); start =
+///   prev_sunset + part * (sunrise - prev_sunset) / 8.
+/// * Post-sunset (`jd >= sunset`): night runs from today's sunset to
+///   next morning's sunrise; ruler is night_rulers[today's civil
+///   weekday]; start = sunset + part * (next_sunrise - sunset) / 8.
 ///
 /// Vedic vaara at the birth instant: civil weekday of the local
 /// date, stepped back one day for pre-dawn births (whose vedic day
@@ -1288,14 +1278,18 @@ fn exact_upagraha_info_for<E: Ephemeris>(
     validate_upagraha_ctx(ctx).ok_or_else(|| {
         "internal upagraha route: non-finite context field or |lat| > 90".to_string()
     })?;
-    let events =
-        jyotish_panchanga::rise_set_exact(eph, ctx.jd_ut, ctx.tz_hours, ctx.lat, ctx.lon, 0.0)?;
-    let sunrise = events.sunrise_jd_ut.ok_or_else(|| {
-        "exact upagraha route: no sunrise on the local date (circumpolar)".to_string()
-    })?;
-    let sunset = events.sunset_jd_ut.ok_or_else(|| {
-        "exact upagraha route: no sunset on the local date (circumpolar)".to_string()
-    })?;
+    // Only sunrise/sunset are needed here: fetch the Sun events
+    // directly instead of the four-event rise_set_exact (which also
+    // computes moonrise/moonset and discarded them).
+    let seed = jyotish_panchanga::exact_rise_set_seed_jd_ut(ctx.jd_ut, ctx.tz_hours);
+    let sunrise = jyotish_panchanga::sunrise_jd_ut_exact(eph, seed, ctx.lat, ctx.lon, 0.0)?
+        .ok_or_else(|| {
+            "exact upagraha route: no sunrise on the local date (circumpolar)".to_string()
+        })?;
+    let sunset = jyotish_panchanga::sunset_jd_ut_exact(eph, seed, ctx.lat, ctx.lon, 0.0)?
+        .ok_or_else(|| {
+            "exact upagraha route: no sunset on the local date (circumpolar)".to_string()
+        })?;
     let prev_sunset = if ctx.jd_ut < sunrise {
         let seed = jyotish_panchanga::exact_rise_set_seed_jd_ut(ctx.jd_ut - 1.0, ctx.tz_hours);
         Some(
@@ -1624,9 +1618,9 @@ mod tests {
         // 1990-01-01 02:00 IST is before sunrise: the internal night
         // route (Python night_rulers hour-float logic) now yields a
         // Gulika, so all seven Gulika sphutas are present. Expected
-        // tri uses the Python oracle night Gulika for this birth
-        // (drik.gulika_raw = 299.28717541810425, py -3.11):
-        // tri = (306.78 + 355.89 + 299.28717541810425) % 360.
+        // tri uses the corrected true-night Gulika (~121.19 stub):
+        // tri = (306.78 + 355.89 + 121.19) % 360 (PyJHora's old
+        // sunrise-anchored night value was 299.28717541810425).
         let jd_local_night = 2447892.5 + 2.0 / 24.0; // JD day starts at noon UT; local date anchoring handled inside
         let jd_ut_night = jd_local_night - TZ / 24.0;
         let ctx = BirthCtx::new(jd_ut_night, TZ, LAT, LON, LAGNA);
@@ -1856,22 +1850,22 @@ mod tests {
                 lat: 19.076,
                 lon: 72.8777,
                 lagna_deg: 210.706787,
-                gulika_deg: 315.6860729623107,
+                gulika_deg: 136.399265,
                 expected: [
-                    61.2690161625,
-                    17.8963072405,
-                    115.9428869315,
-                    289.2200075445,
-                    194.6953232324,
-                    6.4298018141,
-                    130.3451325911,
-                    255.8513828756,
-                    253.2334825889,
-                    298.2488652058,
-                    211.5034473617,
-                    141.419288613,
-                    304.8367806951,
-                    131.5034473617,
+                    241.982208,
+                    198.609499,
+                    296.656079,
+                    109.933199,
+                    15.408515,
+                    191.422143,
+                    316.763857,
+                    255.851383,
+                    253.233483,
+                    298.248865,
+                    211.503447,
+                    141.419289,
+                    304.836781,
+                    131.503447,
                 ],
             },
             // Sydney 2025-12-31 18:45 (+11:00).
@@ -1994,8 +1988,8 @@ mod tests {
 
     // Oracle Maandi longitudes (full precision, drik.maandi_raw via
     // py -3.11 service chart_core samples; see the ignored test below):
-    // Delhi 29.604467081216427, Mumbai 329.5322980345461,
-    // Sydney 333.3247824100109.
+    // Delhi 29.604467081216427, Sydney 333.3247824100109; Mumbai uses
+    // corrected true-night value 147.332994 (old PyJHora 329.532298).
     const MAANDI_ORACLE_DELHI: f64 = 29.604467081216427;
 
     #[test]
@@ -2093,16 +2087,17 @@ mod tests {
     /// sign/nakshatra/pada/house from chart_core):
     ///   Delhi: Gulika Ar 18.095398 Bharani/2 house2;
     ///          Maandi Ar 29.604467 Krittika/1 house2.
-    ///   Mumbai (night 23:59, post-sunset): Gulika Aq 315.686073
-    ///          Shatabhisha/3 house4; Maandi Aq 329.532298 Purva
-    ///          Bhadrapada/3 house4 (Python night_rulers route; the
-    ///          internal night route now mirrors it -- see below).
+    ///   Mumbai (night 23:59, post-sunset): corrected true-night route
+    ///          Gulika Le 136.399265 Purva Phalguni/1 house10; Maandi
+    ///          Le 147.332994 Uttara Phalguni/1 house10 (truth-side
+    ///          fix; PyJHora sunrise-anchored night values were Aq).
     ///   Sydney: Gulika Aq 322.055846 Purva Bhadrapada/1 house10;
     ///          Maandi Pi 333.324782 Purva Bhadrapada/4 house11.
     ///   Delhi synthetic night (1990-01-01 02:00 IST, pre-dawn;
-    ///          lagna 186.8713637597008 Libra): Gulika-raw
-    ///          299.28717541810425, Maandi-raw 311.95197189874045
-    ///          (py -3.11 drik.gulika_raw/maandi_raw).
+    ///          lagna 186.8713637597008 Libra): corrected night route
+    ///          Gulika 120.548008, Maandi 131.762834 (truth-side fix;
+    ///          PyJHora's hour-float sunrise-anchored night values
+    ///          299.28717541810425 / 311.95197189874045 differ).
     /// Supplied Gulika must match within 0.001 deg (expected about
     /// 1e-9: the supplied value is the oracle raw longitude itself).
     /// Internal Maandi (daytime Delhi/Sydney and night Mumbai) must
@@ -2144,16 +2139,16 @@ mod tests {
                 gulika_house: 2,
             },
             UpagrahaExpect {
-                maandi_lon: 329.5322980345461,
+                maandi_lon: 147.332994,
                 maandi_present: true,
-                maandi_sign: "Aq",
-                maandi_nakshatra: "Purva Bhadrapada",
-                maandi_pada: 3,
-                maandi_house: 4,
-                gulika_sign: "Aq",
-                gulika_nakshatra: "Shatabhisha",
-                gulika_pada: 3,
-                gulika_house: 4,
+                maandi_sign: "Le",
+                maandi_nakshatra: "Uttara Phalguni",
+                maandi_pada: 1,
+                maandi_house: 10,
+                gulika_sign: "Le",
+                gulika_nakshatra: "Purva Phalguni",
+                gulika_pada: 1,
+                gulika_house: 10,
             },
             UpagrahaExpect {
                 maandi_lon: 333.3247824100109,
@@ -2274,28 +2269,28 @@ mod tests {
         assert_eq!(out.len(), 2);
         assert_eq!(out[0].name, "Maandi");
         assert_eq!(out[0].source, GulikaSource::Approx);
-        let mdiff = angular_diff_deg(out[0].longitude_deg, 311.95197189874045);
+        let mdiff = angular_diff_deg(out[0].longitude_deg, 131.762834);
         eprintln!("Delhi pre-dawn Maandi diff {mdiff:.3e} deg");
         assert!(
             mdiff <= 0.002,
             "Delhi pre-dawn Maandi diff {mdiff} deg exceeds 0.002 deg gate"
         );
-        assert_eq!(out[0].sign, "Aq");
-        assert_eq!(out[0].nakshatra, "Shatabhisha");
-        assert_eq!(out[0].nakshatra_pada, 2);
-        assert_eq!(out[0].house, Some(5));
+        assert_eq!(out[0].sign, "Le");
+        assert_eq!(out[0].nakshatra, "Magha");
+        assert_eq!(out[0].nakshatra_pada, 4);
+        assert_eq!(out[0].house, Some(11));
         assert_eq!(out[1].name, "Gulika");
         assert_eq!(out[1].source, GulikaSource::Approx);
-        let gdiff = angular_diff_deg(out[1].longitude_deg, 299.28717541810425);
+        let gdiff = angular_diff_deg(out[1].longitude_deg, 120.548008);
         eprintln!("Delhi pre-dawn Gulika diff {gdiff:.3e} deg");
         assert!(
             gdiff <= 0.002,
             "Delhi pre-dawn Gulika diff {gdiff} deg exceeds 0.002 deg gate"
         );
-        assert_eq!(out[1].sign, "Cp");
-        assert_eq!(out[1].nakshatra, "Dhanishta");
-        assert_eq!(out[1].nakshatra_pada, 2);
-        assert_eq!(out[1].house, Some(4));
+        assert_eq!(out[1].sign, "Le");
+        assert_eq!(out[1].nakshatra, "Magha");
+        assert_eq!(out[1].nakshatra_pada, 1);
+        assert_eq!(out[1].house, Some(11));
         let (_, skipped_dn, source_dn) = sphutas_report(&eph, &ctx_delhi_night);
         assert_eq!(source_dn, GulikaSource::Approx);
         assert!(
@@ -2323,7 +2318,7 @@ mod tests {
         assert_eq!(gu.longitude_deg, g.rem_euclid(360.0));
         assert_eq!(gu.source, GulikaSource::Approx);
         // Pre-dawn night stub (Delhi 02:00): within 1.0 deg of the
-        // Python night oracle Gulika (299.28717541810425).
+        // corrected true-night Gulika (~120.55 exact).
         let jd_ut_night = 2447892.5 + 2.0 / 24.0 - TZ / 24.0;
         let ctx_night = BirthCtx::new(jd_ut_night, TZ, LAT, LON, LAGNA);
         let g_night = gulika_longitude(&StubEphemeris, &ctx_night).unwrap();
@@ -2338,9 +2333,10 @@ mod tests {
 
     /// Real-ephemeris Gulika parity for the exported internal-tier
     /// functions (opt-in): gulika_longitude vs drik.gulika_raw
-    /// (py -3.11, Swiss rise_trans) for Delhi day / Mumbai night /
-    /// Sydney day (oracle_samples gulika_deg) plus the Delhi
-    /// pre-dawn synthetic (299.28717541810425). Gate: 0.002 deg --
+    /// (py -3.11, Swiss rise_trans) for Delhi day / Sydney day
+    /// (oracle_samples gulika_deg) plus corrected true-night values for
+    /// Mumbai night and the Delhi pre-dawn synthetic (120.548008).
+    /// Gate: 0.002 deg --
     /// the measured internal-route bound after the apparent-frame
     /// ascendant upgrade (max measured 1.529e-3 deg at Delhi
     /// daytime; night samples <=6.2e-4), still NOT the 0.001 deg
@@ -2374,7 +2370,7 @@ mod tests {
         // Delhi pre-dawn synthetic night (1990-01-01 02:00 IST).
         let ctx_delhi_night =
             BirthCtx::new(2447892.3541666667, 5.5, 28.6139, 77.209, 186.8713637597008);
-        check("Delhi-pre-dawn", &ctx_delhi_night, 299.28717541810425);
+        check("Delhi-pre-dawn", &ctx_delhi_night, 120.548008);
     }
 
     /// Real-ephemeris exact-tier parity (opt-in): the exact APIs on
@@ -2393,7 +2389,7 @@ mod tests {
             return;
         };
         // Maandi oracle longitudes parallel to oracle_samples() order.
-        let maandi_lon = [29.604467081216427, 329.5322980345461, 333.3247824100109];
+        let maandi_lon = [29.604467081216427, 147.332994, 333.3247824100109];
         let check = |label: &str,
                      ctx: &BirthCtx,
                      want_gulika: f64,
@@ -2474,8 +2470,8 @@ mod tests {
         check(
             "Delhi-pre-dawn",
             &ctx_delhi_night,
-            299.28717541810425,
-            311.95197189874045,
+            120.548008,
+            131.762834,
             None,
         );
     }

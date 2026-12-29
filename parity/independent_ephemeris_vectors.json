@@ -1,0 +1,337 @@
+{
+  "metadata": {
+    "description": "Independent reference ephemeris samples for parity/check_independent_ephemeris.py. Raw values are from NASA/JPL Horizons; no PyJHora/Swiss-derived numbers are stored here.",
+    "reference_service": "NASA/JPL Horizons On-Line Ephemeris System API (https://ssd.jpl.nasa.gov/api/horizons.api)",
+    "horizons_api_version": "1.2",
+    "horizons_ephemeris": "DE441 (JPL Horizons production DE44x ephemeris; successor to DE440 for these bodies)",
+    "retrieved_utc": "2026-12-29T18:10:51Z",
+    "center": "500@399 (Earth geocenter)",
+    "bodies": {
+      "Sun": "10",
+      "Moon": "301"
+    },
+    "geometric_vector_query": {
+      "EPHEM_TYPE": "'VECTORS'",
+      "CENTER": "'500@399'",
+      "TLIST_TYPE": "'JD'",
+      "TIME_TYPE": "'TDB'",
+      "REF_PLANE": "'ECLIPTIC'",
+      "REF_SYSTEM": "'ICRF'",
+      "VEC_TABLE": "'1'",
+      "VEC_CORR": "'NONE'",
+      "OUT_UNITS": "'AU-D'",
+      "OBJ_DATA": "'NO'",
+      "MAKE_EPHEM": "'YES'",
+      "CAL_FORMAT": "'JD'",
+      "note": "Geometric (no light-time/aberration/deflection) geocentric position, ecliptic of J2000.0, AU."
+    },
+    "apparent_obs_query": {
+      "EPHEM_TYPE": "'OBSERVER'",
+      "CENTER": "'500@399'",
+      "TLIST_TYPE": "'JD'",
+      "TIME_TYPE": "'TT'",
+      "QUANTITIES": "'31'",
+      "OBJ_DATA": "'NO'",
+      "MAKE_EPHEM": "'YES'",
+      "note": "ObsEcLon/ObsEcLat: observer-centered IAU76/80 ecliptic-of-date apparent longitude/latitude including light-time, gravitational deflection and stellar aberration, degrees."
+    },
+    "time_scales": {
+      "jd_tt_queried": "JD_UT + Delta-T_seconds/86400 using the Swiss default Delta-T model (Stephenson/Morrison/Hohenkerk 2016 spline before 1955, Astronomical Almanac table + polynomial extension after 1955), so the reference and Rust sides evaluate at the same TT/TDB physical epoch.",
+      "jd_tdb_queried": "Set equal to JD_TT; |TDB-TT| is < 2 ms, negligible for these tolerances."
+    },
+    "epochs_utc": [
+      "1800-01-01T00:00:00",
+      "1850-06-15T12:00:00",
+      "1900-01-01T00:00:00",
+      "1950-07-04T06:00:00",
+      "2000-01-01T12:00:00",
+      "2024-01-01T00:00:00",
+      "2050-03-20T18:00:00",
+      "2100-08-15T03:00:00",
+      "2200-01-01T00:00:00",
+      "2399-12-31T18:00:00"
+    ]
+  },
+  "epochs": [
+    {
+      "label": "1800-01-01T00:00:00",
+      "date_utc": "1800-01-01T00:00:00",
+      "jd_ut": 2378496.5,
+      "delta_t_seconds": 18.604686,
+      "jd_tt_queried": 2378496.500215332,
+      "jd_tdb_queried": 2378496.500215332,
+      "Sun": {
+        "horizons_command": "10",
+        "geometric_ecliptic_j2000_au": [
+          0.2250203048158946,
+          -0.957124781715002,
+          -0.0004265705564978458
+        ],
+        "apparent_obs_ec_lon_deg": 280.4292029,
+        "apparent_obs_ec_lat_deg": 2.94e-05
+      },
+      "Moon": {
+        "horizons_command": "301",
+        "geometric_ecliptic_j2000_au": [
+          0.00258946034060354,
+          -0.0003978978515716293,
+          -0.0001667454313016652
+        ],
+        "apparent_obs_ec_lon_deg": 348.4673762,
+        "apparent_obs_ec_lat_deg": -3.639929
+      }
+    },
+    {
+      "label": "1850-06-15T12:00:00",
+      "date_utc": "1850-06-15T12:00:00",
+      "jd_ut": 2396924.0,
+      "delta_t_seconds": 9.419665,
+      "jd_tt_queried": 2396924.000109024,
+      "jd_tdb_queried": 2396924.000109024,
+      "Sun": {
+        "horizons_command": "10",
+        "geometric_ecliptic_j2000_au": [
+          0.06989124785400105,
+          1.013664834811971,
+          0.000347258526907308
+        ],
+        "apparent_obs_ec_lon_deg": 83.9584894,
+        "apparent_obs_ec_lat_deg": 3.8e-05
+      },
+      "Moon": {
+        "horizons_command": "301",
+        "geometric_ecliptic_j2000_au": [
+          -0.002284242993481079,
+          0.000944631878811209,
+          7.421238728279596e-05
+        ],
+        "apparent_obs_ec_lon_deg": 155.4403999,
+        "apparent_obs_ec_lat_deg": 1.7137067
+      }
+    },
+    {
+      "label": "1900-01-01T00:00:00",
+      "date_utc": "1900-01-01T00:00:00",
+      "jd_ut": 2415020.5,
+      "delta_t_seconds": -1.990764,
+      "jd_tt_queried": 2415020.4999769586,
+      "jd_tdb_queried": 2415020.4999769586,
+      "Sun": {
+        "horizons_command": "10",
+        "geometric_ecliptic_j2000_au": [
+          0.1968871393016526,
+          -0.963352435218822,
+          -0.0002139423225079649
+        ],
+        "apparent_obs_ec_lon_deg": 280.1532936,
+        "apparent_obs_ec_lat_deg": 6.48e-05
+      },
+      "Moon": {
+        "horizons_command": "301",
+        "geometric_ecliptic_j2000_au": [
+          0.0001635238597147691,
+          -0.002456647225637049,
+          4.70753626499533e-05
+        ],
+        "apparent_obs_ec_lon_deg": 272.4162586,
+        "apparent_obs_ec_lat_deg": 1.1082664
+      }
+    },
+    {
+      "label": "1950-07-04T06:00:00",
+      "date_utc": "1950-07-04T06:00:00",
+      "jd_ut": 2433466.75,
+      "delta_t_seconds": 29.126271,
+      "jd_tt_queried": 2433466.7503371094,
+      "jd_tdb_queried": 2433466.7503371094,
+      "Sun": {
+        "horizons_command": "10",
+        "geometric_ecliptic_j2000_au": [
+          -0.2181751913813166,
+          0.9930242242236003,
+          0.0001096874380450798
+        ],
+        "apparent_obs_ec_lon_deg": 101.694536,
+        "apparent_obs_ec_lat_deg": 1.23e-05
+      },
+      "Moon": {
+        "horizons_command": "301",
+        "geometric_ecliptic_j2000_au": [
+          0.002420894721801795,
+          -0.0009060792112589928,
+          -8.917859144344834e-05
+        ],
+        "apparent_obs_ec_lon_deg": 338.7886808,
+        "apparent_obs_ec_lat_deg": -1.9741965
+      }
+    },
+    {
+      "label": "2000-01-01T12:00:00",
+      "date_utc": "2000-01-01T12:00:00",
+      "jd_ut": 2451545.0,
+      "delta_t_seconds": 63.828915,
+      "jd_tt_queried": 2451545.0007387605,
+      "jd_tdb_queried": 2451545.0007387605,
+      "Sun": {
+        "horizons_command": "10",
+        "geometric_ecliptic_j2000_au": [
+          0.1771478115629005,
+          -0.9672393531022355,
+          4.085203983510353e-06
+        ],
+        "apparent_obs_ec_lon_deg": 280.368905,
+        "apparent_obs_ec_lat_deg": 0.0002381
+      },
+      "Moon": {
+        "horizons_command": "301",
+        "geometric_ecliptic_j2000_au": [
+          -0.001949007049595638,
+          -0.001838437905742896,
+          0.0002424530613453205
+        ],
+        "apparent_obs_ec_lon_deg": 223.3237366,
+        "apparent_obs_ec_lat_deg": 5.1707429
+      }
+    },
+    {
+      "label": "2024-01-01T00:00:00",
+      "date_utc": "2024-01-01T00:00:00",
+      "jd_ut": 2460310.5,
+      "delta_t_seconds": 69.1,
+      "jd_tt_queried": 2460310.5007997686,
+      "jd_tdb_queried": 2460310.5007997686,
+      "Sun": {
+        "horizons_command": "10",
+        "geometric_ecliptic_j2000_au": [
+          0.1658650299479676,
+          -0.9692284145211504,
+          5.491469763009709e-05
+        ],
+        "apparent_obs_ec_lon_deg": 280.0389802,
+        "apparent_obs_ec_lat_deg": 0.0001723
+      },
+      "Moon": {
+        "horizons_command": "301",
+        "geometric_ecliptic_j2000_au": [
+          -0.002459799989289986,
+          0.001112791821592655,
+          0.000168272595728301
+        ],
+        "apparent_obs_ec_lon_deg": 155.9921751,
+        "apparent_obs_ec_lat_deg": 3.5675456
+      }
+    },
+    {
+      "label": "2050-03-20T18:00:00",
+      "date_utc": "2050-03-20T18:00:00",
+      "jd_ut": 2469886.25,
+      "delta_t_seconds": 74.643701,
+      "jd_tt_queried": 2469886.2508639316,
+      "jd_tdb_queried": 2469886.2508639316,
+      "Sun": {
+        "horizons_command": "10",
+        "geometric_ecliptic_j2000_au": [
+          0.9958581917292578,
+          -0.00663992358472769,
+          -7.18309651669327e-06
+        ],
+        "apparent_obs_ec_lon_deg": 0.3178137,
+        "apparent_obs_ec_lat_deg": 0.0001424
+      },
+      "Moon": {
+        "horizons_command": "301",
+        "geometric_ecliptic_j2000_au": [
+          0.002025085164501569,
+          -0.001288207603402825,
+          0.0002132570655525129
+        ],
+        "apparent_obs_ec_lon_deg": 328.243355,
+        "apparent_obs_ec_lat_deg": 5.074609
+      }
+    },
+    {
+      "label": "2100-08-15T03:00:00",
+      "date_utc": "2100-08-15T03:00:00",
+      "jd_ut": 2488295.625,
+      "delta_t_seconds": 93.469119,
+      "jd_tt_queried": 2488295.6260818187,
+      "jd_tdb_queried": 2488295.6260818187,
+      "Sun": {
+        "horizons_command": "10",
+        "geometric_ecliptic_j2000_au": [
+          -0.7876575162431632,
+          0.6370506164791754,
+          -0.0001322763472394525
+        ],
+        "apparent_obs_ec_lon_deg": 142.436626,
+        "apparent_obs_ec_lat_deg": -0.0002169
+      },
+      "Moon": {
+        "horizons_command": "301",
+        "geometric_ecliptic_j2000_au": [
+          -0.0003671910944813184,
+          -0.00246453889051169,
+          -0.0002213212831168986
+        ],
+        "apparent_obs_ec_lon_deg": 262.9334636,
+        "apparent_obs_ec_lat_deg": -5.0889121
+      }
+    },
+    {
+      "label": "2200-01-01T00:00:00",
+      "date_utc": "2200-01-01T00:00:00",
+      "jd_ut": 2524593.5,
+      "delta_t_seconds": 162.997323,
+      "jd_tt_queried": 2524593.501886543,
+      "jd_tdb_queried": 2524593.501886543,
+      "Sun": {
+        "horizons_command": "10",
+        "geometric_ecliptic_j2000_au": [
+          0.1289594185638619,
+          -0.974936726915252,
+          0.0004321290189903563
+        ],
+        "apparent_obs_ec_lon_deg": 280.3274168,
+        "apparent_obs_ec_lat_deg": -0.0002162
+      },
+      "Moon": {
+        "horizons_command": "301",
+        "geometric_ecliptic_j2000_au": [
+          -0.0001749502297079593,
+          0.002689495341176951,
+          -0.0002035941410521516
+        ],
+        "apparent_obs_ec_lon_deg": 96.519477,
+        "apparent_obs_ec_lat_deg": -4.2941852
+      }
+    },
+    {
+      "label": "2399-12-31T18:00:00",
+      "date_utc": "2399-12-31T18:00:00",
+      "jd_ut": 2597641.25,
+      "delta_t_seconds": 519.575534,
+      "jd_tt_queried": 2597641.2560136057,
+      "jd_tdb_queried": 2597641.2560136057,
+      "Sun": {
+        "horizons_command": "10",
+        "geometric_ecliptic_j2000_au": [
+          0.06751173642748141,
+          -0.9814098570776614,
+          0.0008817973970175085
+        ],
+        "apparent_obs_ec_lon_deg": 279.5259334,
+        "apparent_obs_ec_lat_deg": 9.02e-05
+      },
+      "Moon": {
+        "horizons_command": "301",
+        "geometric_ecliptic_j2000_au": [
+          0.001943031773056774,
+          -0.001868150211138123,
+          6.247277533375664e-05
+        ],
+        "apparent_obs_ec_lon_deg": 321.7209825,
+        "apparent_obs_ec_lat_deg": 1.2958079
+      }
+    }
+  ]
+}

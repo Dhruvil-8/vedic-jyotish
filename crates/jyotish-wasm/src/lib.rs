@@ -27,6 +27,11 @@
 //!                 lat: number, lon: number, elevation: number): number | null;
 //!   riseSetApparent?(jdUt: number, rising: boolean,
 //!                    lat: number, lon: number, elevation: number): number | null;
+//!   // Optional advertised profile (defaults Lahiri/Mean). A request
+//!   // asking for a different ayanamsa/node is rejected (never silently
+//!   // computed with the wrong mode).
+//!   ayanamsa?: string;
+//!   nodeType?: "Mean" | "True";
 //! }
 //! ```
 //!
@@ -36,6 +41,7 @@
 #![cfg(target_arch = "wasm32")]
 
 use js_sys::{Array, Function, Reflect};
+use serde_json::Value;
 use wasm_bindgen::prelude::*;
 
 use jyotish_engine::{Engine, HousesResult};
@@ -79,6 +85,72 @@ impl JsEphemeris {
             .apply(&self.provider, &array)
             .map_err(|e| format!("provider.{name} threw: {e:?}"))?;
         Ok(Some(result))
+    }
+
+    /// Provider-advertised profile (optional JS properties
+    /// `ayanamsa` / `nodeType` or nested `profile`), defaulting to
+    /// Lahiri/Mean like the example provider. Used only to reject a
+    /// request asking for a different ayanamsa/node than the provider
+    /// actually computes (the WASM provider has no per-request mode
+    /// setter).
+    fn provider_profile(&self) -> (String, String) {
+        let canonical_ayan = |s: String| {
+            let n: String = s
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric())
+                .collect::<String>()
+                .to_ascii_lowercase();
+            match n.as_str() {
+                "faganbradley" => "fagan".to_string(),
+                "krishnamurti" => "kp".to_string(),
+                "truelahiri" => "truechitra".to_string(),
+                "pushyapaksha" => "truepushya".to_string(),
+                "krishnamurtivp291" => "kpsenthil".to_string(),
+                _ => n,
+            }
+        };
+        let canonical_node = |s: String| {
+            let n: String = s
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric())
+                .collect::<String>()
+                .to_ascii_lowercase();
+            n
+        };
+        let mut ayan = "lahiri".to_string();
+        let mut node = "mean".to_string();
+        let read = |name: &str| -> Option<String> {
+            Reflect::get(&self.provider, &JsValue::from_str(name))
+                .ok()
+                .and_then(|v| v.as_str().map(|s| canonical_ayan(s.to_string())))
+        };
+        if let Some(a) = read("ayanamsa") {
+            ayan = a;
+        }
+        if let Some(n) = Reflect::get(&self.provider, &JsValue::from_str("nodeType"))
+            .or_else(|_| Reflect::get(&self.provider, &JsValue::from_str("node_type")))
+            .ok()
+            .and_then(|v| v.as_str().map(|s| canonical_node(s.to_string())))
+        {
+            node = n;
+        }
+        if let Ok(prof) = Reflect::get(&self.provider, &JsValue::from_str("profile")) {
+            if prof.is_object() {
+                if let Ok(v) = Reflect::get(&prof, &JsValue::from_str("ayanamsa")) {
+                    if let Some(a) = v.as_str() {
+                        ayan = canonical_ayan(a.to_string());
+                    }
+                }
+                if let Ok(v) = Reflect::get(&prof, &JsValue::from_str("node_type"))
+                    .or_else(|_| Reflect::get(&prof, &JsValue::from_str("nodeType")))
+                {
+                    if let Some(n) = v.as_str() {
+                        node = canonical_node(n.to_string());
+                    }
+                }
+            }
+        }
+        (ayan, node)
     }
 
     fn number(value: &JsValue, what: &str) -> Result<f64, String> {
@@ -302,6 +374,53 @@ impl WasmEngine {
         })
     }
 
+    fn validate_profile(&self, request: &Value) -> Result<(), String> {
+        let canonical_ayan = |s: &str| {
+            let n: String = s
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric())
+                .collect::<String>()
+                .to_ascii_lowercase();
+            match n.as_str() {
+                "faganbradley" => "fagan".to_string(),
+                "krishnamurti" => "kp".to_string(),
+                "truelahiri" => "truechitra".to_string(),
+                "pushyapaksha" => "truepushya".to_string(),
+                "krishnamurtivp291" => "kpsenthil".to_string(),
+                _ => n,
+            }
+        };
+        let canonical_node = |s: &str| {
+            s.chars()
+                .filter(|c| c.is_ascii_alphanumeric())
+                .collect::<String>()
+                .to_ascii_lowercase()
+        };
+        // Absent profile fields take the service defaults (Lahiri/Mean),
+        // so compare the *effective* request profile even when `profile`
+        // is omitted entirely; otherwise a provider configured for a
+        // non-default mode would compute one thing while the response
+        // echoed another.
+        let prof = request.get("profile").and_then(Value::as_object);
+        let req_ayan = prof
+            .and_then(|p| p.get("ayanamsa"))
+            .and_then(Value::as_str)
+            .map(canonical_ayan)
+            .unwrap_or_else(|| "lahiri".to_string());
+        let req_node = prof
+            .and_then(|p| p.get("node_type"))
+            .and_then(Value::as_str)
+            .map(canonical_node)
+            .unwrap_or_else(|| "mean".to_string());
+        let (prov_ayan, prov_node) = self.inner.ephemeris().provider_profile();
+        if req_ayan != prov_ayan || req_node != prov_node {
+            return Err(format!(
+                "WASM ephemeris provider is configured for ayanamsa='{prov_ayan}', node_type='{prov_node}'; request asks for ayanamsa='{req_ayan}', node_type='{req_node}'. Recreate WasmEngine with a provider matching the request profile (provider may advertise ayanamsa/nodeType properties)."
+            ));
+        }
+        Ok(())
+    }
+
     /// Engine crate version (for cache-busting / diagnostics).
     #[wasm_bindgen]
     pub fn version(&self) -> String {
@@ -322,15 +441,17 @@ impl WasmEngine {
     /// JSON response string.
     #[wasm_bindgen]
     pub fn dispatch(&self, endpoint: &str, request_json: &str) -> Result<String, JsValue> {
-        self.inner
-            .dispatch_json(endpoint, request_json)
-            .map_err(js_err)
+        let request: Value = serde_json::from_str(request_json).map_err(js_err)?;
+        self.validate_profile(&request).map_err(js_err)?;
+        let out = self.inner.dispatch(endpoint, &request).map_err(js_err)?;
+        serde_json::to_string(&out).map_err(js_err)
     }
 
     /// JS-value variant: returns a plain object instead of a string.
     #[wasm_bindgen(js_name = dispatchValue)]
     pub fn dispatch_value(&self, endpoint: &str, request: JsValue) -> Result<JsValue, JsValue> {
         let request: serde_json::Value = serde_wasm_bindgen::from_value(request).map_err(js_err)?;
+        self.validate_profile(&request).map_err(js_err)?;
         let out = self.inner.dispatch(endpoint, &request).map_err(js_err)?;
         serde_wasm_bindgen::to_value(&out).map_err(js_err)
     }

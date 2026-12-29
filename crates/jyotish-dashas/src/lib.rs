@@ -218,9 +218,13 @@
 //! mahadasha (in adhipati order starting at the seed lord), its
 //! antardasha sub-periods in forward adhipati order starting at the
 //! mahadasha lord (`antardhasa_option = 1`, the Python default), and so
-//! on recursively. Depths outside `1..=6` are errors, mirroring Python's
-//! `ValueError`. The rasi-bhukthi variation and antardasha options 2..=6
-//! are not ported (Python defaults are option 1 / no rasi variation).
+//! on recursively. `antardhasa_option` 1..=6 is honored at every level:
+//! depths 2-3 use Python's `_vimsottari_bhukti` / option-independent
+//! `_vimsottari_antara`; depths 4-6 use `_children_planetary`'s
+//! `_start_and_dir` at every recursive level (options 3/4 shift the
+//! start lord +1, 5/6 shift -1; options 2/4/6 reverse direction).
+//! Depths outside `1..=6` are errors, mirroring Python's `ValueError`.
+//! The rasi-bhukthi variation is not ported (Python default is off).
 
 use jyotish_ephem::Ephemeris;
 
@@ -941,8 +945,12 @@ fn emit_children_from_starts(
 }
 
 /// Depths 4-6 recursion: literal port of `_recurse_to_depth` +
-/// `_children_planetary` (`vimsottari.py:287-300,363-376`) at
-/// `antardhasa_option=1`. Emitted durations are the *nominal* products
+/// `_children_planetary` (`vimsottari.py:287-300,363-376`). Each parent
+/// resolves its first child and direction through `_start_and_dir`
+/// (the same `antardhasa_option` shift/direction rules as
+/// `bhukti_starts_ut`: 3/4 shift the starting lord +1, 5/6 shift -1;
+/// 2/4/6 reverse direction), applied at every recursive level. Emitted
+/// durations are the *nominal* products
 /// `parent_years·(years[child]/H)` chained from the depth-1 `md_years`
 /// (NOT day-differences — verified against the oracle), while starts
 /// still advance by true Sun-arc period ends
@@ -960,6 +968,7 @@ fn emit_recursive_nominal<E: Ephemeris>(
     span_years: f64,
     mode: DashaYearMode,
     tz_hours: f64,
+    antardhasa_option: u8,
     out: &mut Vec<DashaRow>,
 ) -> Result<(), String> {
     if level == depth {
@@ -967,10 +976,21 @@ fn emit_recursive_nominal<E: Ephemeris>(
         return Ok(());
     }
     let parent_id = *prefix_ids.last().expect("prefix non-empty");
-    let start_idx = ADHIPATI_INDEX_BY_PLANET_ID[parent_id as usize];
+    let base_idx = ADHIPATI_INDEX_BY_PLANET_ID[parent_id as usize] as i64;
+    let start_shift: i64 = match antardhasa_option {
+        3 | 4 => 1,
+        5 | 6 => -1,
+        _ => 0,
+    };
+    let dir: i64 = if matches!(antardhasa_option, 1 | 3 | 5) {
+        1
+    } else {
+        -1
+    };
     let mut cursor = start_jd_ut;
-    for i in 0..9_usize {
-        let child_id = VIMSOTTARI_ADHIPATI_IDS[(start_idx + i) % 9];
+    for i in 0..9_i64 {
+        let idx = (base_idx + start_shift + dir * i).rem_euclid(9) as usize;
+        let child_id = VIMSOTTARI_ADHIPATI_IDS[idx];
         let child_years = parent_years * (working[child_id as usize] / span_years);
         prefix_ids.push(child_id);
         emit_recursive_nominal(
@@ -984,6 +1004,7 @@ fn emit_recursive_nominal<E: Ephemeris>(
             span_years,
             mode,
             tz_hours,
+            antardhasa_option,
             out,
         )?;
         prefix_ids.pop();
@@ -1231,6 +1252,7 @@ pub fn vimshottari_rows_with_options<E: Ephemeris>(
                         span_years,
                         year_mode,
                         tz_hours,
+                        antardhasa_option,
                         &mut rows,
                     )?;
                 }
@@ -1369,37 +1391,58 @@ pub fn pivot_periods(rows: &[DashaRow], depth: u32) -> Vec<DashaNode> {
 
 /// Recursive pivot; `end` is the next sibling's start JD (local tuple
 /// space, as rows carry local tuples) or `None` for the last sibling.
+///
+/// Only the three levels represented by [`DashaNode`] (mahadasha ->
+/// antardasha -> pratyantardasha) are materialised. At level 3 the
+/// deeper subtrees are not built at all (only first-encounter order and
+/// first row starts are collected), so pivoting deep flat rows costs
+/// O(rows) instead of allocating discarded level-4+ nodes.
 fn pivot_level(rows: &[&DashaRow], prefix_len: usize, level: u32) -> Vec<DashaNode> {
     // Group by lords[prefix_len], preserving first-encounter order,
     // skipping terminal rows (lords.len() == prefix_len) as Python does.
-    let mut order: Vec<String> = Vec::new();
+    // A hash index keeps first-encounter grouping linear; `groups` is
+    // only needed while there are deeper representable levels.
+    use std::collections::HashMap;
+    let recurse_children = level < 3;
+    let mut order: Vec<&str> = Vec::new();
+    let mut first_starts: Vec<(i64, i64, i64, f64)> = Vec::new();
+    let mut index: HashMap<&str, usize> = HashMap::new();
     let mut groups: Vec<Vec<&DashaRow>> = Vec::new();
-    for row in rows {
+    for &row in rows {
         if row.lords.len() <= prefix_len {
             continue;
         }
-        let key = &row.lords[prefix_len];
-        match order.iter().position(|k| k == key) {
-            Some(idx) => groups[idx].push(row),
-            None => {
-                order.push(key.clone());
+        let key = row.lords[prefix_len].as_str();
+        if let Some(&idx) = index.get(key) {
+            if recurse_children {
+                groups[idx].push(row);
+            }
+        } else {
+            let idx = order.len();
+            index.insert(key, idx);
+            order.push(key);
+            first_starts.push(row.start);
+            if recurse_children {
                 groups.push(vec![row]);
             }
         }
     }
 
-    let mut out: Vec<DashaNode> = Vec::with_capacity(groups.len());
-    for (idx, (lord, group)) in order.iter().zip(groups.iter()).enumerate() {
-        let start_tuple = group[0].start;
+    let mut out: Vec<DashaNode> = Vec::with_capacity(order.len());
+    for idx in 0..order.len() {
+        let start_tuple = first_starts[idx];
         let start_jd = tuple_to_jd_local(start_tuple);
 
-        let child_nodes = pivot_level(group, prefix_len + 1, level + 1);
+        let child_nodes = if recurse_children {
+            pivot_level(&groups[idx], prefix_len + 1, level + 1)
+        } else {
+            Vec::new()
+        };
 
         // Python: `nxt = next sibling start or None`; end set only if nxt.
-        let end_tuple = groups.get(idx + 1).map(|g| g[0].start);
-
+        let end_tuple = first_starts.get(idx + 1).copied();
         let mut node = DashaNode {
-            lord: lord.clone(),
+            lord: order[idx].to_string(),
             start: start_tuple,
             end: end_tuple,
             duration_years: end_tuple
@@ -1410,7 +1453,7 @@ fn pivot_level(rows: &[&DashaRow], prefix_len: usize, level: u32) -> Vec<DashaNo
         match level {
             1 => node.antardashas = child_nodes,
             2 => node.pratyantardashas = child_nodes,
-            _ => {} // level >= 3 children: dropped, see DashaNode docs
+            _ => {} // level >= 3 children: not built, see DashaNode docs
         }
         out.push(node);
     }
@@ -2340,5 +2383,180 @@ for tag, rows in (("VIM", vrows), ("ASHT", arows)):
             1e-3,
             "depth6 total duration (fp accumulation)",
         );
+    }
+
+    #[test]
+    fn depth4_option6_applies_start_shift_and_reverse_at_every_level() {
+        // Independent pure-Python helper logic over the same linear-Sun
+        // model as StubEphemeris (Sun +360/365.256364 deg/day, fixed Moon
+        // 306.782481 -> Rahu seed): first 12 rows for option 6.
+        // Option 6: _start_and_dir shifts start lord -1 and reverses
+        // direction at each parent, e.g. Rahu -> Mars -> Moon -> Sun.
+        let expected: [([u8; 4], (i64, i64, i64, f64), f64); 12] = [
+            ([7, 2, 1, 0], (1989, 11, 5, 9.984373714774847), 0.004375000000000047),
+            ([7, 2, 1, 5], (1989, 11, 7, 0.33629193529486656), 0.01458333333333349),
+            ([7, 2, 1, 8], (1989, 11, 12, 8.176019333302975), 0.005104166666666721),
+            ([7, 2, 1, 3], (1989, 11, 14, 4.9199239276349545), 0.012395833333333465),
+            ([7, 2, 1, 6], (1989, 11, 18, 17.583692215383053), 0.013854166666666815),
+            ([7, 2, 1, 4], (1989, 11, 23, 19.03143325075507), 0.011666666666666792),
+            ([7, 2, 1, 7], (1989, 11, 28, 1.3032151758670807), 0.01312500000000014),
+            ([7, 2, 1, 2], (1989, 12, 2, 20.35896983742714), 0.005104166666666721),
+            ([7, 2, 1, 1], (1989, 12, 4, 17.10287443175912), 0.007291666666666745),
+            ([7, 2, 0, 5], (1989, 12, 7, 9.022738113999367), 0.008750000000000095),
+            ([7, 2, 0, 8], (1989, 12, 10, 13.726574555039406), 0.0030625000000000335),
+            ([7, 2, 0, 3], (1989, 12, 11, 16.57291730493307), 0.007437500000000081),
+        ];
+        let eph = StubEphemeris::new(MOON_LON);
+        let (_bal, rows) = vimshottari_rows_with_options(
+            &eph,
+            JD_UT,
+            TZ,
+            None,
+            4,
+            false,
+            DashaYearMode::Sidereal,
+            DEFAULT_SEED_STAR,
+            6,
+        )
+        .unwrap();
+        assert_eq!(rows.len(), 9_usize.pow(4));
+        for (i, &(ids, start, dur)) in expected.iter().enumerate() {
+            let row = &rows[i];
+            let got_ids: Vec<u8> = row
+                .lords
+                .iter()
+                .map(|name| {
+                    PLANET_NAMES
+                        .iter()
+                        .position(|&n| n == name)
+                        .unwrap() as u8
+                })
+                .collect();
+            assert_eq!(got_ids, ids, "row {i} lords");
+            assert_eq!(
+                (row.start.0, row.start.1, row.start.2),
+                (start.0, start.1, start.2),
+                "row {i} date"
+            );
+            assert_close(row.start.3, start.3, 1e-3, "row {i} start hour");
+            assert_close(
+                row.duration_years.unwrap(),
+                dur,
+                1e-6,
+                "row {i} duration",
+            );
+        }
+        let last = rows.last().unwrap();
+        assert_eq!(last.lords, ["Mars", "Mars", "Mars", "Mars"]);
+        assert_tuple_close(last.start, (2109, 11, 6), 16.13240857422352, 0.05, "option6 last row");
+
+        // Option 1 remains forward from the parent at every level.
+        let (_b1, rows1) = vimshottari_rows(&eph, JD_UT, TZ, 4, false).unwrap();
+        assert_eq!(rows1[0].lords, ["Rahu", "Rahu", "Rahu", "Rahu"]);
+        assert_eq!(rows1[9].lords, ["Rahu", "Rahu", "Jupiter", "Jupiter"]);
+        assert_eq!(rows1[81].lords, ["Rahu", "Jupiter", "Jupiter", "Jupiter"]);
+
+        // Pivot of depth-4 rows materialises only the 3 represented levels
+        // and never builds level-4 children.
+        let pivot = pivot_periods(&rows, 4);
+        assert_eq!(pivot.len(), 9);
+        let pd_count: usize = pivot
+            .iter()
+            .map(|md| {
+                md.antardashas
+                    .iter()
+                    .map(|ad| ad.pratyantardashas.len())
+                    .sum::<usize>()
+            })
+            .sum();
+        assert_eq!(pd_count, 9 * 9 * 9);
+        assert!(pivot.iter().all(|md| {
+            md.antardashas.iter().all(|ad| {
+                ad.pratyantardashas.iter().all(|pd| {
+                    pd.antardashas.is_empty() && pd.pratyantardashas.is_empty()
+                })
+            })
+        }));
+    }
+
+    #[test]
+    #[ignore = "requires JHORA_EPHE_DIR pointing at PyJHora .se1 files"]
+    fn real_ephemeris_depth4_option6_delhi_ujjain_matches_pyjhora() {
+        let Ok(ephe_dir) = std::env::var("JHORA_EPHE_DIR") else {
+            eprintln!("skipping: JHORA_EPHE_DIR not set");
+            return;
+        };
+        let eph = jyotish_ephem::SwissEphemeris::with_ephe_path(
+            jyotish_ephem::AyanamsaMode::Lahiri,
+            ephe_dir,
+        );
+        // Delhi-1990 and Ujjain-1990 share 01/01/1990 12:34 +5:30, hence
+        // the same birth JD and local Vimshottari rows (place does not
+        // enter the true-sidereal Vimshottari path).
+        let jd_ut = 2447892.7944444446_f64;
+        let tz = 5.5_f64;
+        let expected: [(usize, [u8; 4], (i64, i64, i64, f64), f64); 16] = [
+            (0, [7, 2, 1, 0], (1989, 11, 6, 23.698071889579), 0.004374976560943135),
+            (1, [7, 2, 1, 5], (1989, 11, 8, 13.361665718257), 0.014583255203143783),
+            (2, [7, 2, 1, 8], (1989, 11, 13, 18.731257081032), 0.005104139321100324),
+            (3, [7, 2, 1, 3], (1989, 11, 15, 14.541845094413), 0.012395766922672215),
+            (4, [7, 2, 1, 6], (1989, 11, 20, 0.774878259748), 0.013854092442986594),
+            (5, [7, 2, 1, 4], (1989, 11, 24, 23.236336894333), 0.011666604162515026),
+            (6, [7, 2, 1, 7], (1989, 11, 29, 2.800659488887), 0.013124929682829405),
+            (7, [7, 2, 1, 2], (1989, 12, 3, 18.646493140608), 0.005104139321100324),
+            (8, [7, 2, 1, 1], (1989, 12, 5, 14.106175124645), 0.0072916276015718914),
+            (9, [7, 2, 0, 5], (1989, 12, 8, 4.163771890104), 0.00874995312188627),
+            (10, [7, 2, 0, 8], (1989, 12, 11, 6.593527358025), 0.0030624835926601948),
+            (11, [7, 2, 0, 3], (1989, 12, 12, 8.63336994499), 0.0074374601536033305),
+            (80, [7, 2, 2, 2], (1990, 11, 23, 20.059115801007), 0.003572897524770227),
+            (81, [7, 1, 0, 5], (1990, 11, 25, 2.592813782394), 0.0124999330312661),
+            (728, [7, 7, 7, 7], (2007, 10, 16, 15.478636611253), 0.06074967453195325),
+            (6560, [2, 2, 2, 2], (2112, 11, 8, 0.188157644123), 0.0013894571172968948),
+        ];
+        for (label, place) in [
+            ("Delhi-1990", (28.6139, 77.209)),
+            ("Ujjain-1990", (23.1765, 75.7885)),
+        ] {
+            let (bal, rows) = vimshottari_rows_with_options(
+                &eph,
+                jd_ut,
+                tz,
+                Some(place),
+                4,
+                false,
+                DashaYearMode::Sidereal,
+                DEFAULT_SEED_STAR,
+                6,
+            )
+            .unwrap();
+            assert_eq!(bal.balance_ymd, (17, 10, 5), "{label} balance");
+            assert_eq!(rows.len(), 6561, "{label} row count");
+            for &(idx, ids, start, dur) in &expected {
+                let row = &rows[idx];
+                assert_eq!(
+                    row.lords,
+                    ids.iter()
+                        .map(|&id| PLANET_NAMES[id as usize].to_string())
+                        .collect::<Vec<_>>(),
+                    "{label} row {idx} lords"
+                );
+                assert_eq!(
+                    (row.start.0, row.start.1, row.start.2),
+                    (start.0, start.1, start.2),
+                    "{label} row {idx} date"
+                );
+                assert!(
+                    (row.start.3 - start.3).abs() <= 0.02,
+                    "{label} row {idx} start hour {} vs {}",
+                    row.start.3,
+                    start.3
+                );
+                let got_dur = row.duration_years.unwrap();
+                assert!(
+                    (got_dur - dur).abs() <= 1e-6,
+                    "{label} row {idx} duration {got_dur} vs {dur}"
+                );
+            }
+        }
     }
 }

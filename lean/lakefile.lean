@@ -7,3 +7,7 @@ package "lean-spec" where
 @[default_target]
 lean_lib LeanSpec where
   globs := #[.one `LeanSpec]
+
+@[default_target]
+lean_exe leanSpecCli where
+  root := `LeanSpec

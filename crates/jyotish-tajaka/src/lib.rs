@@ -201,9 +201,12 @@ pub(crate) const TRI_RASI_DAYTIME_LORDS: [u8; 12] = [0, 5, 6, 5, 4, 1, 3, 2, 6, 
 pub(crate) const TRI_RASI_NIGHTTIME_LORDS: [u8; 12] = [4, 1, 3, 2, 0, 5, 6, 5, 6, 2, 4, 1];
 
 /// `const.combustion_range_of_planets_from_sun` for
-/// Moon, Mars, Mercury, Jupiter, Venus, Saturn.
+/// Moon, Mars, Mercury, Jupiter, Venus, Saturn (indexed by
+/// `planet - 1`, i.e. engine planet IDs 1..=6).
 pub(crate) const COMBUSTION_RANGE: [f64; 6] = [12.0, 17.0, 14.0, 10.0, 11.0, 15.0];
-/// `const.combustion_range_of_planets_from_sun_while_in_retrogade`.
+/// `const.combustion_range_of_planets_from_sun_while_in_retrogade`
+/// for Moon, Mars, Mercury, Jupiter, Venus, Saturn. The Moon entry is
+/// unused: the Moon is never retrograde and always uses 12°.
 pub(crate) const COMBUSTION_RANGE_RETRO: [f64; 6] = [12.0, 8.0, 12.0, 11.0, 8.0, 16.0];
 
 /// `const.planets_retrograde_limits_from_sun` (absolute-degree window
@@ -269,9 +272,10 @@ pub struct TajakaPlanet {
     /// 1..=12 counted inclusively from the annual lagna
     /// (`house_from_annual_lagna`).
     pub house_from_annual_lagna: u8,
-    /// Speed sign at pravesh by ±½ day finite difference of trait
-    /// longitudes (the service reads the Swiss speed flag); Rahu and
-    /// Ketu are always `true`, as in the service.
+    /// Retrograde flag at the pravesh instant from the backend's
+    /// exact daily-motion speed (`speed < 0`, the Swiss `FLG_SPEED`
+    /// value the service reads); Rahu and Ketu are always `true`, as
+    /// in the service.
     pub retrograde: bool,
 }
 
@@ -734,18 +738,61 @@ pub(crate) fn positions_at<E: Ephemeris>(
     })
 }
 
-/// Daily-motion sign at `jd_ut` by wrapped ±½ day central difference
-/// of trait longitudes (the service reads the Swiss speed flag at
-/// the pravesh JD; the trait exposes no speed).
+/// Positions of all nine planets and exact daily-motion speeds of the
+/// seven classical planets (engine IDs 0..=6) at `jd_ut` with the
+/// given lagna. Longitude and speed come from a single backend call
+/// (`Ephemeris::planet_longitude_and_speed`) for Sun..Saturn. The
+/// nodes (7/8) are always forced retrograde by the service, so only
+/// their longitudes are fetched.
+pub(crate) fn positions_and_speeds_at<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    lagna_lon: f64,
+) -> Result<(ChartPositions, [f64; 9]), String> {
+    let mut lons = [0.0_f64; 9];
+    let mut speeds = [0.0_f64; 9];
+    for p in 0..=6u8 {
+        let (lon, speed) = eph.planet_longitude_and_speed(jd_ut, p)?;
+        lons[p as usize] = norm_lon(lon, jd_ut, p)?;
+        if !speed.is_finite() {
+            return Err(format!(
+                "ephemeris returned non-finite speed {speed} for planet {p} at JD(UT) {jd_ut}"
+            ));
+        }
+        speeds[p as usize] = speed;
+    }
+    for p in 7..=8u8 {
+        lons[p as usize] = norm_lon(eph.planet_longitude(jd_ut, p)?, jd_ut, p)?;
+    }
+    Ok((
+        ChartPositions {
+            lons,
+            lagna_lon: lagna_lon.rem_euclid(360.0),
+        },
+        speeds,
+    ))
+}
+
+/// Whether `planet` is retrograde at `jd_ut`, from the backend's exact
+/// longitude speed (`Ephemeris::planet_longitude_speed_deg_day`, the
+/// Swiss `FLG_SPEED` value): negative speed is retrograde. The service
+/// reads the same speed flag at the pravesh JD.
+#[allow(dead_code)]
 pub(crate) fn is_retrograde_at<E: Ephemeris>(
     eph: &E,
     jd_ut: f64,
     planet: u8,
 ) -> Result<bool, String> {
-    let lo = norm_lon(eph.planet_longitude(jd_ut - 0.5, planet)?, jd_ut, planet)?;
-    let hi = norm_lon(eph.planet_longitude(jd_ut + 0.5, planet)?, jd_ut, planet)?;
-    let delta = (hi - lo + 540.0).rem_euclid(360.0) - 180.0;
-    Ok(delta < 0.0)
+    if !jd_ut.is_finite() {
+        return Err(format!("jd_ut must be finite, got {jd_ut}"));
+    }
+    let speed = eph.planet_longitude_speed_deg_day(jd_ut, planet)?;
+    if !speed.is_finite() {
+        return Err(format!(
+            "ephemeris returned non-finite speed {speed} for planet {planet} at JD(UT) {jd_ut}"
+        ));
+    }
+    Ok(speed < 0.0)
 }
 
 /// Varsha-pravesh JD (UT) for `years_from_dob` (service-inclusive):
@@ -842,26 +889,35 @@ pub(crate) fn planets_in_retrograde_positions(pos: &ChartPositions) -> Vec<u8> {
     out
 }
 
-/// Planets in combustion by `charts.planets_in_combustion`:
-/// Moon..Saturn within the combustion range of the Sun (absolute
-/// longitudes, no wrap handling), with the retrograde range set
-/// when the planet is in [`planets_in_retrograde_positions`].
+/// Planets in combustion (Moon..Saturn) within the Sun's combustion
+/// orb: Moon 12° (never retrograde), and the per-planet table orbs
+/// for Mars..Saturn (`COMBUSTION_RANGE`, indexed by `planet - 1`;
+/// retrograde table when [`planets_in_retrograde_positions`] flags
+/// the planet). Angular separation is the shortest signed arc modulo
+/// 360°, so the check works across the 0°/360° sign boundary.
+///
+/// Documented intentional divergence from PyJHora: the oracle's
+/// `charts.planets_in_combustion` indexes its range table by `p-2`
+/// (so Moon reads Python's negative index `[-1]` = 15°/16° and every
+/// other planet gets the preceding planet's orb) and does not wrap
+/// longitudes. This port uses the table's intended per-planet orbs
+/// (Moon's classical 12°) and shortest-arc separation.
 pub(crate) fn planets_in_combustion_positions(pos: &ChartPositions) -> Vec<u8> {
-    planets_in_combustion_positions_oracle(pos)
-}
-
-fn planets_in_combustion_positions_oracle(pos: &ChartPositions) -> Vec<u8> {
     let retro = planets_in_retrograde_positions(pos);
     let sun_long = pos.longitude(0);
     let mut out = Vec::new();
-    for p in 2..=6u8 {
+    for p in 1..=6u8 {
         let p_long = pos.longitude(p);
-        let range = if retro.contains(&p) {
-            COMBUSTION_RANGE_RETRO[(p - 2) as usize]
+        let range = if p == 1 {
+            // Moon is never retrograde; classical Moon orb 12°.
+            COMBUSTION_RANGE[0]
+        } else if retro.contains(&p) {
+            COMBUSTION_RANGE_RETRO[(p - 1) as usize]
         } else {
-            COMBUSTION_RANGE[(p - 2) as usize]
+            COMBUSTION_RANGE[(p - 1) as usize]
         };
-        if p_long >= sun_long - range && p_long <= sun_long + range {
+        let delta = (p_long - sun_long + 540.0).rem_euclid(360.0) - 180.0;
+        if delta.abs() <= range {
             out.push(p);
         }
     }
@@ -1193,7 +1249,7 @@ fn build_chart<E: Ephemeris, F: Fn(&E, f64) -> Result<(f64, bool), String>>(
     let natal_lagna_lon = natal_lagna_lon.rem_euclid(360.0);
     let (lagna_lon, night_at_pravesh) = lagna_night(eph, pravesh)?;
     let lagna_lon = lagna_lon.rem_euclid(360.0);
-    let annual = positions_at(eph, pravesh, lagna_lon)?;
+    let (annual, speeds) = positions_and_speeds_at(eph, pravesh, lagna_lon)?;
     let (lagna_sign, lagna_deg) = sign_of_longitude(lagna_lon);
 
     let mut planets = Vec::with_capacity(9);
@@ -1209,7 +1265,7 @@ fn build_chart<E: Ephemeris, F: Fn(&E, f64) -> Result<(f64, bool), String>>(
             retrograde: if p == 7 || p == 8 {
                 true // service forces nodes retrograde
             } else {
-                is_retrograde_at(eph, pravesh, p)?
+                speeds[p as usize] < 0.0
             },
         });
     }
@@ -1396,7 +1452,7 @@ mod tests {
     /// Stub ephemeris: linear Sun/Moon anchored at the Delhi oracle
     /// values, other planets fixed at their Delhi values. Sun rate
     /// is one sidereal revolution per 365.256364 d, Moon one per
-    /// 27.321661 d. Fixed planets have zero finite-difference speed
+    /// 27.321661 d. Fixed planets have zero speed
     /// (retrograde=false) — a stub artefact, documented.
     pub(crate) struct StubEphemeris;
 
@@ -1416,6 +1472,33 @@ mod tests {
                 _ => return Err(format!("unknown planet {planet}")),
             };
             Ok(lon.rem_euclid(360.0))
+        }
+    }
+
+    /// Station stub: Mercury's longitude is
+    /// `272.007354 - 0.05·dt + dt³` around [`JD`], so at `JD` its exact
+    /// backend speed is -0.05°/day (retrograde) while the old ±0.5-day
+    /// central difference gives +0.2°/day (prograde). Other planets
+    /// match [`StubEphemeris`].
+    pub(crate) struct StationEphemeris;
+
+    impl Ephemeris for StationEphemeris {
+        fn planet_longitude(&self, jd_ut: f64, planet: u8) -> Result<f64, String> {
+            if planet == 3 {
+                let dt = jd_ut - JD;
+                return Ok((272.007354 - 0.05 * dt + dt.powi(3)).rem_euclid(360.0));
+            }
+            StubEphemeris.planet_longitude(jd_ut, planet)
+        }
+
+        fn planet_longitude_speed_deg_day(&self, jd_ut: f64, planet: u8) -> Result<f64, String> {
+            if planet == 3 {
+                let dt = jd_ut - JD;
+                return Ok(-0.05 + 3.0 * dt * dt);
+            }
+            let before = self.planet_longitude(jd_ut - 0.5, planet)?;
+            let after = self.planet_longitude(jd_ut + 0.5, planet)?;
+            Ok((after - before + 180.0).rem_euclid(360.0) - 180.0)
         }
     }
 
@@ -1826,17 +1909,104 @@ mod tests {
     }
 
     #[test]
-    fn combustion_matches_oracle_indexing() {
-        // Oracle indexes combustion ranges by p-2 (Mars -> Moon's
-        // 12° slot). With the Sun at 256.89: Mercury (272.01, 15.1°
-        // away, slot index 1 = 17°) and Saturn (261.92, 5.0° away,
-        // slot index 4 = 11°) are combust; Mars (30.7° away, slot
-        // 12°) and Venus (25.6° away, slot 10°) are not. This pins
-        // the p-2 indexing against a regression to p-1.
-        let eph = StubEphemeris;
+    fn combustion_includes_moon_classical_orb_and_wraps_boundary() {
+        let base = ChartPositions {
+            lons: [10.0, 180.0, 180.0, 180.0, 180.0, 180.0, 180.0, 180.0, 180.0],
+            lagna_lon: 0.0,
+        };
+
+        // Moon 15° from the Sun: outside the classical 12° Moon orb
+        // (PyJHora's negative-index [-1] quirk gave 15°).
+        let mut pos = base;
+        pos.lons[1] = 25.0;
+        assert_eq!(planets_in_combustion_positions(&pos), Vec::<u8>::new());
+
+        // Moon 10° from the Sun: inside the 12° orb.
+        pos.lons[1] = 20.0;
+        assert_eq!(planets_in_combustion_positions(&pos), vec![1]);
+
+        // Inclusive 12° boundary, just outside is not combust.
+        pos.lons[1] = 22.0;
+        assert_eq!(planets_in_combustion_positions(&pos), vec![1]);
+        pos.lons[1] = 22.001;
+        assert_eq!(planets_in_combustion_positions(&pos), Vec::<u8>::new());
+
+        // 0°/360° wrap: Sun 359.5° + Mercury 0.5° -> 1° separation.
+        let wrap_pos = ChartPositions {
+            lons: [359.5, 180.0, 180.0, 0.5, 180.0, 180.0, 180.0, 180.0, 180.0],
+            lagna_lon: 0.0,
+        };
+        assert_eq!(planets_in_combustion_positions(&wrap_pos), vec![3]);
+    }
+
+    #[test]
+    fn combustion_uses_per_planet_table_orbs() {
+        // COMBUSTION_RANGE indexed by planet - 1: Moon..Saturn =
+        // 12, 17, 14, 10, 11, 15 degrees. Sun at 100°, each planet
+        // placed exactly on the inside/outside boundary of its orb.
+        let cases: [(u8, f64, f64); 6] = [
+            (1, 12.0, 12.5), // Moon 12°
+            (2, 17.0, 17.5), // Mars 17°
+            (3, 14.0, 14.5), // Mercury 14°
+            (4, 10.0, 10.5), // Jupiter 10°
+            (5, 11.0, 11.5), // Venus 11°
+            (6, 15.0, 15.5), // Saturn 15°
+        ];
+        for (p, inside, outside) in cases {
+            let mut lons = [180.0; 9];
+            lons[0] = 100.0;
+            lons[p as usize] = 100.0 + inside;
+            let pos = ChartPositions {
+                lons,
+                lagna_lon: 0.0,
+            };
+            assert_eq!(
+                planets_in_combustion_positions(&pos),
+                vec![p],
+                "planet {p} just inside {inside}° orb"
+            );
+            lons[p as usize] = 100.0 + outside;
+            let pos = ChartPositions {
+                lons,
+                lagna_lon: 0.0,
+            };
+            assert!(
+                planets_in_combustion_positions(&pos).is_empty(),
+                "planet {p} just outside {outside}° orb"
+            );
+        }
+    }
+
+    #[test]
+    fn retrograde_uses_exact_backend_speed_at_station() {
+        let eph = StationEphemeris;
+        let exact_speed = eph.planet_longitude_speed_deg_day(JD, 3).unwrap();
+        assert!(
+            (exact_speed - (-0.05)).abs() < 1e-12,
+            "exact speed {exact_speed}"
+        );
+        let before = eph.planet_longitude(JD - 0.5, 3).unwrap();
+        let after = eph.planet_longitude(JD + 0.5, 3).unwrap();
+        let fd = (after - before + 540.0).rem_euclid(360.0) - 180.0;
+        assert!(
+            fd > 0.0,
+            "central difference should disagree (prograde), got {fd}"
+        );
+
+        assert!(is_retrograde_at(&eph, JD, 3).unwrap());
+        assert!(is_retrograde_at(&eph, JD - 0.1, 3).unwrap()); // speed -0.02
+        assert!(!is_retrograde_at(&eph, JD - 0.2, 3).unwrap()); // speed +0.07
+
+        // Annual chart positions path consumes the same exact speed
+        // (via planet_longitude_and_speed) at the pravesh = birth JD.
         let chart = annual_chart_at_place(&eph, JD, 5.5, 1990, LAT, LON).unwrap();
-        let pos = chart.positions();
-        assert_eq!(planets_in_combustion_positions_oracle(&pos), vec![3, 6]);
+        assert!(
+            chart.planets[3].retrograde,
+            "Mercury must be retrograde from exact backend speed"
+        );
+        assert!(!chart.planets[0].retrograde);
+        assert!(!chart.planets[1].retrograde);
+        assert!(chart.planets[7].retrograde && chart.planets[8].retrograde);
     }
 
     #[test]

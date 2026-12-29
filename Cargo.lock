@@ -2225,6 +2225,7 @@ dependencies = [
  "jyotish-eclipse",
  "jyotish-engine",
  "jyotish-ephem",
+ "jyotish-interpret",
  "jyotish-khanda",
  "jyotish-longevity",
  "jyotish-match",

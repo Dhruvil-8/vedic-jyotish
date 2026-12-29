@@ -51,7 +51,10 @@
 //! [`detect_classical_yogas_catalogue`] /
 //! [`detect_classical_yogas_with_tithi`] mirror the
 //! `*_from_jd_place` catalogue semantics (tithi-dependent
-//! benefics), and [`detect_raja_yogas`] / [`raja_yoga_245`] port the
+//! benefics), with [`detect_classical_yogas_catalogue_with_maandi`] /
+//! [`detect_classical_yogas_with_tithi_and_maandi`] additionally
+//! supplying the Maandi longitude for `yuddha_marana_yoga`;
+//! [`detect_raja_yogas`] / [`raja_yoga_245`] port the
 //! pair-based checkers of `raja_yoga.py` / `raja_yoga_bv_raman.py`
 //! as a separate API. Keys needing inputs positions cannot
 //! supply (Mandi/Gulika sign, day/night birth) are ported as
@@ -70,16 +73,17 @@ pub mod yogas_extra;
 
 pub use chart::{ChartPosition, PLANET_NAMES, PLANET_NAMES_ORACLE, SIGN_NAMES};
 pub use classical::{
-    detect_classical_yogas, detect_classical_yogas_catalogue, detect_classical_yogas_with_tithi,
-    DetectedYoga, CLASSICAL_YOGAS_CATALOGUE_EXCLUDED, CLASSICAL_YOGAS_EXPLICIT_INPUT_ONLY,
-    CLASSICAL_YOGAS_NEVER_EMITTED, CLASSICAL_YOGAS_PORTED,
+    detect_classical_yogas, detect_classical_yogas_catalogue,
+    detect_classical_yogas_catalogue_with_maandi, detect_classical_yogas_with_tithi,
+    detect_classical_yogas_with_tithi_and_maandi, DetectedYoga, CLASSICAL_YOGAS_CATALOGUE_EXCLUDED,
+    CLASSICAL_YOGAS_EXPLICIT_INPUT_ONLY, CLASSICAL_YOGAS_NEVER_EMITTED, CLASSICAL_YOGAS_PORTED,
 };
 pub use raja::{detect_raja_yogas, detect_raja_yogas_for_lagna, raja_yoga_245, raja_yoga_pairs};
 pub use yogas_extra::{
     dhurmarana_yoga_with_maandi, galakarna_yoga_with_maandi, garuda_yoga_with_inputs, gulika_sign,
-    jada_yoga_with_maandi, kapata_yoga_204_with_maandi, kshayaroga_yoga_with_maandi, maandi_sign,
-    mahabhagya_yoga_with_inputs, sarpaganda_yoga_with_maandi,
-    vanchana_chora_bheethi_yoga_with_gulika,
+    jada_yoga_with_maandi, kapata_yoga_204_with_maandi, kshayaroga_yoga_with_maandi,
+    maandi_longitude, maandi_sign, mahabhagya_yoga_with_inputs, sarpaganda_yoga_with_maandi,
+    vanchana_chora_bheethi_yoga_with_gulika, yuddha_marana_yoga_with_maandi,
 };
 
 use jyotish_core::{nakshatra_pada, sign_of_longitude, NAKSHATRA_NAMES};
@@ -878,5 +882,104 @@ mod tests {
             true,
             true
         ));
+    }
+
+    #[test]
+    fn guhyaroga_flips_with_d9_vs_d1_mercury_benefic_status() {
+        // Chart A (shukla tithi 5, derived from Sun Aquarius 19 /
+        // Moon Aries 11): Mercury in Pisces 1 is D1-malefic (with
+        // Saturn in Pisces), but D9-Cancer with Moon (D9) where it
+        // becomes D9-benefic. Old D1-malefics code emitted
+        // guhyaroga via Mercury joining Moon in D9 Cancer; Python
+        // D9 benefics/malefics (yoga.py:12499-12506) does not.
+        // (Degrees avoid exact 3°20' navamsa boundaries.)
+        let chart_a = chart(
+            0,
+            [10, 0, 5, 11, 1, 2, 11, 6, 7],
+            [19.0, 11.0, 12.0, 1.0, 12.0, 12.0, 5.0, 12.0, 12.0],
+        );
+        let has_a = detect_classical_yogas_with_tithi(&chart_a, 0, 5)
+            .iter()
+            .any(|y| y.name == "guhyaroga_yoga");
+        assert!(!has_a, "D9-benefic Mercury must not trigger guhyaroga");
+        assert!(!detect_classical_yogas_catalogue(&chart_a, 0)
+            .iter()
+            .any(|y| y.name == "guhyaroga_yoga"));
+
+        // Chart B (krishna tithi 20, derived from Sun Leo 19 / Moon
+        // Aries 11): Mercury in Pisces 1 is D1-benefic (with Jupiter
+        // in Pisces), but D9-Cancer with malefic-waning Moon makes it
+        // D9-malefic -> guhyaroga present. Old D1-malefics code missed it.
+        let chart_b = chart(
+            0,
+            [4, 0, 5, 11, 11, 2, 10, 6, 7],
+            [19.0, 11.0, 12.0, 1.0, 12.0, 12.0, 5.0, 12.0, 12.0],
+        );
+        let has_b = detect_classical_yogas_with_tithi(&chart_b, 0, 20)
+            .iter()
+            .any(|y| y.name == "guhyaroga_yoga");
+        assert!(
+            has_b,
+            "D9-malefic Mercury with Moon in D9 Cancer must trigger"
+        );
+        assert!(detect_classical_yogas_catalogue(&chart_b, 0)
+            .iter()
+            .any(|y| y.name == "guhyaroga_yoga"));
+    }
+
+    #[test]
+    fn yuddha_marana_maandi_branch_and_catalogue_wiring() {
+        // Aries lagna; Mars (sign 4 Leo, the 5th) conjoins 3rd lord
+        // Mercury (also Leo 20). Saturn is Capricorn 0: its D3 is
+        // Capricorn, its drekkana lord is Saturn, not in a Mars
+        // rasi/navamsa and not aspected by Mars, so the drekkana
+        // variation is false. Neither Saturn nor Rahu is in Mars's
+        // sign, so only the Maandi branch can fire.
+        let positions = chart(
+            0,
+            [0, 1, 4, 4, 3, 6, 9, 10, 11],
+            [10.0, 10.0, 10.0, 20.0, 10.0, 10.0, 0.0, 10.0, 10.0],
+        );
+        assert!(!yuddha_marana_yoga_with_maandi(&positions, 0, None));
+        assert!(!yuddha_marana_yoga_with_maandi(
+            &positions,
+            0,
+            Some(150.5) // Virgo 0.5: wrong sign (not Mars's Leo)
+        ));
+        assert!(!yuddha_marana_yoga_with_maandi(
+            &positions,
+            0,
+            Some(121.0) // Leo 1.0: shashtiamsa ruler 57, not cruel
+        ));
+        assert!(yuddha_marana_yoga_with_maandi(
+            &positions,
+            0,
+            Some(120.5) // Leo 0.5: cruel ruler 58, same sign as Mars
+        ));
+
+        let has_yuddha = |ys: Vec<DetectedYoga>| ys.iter().any(|y| y.name == "yuddha_marana_yoga");
+        assert!(!has_yuddha(detect_classical_yogas_with_tithi(
+            &positions, 0, 5
+        )));
+        assert!(!has_yuddha(detect_classical_yogas_catalogue(&positions, 0)));
+        assert!(!has_yuddha(detect_classical_yogas_catalogue_with_maandi(
+            &positions, 0, None
+        )));
+        assert!(!has_yuddha(detect_classical_yogas_catalogue_with_maandi(
+            &positions,
+            0,
+            Some(121.0)
+        )));
+        assert!(has_yuddha(detect_classical_yogas_catalogue_with_maandi(
+            &positions,
+            0,
+            Some(120.5)
+        )));
+        assert!(has_yuddha(detect_classical_yogas_with_tithi_and_maandi(
+            &positions,
+            0,
+            5,
+            Some(120.5)
+        )));
     }
 }

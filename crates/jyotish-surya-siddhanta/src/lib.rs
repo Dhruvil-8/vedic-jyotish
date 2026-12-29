@@ -22,7 +22,11 @@
 //! * [`kali_ahargana`] -> `TypeError: vaara() missing 1 required
 //!   positional argument: 'place'` (`drik.vaara(jd)` at :43 —
 //!   `drik.vaara` requires a place). Every mean-longitude function
-//!   goes through it, so they all raise.
+//!   goes through it, so they all raise. The place-aware public
+//!   `planet_positions`/`tithi`/`nakshatra` paths now compute the
+//!   sunrise-based vedic weekday (`vedic_vaara_at`) and pass it via
+//!   [`kali_ahargana_with_vaara`]; the place-less pure helpers keep the
+//!   civil-day default documented below.
 //! * [`planet_mean_longitude`] -> `AttributeError: 'dict' object has no
 //!   attribute 'index'` (`drik.planet_list.index(planet)` at :74 —
 //!   `planet_list` is a dict in current drik.py:118).
@@ -228,16 +232,37 @@ fn check_planet(planet: usize) -> Result<(), String> {
 /// un-normalised `winc` (which can be < -6; the mod-7 assert at :46
 /// is vacuous for in-range weekdays).
 pub fn kali_ahargana(jd_local: f64) -> Result<i64, String> {
+    kali_ahargana_inner(jd_local, None)
+}
+
+/// `kali_ahargana` with an explicit sunrise-based vedic `vaara`
+/// (0 = Sunday .. 6 = Saturday, as [`jyotish_panchanga::vedic_weekday`]).
+/// The civil-day formula is preserved for all days; the weekday
+/// difference is applied as a signed shortest-7 remainder so a
+/// pre-sunrise Sunday (vaara Saturday=6 vs civil Sunday=0) shifts the
+/// ahargana back one day rather than forward six days.
+pub fn kali_ahargana_with_vaara(jd_local: f64, vaara: u32) -> Result<i64, String> {
+    kali_ahargana_inner(jd_local, Some(vaara))
+}
+
+fn kali_ahargana_inner(jd_local: f64, vaara: Option<u32>) -> Result<i64, String> {
     if !jd_local.is_finite() {
         return Err(format!("kali_ahargana: non-finite jd {jd_local}"));
     }
     // Python int(): truncation toward zero.
     let kad = (jd_local - MAHABHARATHA_TITHI_JULIAN_DAY) as i64;
     let wday = kad.rem_euclid(7);
-    let wdayjd = ((jd_local + 1.5).floor() as i64).rem_euclid(7);
+    let civil = ((jd_local + 1.5).floor() as i64).rem_euclid(7);
+    let wdayjd = match vaara {
+        None => civil,
+        Some(v) => {
+            let delta = ((v as i64 % 7) - civil + 3).rem_euclid(7) - 3;
+            civil + delta
+        }
+    };
     let winc = wdayjd - 5 - wday;
     let wdayc = (wday + winc + 5).rem_euclid(7);
-    debug_assert_eq!(wdayc, wdayjd);
+    debug_assert_eq!(wdayc, wdayjd.rem_euclid(7));
     Ok(kad + winc)
 }
 
@@ -255,13 +280,21 @@ fn mean_daily_motion(revolutions_per_mahayuga: f64) -> f64 {
 /// `_mean_solar_longitude(jd)` (:48-52): `(kan * rate) % 360` with the
 /// unrounded rate. (Python also returns a DMS string; dropped.)
 pub fn mean_solar_longitude(jd_local: f64) -> Result<f64, String> {
-    let kan = kali_ahargana(jd_local)?;
+    mean_solar_longitude_inner(jd_local, None)
+}
+
+fn mean_solar_longitude_inner(jd_local: f64, vaara: Option<u32>) -> Result<f64, String> {
+    let kan = kali_ahargana_inner(jd_local, vaara)?;
     Ok(((kan as f64) * mean_daily_motion(MEAN_REVOLUTIONS_SUN_KALI)).rem_euclid(360.0))
 }
 
 /// `_mean_lunar_longitude(jd)` (:53-57).
 pub fn mean_lunar_longitude(jd_local: f64) -> Result<f64, String> {
-    let kan = kali_ahargana(jd_local)?;
+    mean_lunar_longitude_inner(jd_local, None)
+}
+
+fn mean_lunar_longitude_inner(jd_local: f64, vaara: Option<u32>) -> Result<f64, String> {
+    let kan = kali_ahargana_inner(jd_local, vaara)?;
     Ok(((kan as f64) * mean_daily_motion(MEAN_REVOLUTIONS_MOON_KALI)).rem_euclid(360.0))
 }
 
@@ -269,7 +302,11 @@ pub fn mean_lunar_longitude(jd_local: f64) -> Result<f64, String> {
 /// kali-epoch position is added *after* the mod, so the result can
 /// exceed 360.
 pub fn mean_lunar_apogee_longitude(jd_local: f64) -> Result<f64, String> {
-    let kan = kali_ahargana(jd_local)?;
+    mean_lunar_apogee_longitude_inner(jd_local, None)
+}
+
+fn mean_lunar_apogee_longitude_inner(jd_local: f64, vaara: Option<u32>) -> Result<f64, String> {
+    let kan = kali_ahargana_inner(jd_local, vaara)?;
     let rate = mean_daily_motion(MADOC_REVOLUTIONS[MOON]);
     Ok(((kan as f64) * rate).rem_euclid(360.0) + MANODCCA_POSITIONS_AT_KALI[MOON])
 }
@@ -277,7 +314,11 @@ pub fn mean_lunar_apogee_longitude(jd_local: f64) -> Result<f64, String> {
 /// `_mean_rahu_longitude(jd)` (:63-67): `180 - (kan * rate) % 360`
 /// (can be negative; quirk preserved).
 pub fn mean_rahu_longitude(jd_local: f64) -> Result<f64, String> {
-    let kan = kali_ahargana(jd_local)?;
+    mean_rahu_longitude_inner(jd_local, None)
+}
+
+fn mean_rahu_longitude_inner(jd_local: f64, vaara: Option<u32>) -> Result<f64, String> {
+    let kan = kali_ahargana_inner(jd_local, vaara)?;
     Ok(180.0 - ((kan as f64) * mean_daily_motion(MEAN_REVOLUTIONS_RAHU_KALI)).rem_euclid(360.0))
 }
 
@@ -318,8 +359,17 @@ pub fn planet_mean_longitude(
     place_lon_deg: f64,
     planet: usize,
 ) -> Result<f64, String> {
+    planet_mean_longitude_inner(jd_local, place_lon_deg, planet, None)
+}
+
+fn planet_mean_longitude_inner(
+    jd_local: f64,
+    place_lon_deg: f64,
+    planet: usize,
+    vaara: Option<u32>,
+) -> Result<f64, String> {
     check_planet(planet)?;
-    let kan = kali_ahargana(jd_local)?;
+    let kan = kali_ahargana_inner(jd_local, vaara)?;
     let revolutions = PLANET_MEAN_REVOLUTIONS_AT_KALI[planet];
     // Python round(x, 7) (round-half-even on the exact binary value;
     // no rate here sits on a 7-decimal tie, so f64::round agrees).
@@ -341,8 +391,13 @@ pub fn planet_mean_longitude(
 
 /// Mandocca (apogee) mean longitude at Kali epoch + motion, unmodded
 /// total as in :242/:194, and mandakendra `(mandocca - mean + 360) % 360`.
-fn mandakendra(jd_local: f64, planet: usize, planet_mean_long: f64) -> Result<f64, String> {
-    let kan = kali_ahargana(jd_local)?;
+fn mandakendra(
+    jd_local: f64,
+    planet: usize,
+    planet_mean_long: f64,
+    vaara: Option<u32>,
+) -> Result<f64, String> {
+    let kan = kali_ahargana_inner(jd_local, vaara)?;
     let mandocca_motion =
         (((kan as f64) / CIVIL_DAYS_IN_MAHAYUGA) * MADOC_REVOLUTIONS[planet] * 360.0)
             .rem_euclid(360.0);
@@ -362,11 +417,20 @@ pub fn mandaphala_planet(
     planet: usize,
     planet_mean_long: f64,
 ) -> Result<f64, String> {
+    mandaphala_planet_inner(jd_local, planet, planet_mean_long, None)
+}
+
+fn mandaphala_planet_inner(
+    jd_local: f64,
+    planet: usize,
+    planet_mean_long: f64,
+    vaara: Option<u32>,
+) -> Result<f64, String> {
     check_planet(planet)?;
     if planet == RAHU || planet == KETU {
         return Ok(0.0);
     }
-    let kendra = mandakendra(jd_local, planet, planet_mean_long)?;
+    let kendra = mandakendra(jd_local, planet, planet_mean_long, vaara)?;
     let (po, pe) = PLANET_MANDAPHALA_PERIPHERY_MODERN[planet];
     let corrected_periphery = pe - (pe - po) * sind(kendra).abs();
     if planet == SUN || planet == MOON {
@@ -394,12 +458,21 @@ pub fn true_daily_motion_planet(
     place_lon_deg: f64,
     planet: usize,
 ) -> Result<f64, String> {
+    true_daily_motion_planet_inner(jd_local, place_lon_deg, planet, None)
+}
+
+fn true_daily_motion_planet_inner(
+    jd_local: f64,
+    place_lon_deg: f64,
+    planet: usize,
+    vaara: Option<u32>,
+) -> Result<f64, String> {
     check_planet(planet)?;
-    let planet_mean_long = planet_mean_longitude(jd_local, place_lon_deg, planet)?;
+    let planet_mean_long = planet_mean_longitude_inner(jd_local, place_lon_deg, planet, vaara)?;
     if planet == RAHU || planet == KETU {
         return Ok(0.0);
     }
-    let kendra = mandakendra(jd_local, planet, planet_mean_long)?;
+    let kendra = mandakendra(jd_local, planet, planet_mean_long, vaara)?;
     let kendra_sign = if kendra > 180.0 { -1.0 } else { 1.0 };
     let (po, pe) = PLANET_MANDAPHALA_PERIPHERY_MODERN[planet];
     let corrected_periphery = pe - (pe - po) * sind(kendra).abs();
@@ -448,6 +521,24 @@ pub fn true_longitude_after_sighra_correction(
     mandaphala_correction: f64,
     sun_mean_longitude: f64,
 ) -> Result<f64, String> {
+    true_longitude_after_sighra_correction_inner(
+        jd_local,
+        planet,
+        planet_mean_long,
+        mandaphala_correction,
+        sun_mean_longitude,
+        None,
+    )
+}
+
+fn true_longitude_after_sighra_correction_inner(
+    jd_local: f64,
+    planet: usize,
+    planet_mean_long: f64,
+    mandaphala_correction: f64,
+    sun_mean_longitude: f64,
+    vaara: Option<u32>,
+) -> Result<f64, String> {
     check_planet(planet)?;
     if planet == SUN || planet == MOON || planet == RAHU || planet == KETU {
         return Ok(0.0);
@@ -460,7 +551,7 @@ pub fn true_longitude_after_sighra_correction(
     let se1 = sighra_correction(planet, m);
     let p1 = planet_mean_long + 0.5 * se1;
     let p2 = p1 + 0.5 * mandaphala_correction;
-    let me2 = mandaphala_planet(jd_local, planet, p2)?;
+    let me2 = mandaphala_planet_inner(jd_local, planet, p2, vaara)?;
     let p3 = planet_mean_long + me2;
     let se2 = sighra_correction(planet, m); // == se1 in Python (see docs)
     Ok(p3 + se2)
@@ -486,11 +577,29 @@ pub fn planet_true_longitude(
     mandaphala_of_sun: f64,
     sun_mean_longitude: f64,
 ) -> Result<f64, String> {
+    planet_true_longitude_inner(
+        jd_local,
+        planet,
+        planet_mean_long,
+        mandaphala_of_sun,
+        sun_mean_longitude,
+        None,
+    )
+}
+
+fn planet_true_longitude_inner(
+    jd_local: f64,
+    planet: usize,
+    planet_mean_long: f64,
+    mandaphala_of_sun: f64,
+    sun_mean_longitude: f64,
+    vaara: Option<u32>,
+) -> Result<f64, String> {
     check_planet(planet)?;
     if planet == RAHU || planet == KETU {
         return Ok(planet_mean_long);
     }
-    let mandaphala = mandaphala_planet(jd_local, planet, planet_mean_long)?;
+    let mandaphala = mandaphala_planet_inner(jd_local, planet, planet_mean_long, vaara)?;
     let mut corrected = planet_mean_long + mandaphala;
     let bcs = bhujantara_correction(planet, mandaphala_of_sun)?;
     corrected += bcs;
@@ -498,12 +607,13 @@ pub fn planet_true_longitude(
     if planet == SUN || planet == MOON {
         return Ok(true_longitude);
     }
-    let after = true_longitude_after_sighra_correction(
+    let after = true_longitude_after_sighra_correction_inner(
         jd_local,
         planet,
         planet_mean_long,
         mandaphala,
         sun_mean_longitude,
+        vaara,
     )?;
     Ok((after + 360.0).rem_euclid(360.0))
 }
@@ -712,6 +822,23 @@ impl SSPlanetPosition {
 /// reconstructed SS Sun longitude (:388-390). Rahu/Ketu use the
 /// Kali tables directly (Python dies there on a node-key mismatch;
 /// see module docs).
+/// Sunrise-based vedic weekday for the local date containing `jd_local`
+/// (0 = Sunday .. 6 = Saturday), falling back to the civil weekday at
+/// polar dates with no sunrise.
+fn vedic_vaara_at<E: Ephemeris>(
+    eph: &E,
+    jd_local: f64,
+    lat_deg: f64,
+    lon_deg: f64,
+    tz_hours: f64,
+) -> u32 {
+    let jd_ut = jd_local - tz_hours / 24.0;
+    match jyotish_panchanga::sunrise_jd_ut(eph, jd_ut, lat_deg, lon_deg, tz_hours) {
+        Ok(sr) => jyotish_panchanga::vedic_weekday(jd_ut, tz_hours, sr),
+        Err(_) => jyotish_panchanga::civil_weekday(jd_local),
+    }
+}
+
 pub fn planet_positions<E: Ephemeris>(
     eph: &E,
     jd_local: f64,
@@ -719,23 +846,35 @@ pub fn planet_positions<E: Ephemeris>(
     lon_deg: f64,
     tz_hours: f64,
 ) -> Result<Vec<SSPlanetPosition>, String> {
+    let vaara = Some(vedic_vaara_at(eph, jd_local, lat_deg, lon_deg, tz_hours));
+    planet_positions_inner(eph, jd_local, lat_deg, lon_deg, tz_hours, vaara)
+}
+
+fn planet_positions_inner<E: Ephemeris>(
+    eph: &E,
+    jd_local: f64,
+    lat_deg: f64,
+    lon_deg: f64,
+    tz_hours: f64,
+    vaara: Option<u32>,
+) -> Result<Vec<SSPlanetPosition>, String> {
     let mut out: Vec<SSPlanetPosition> = Vec::with_capacity(10);
     let mut sun_mean_longitude = 0.0;
     let mut mandaphala_of_sun = 0.0;
     let mut planet_entries: Vec<SSPlanetPosition> = Vec::with_capacity(9);
     for planet in SUN..=KETU {
-        let mean_long = planet_mean_longitude(jd_local, lon_deg, planet)?;
+        let mean_long = planet_mean_longitude_inner(jd_local, lon_deg, planet, vaara)?;
         if planet == SUN {
             sun_mean_longitude = mean_long;
-            mandaphala_of_sun = mandaphala_planet(jd_local, SUN, mean_long)?;
+            mandaphala_of_sun = mandaphala_planet_inner(jd_local, SUN, mean_long, vaara)?;
         }
-        let true_long = planet_true_longitude(
+        let true_long = planet_true_longitude_inner(
             jd_local,
-            lon_deg,
             planet,
             mean_long,
             mandaphala_of_sun,
             sun_mean_longitude,
+            vaara,
         )?;
         let corrected = true_long.rem_euclid(360.0);
         planet_entries.push(SSPlanetPosition {
@@ -843,15 +982,16 @@ pub fn tithi<E: Ephemeris>(
     lon_deg: f64,
     tz_hours: f64,
 ) -> Result<SSTithi, String> {
-    let pp = planet_positions(eph, jd_local, lat_deg, lon_deg, tz_hours)?;
+    let vaara = Some(vedic_vaara_at(eph, jd_local, lat_deg, lon_deg, tz_hours));
+    let pp = planet_positions_inner(eph, jd_local, lat_deg, lon_deg, tz_hours, vaara)?;
     let sun_long = pp[1].longitude_deg();
     let moon_long = pp[2].longitude_deg();
     let l_diff = (moon_long + 360.0 - sun_long).rem_euclid(360.0);
     let tithi_float = (l_diff / 12.0) % 30.0;
     let tithi_no = tithi_float.ceil() as i64;
     let td_left = tithi_no as f64 * 12.0 - l_diff;
-    let sun_dm = true_daily_motion_planet(jd_local, lon_deg, SUN)?;
-    let moon_dm = true_daily_motion_planet(jd_local, lon_deg, MOON)?;
+    let sun_dm = true_daily_motion_planet_inner(jd_local, lon_deg, SUN, vaara)?;
+    let moon_dm = true_daily_motion_planet_inner(jd_local, lon_deg, MOON, vaara)?;
     let diff = moon_dm - sun_dm;
     if diff == 0.0 {
         return Err("tithi: equal true daily motions (Python ZeroDivisionError)".to_string());
@@ -891,7 +1031,8 @@ pub fn nakshatra<E: Ephemeris>(
     lon_deg: f64,
     tz_hours: f64,
 ) -> Result<SSNakshatra, String> {
-    let pp = planet_positions(eph, jd_local, lat_deg, lon_deg, tz_hours)?;
+    let vaara = Some(vedic_vaara_at(eph, jd_local, lat_deg, lon_deg, tz_hours));
+    let pp = planet_positions_inner(eph, jd_local, lat_deg, lon_deg, tz_hours, vaara)?;
     let moon_long = pp[2].longitude_deg();
     let one_star = 360.0 / 27.0;
     let quotient = (moon_long / one_star) as i64;
@@ -899,7 +1040,7 @@ pub fn nakshatra<E: Ephemeris>(
     let pada = (reminder / (360.0 / 108.0)) as i64 + 1;
     let nak_no = quotient + 1;
     let rem = (nak_no as f64 / 27.0 * 360.0) - moon_long;
-    let moon_dm = true_daily_motion_planet(jd_local, lon_deg, MOON)?;
+    let moon_dm = true_daily_motion_planet_inner(jd_local, lon_deg, MOON, vaara)?;
     if moon_dm == 0.0 {
         return Err("nakshatra: zero true daily Moon motion".to_string());
     }
@@ -1094,6 +1235,38 @@ mod tests {
             1e-9,
         );
         assert_eq!(true_daily_motion_planet(JD1, DELHI_LON, RAHU).unwrap(), 0.0);
+    }
+
+    #[test]
+    fn pre_sunrise_uses_sunrise_vedic_vaara_shift() {
+        // JD2 = 1981-09-13 01:30 local Delhi (Sunday civil, before
+        // sunrise). Sunrise-based vedic weekday is Saturday; shifting
+        // the ahargana back one day from the civil formula must move
+        // every SS longitude by one day's mean motion, without the
+        // Python Sunday +6-day wrap quirk.
+        let eph = LinearEphemeris {
+            jd0_ut: 2447892.794444,
+        };
+        let vaara = vedic_vaara_at(&eph, JD2, 28.6139, DELHI_LON, 5.5);
+        assert_eq!(vaara, 6, "JD2 pre-sunrise Saturday");
+        assert_eq!(
+            kali_ahargana_with_vaara(JD2, vaara).unwrap(),
+            kali_ahargana(JD2).unwrap() - 1
+        );
+        let civil_pp = planet_positions_inner(&eph, JD2, 28.6139, DELHI_LON, 5.5, None).unwrap();
+        let vedic_pp = planet_positions(&eph, JD2, 28.6139, DELHI_LON, 5.5).unwrap();
+        // The tests' linear ephemeris only provides Sun/Moon but SS
+        // longitudes never consult it besides the sunrise helper; the
+        // Sun entry moves ~0.9856 deg/day.
+        let sun_civil = civil_pp[1].longitude_deg();
+        let sun_vedic = vedic_pp[1].longitude_deg();
+        let diff = (sun_vedic - sun_civil + 540.0).rem_euclid(360.0) - 180.0;
+        // One ahargana day back means ~-0.986 deg mean Sun motion plus
+        // small mandaphala/desantara variation (not Python's +6 day wrap).
+        assert!(
+            (-1.2..=-0.8).contains(&diff),
+            "Sun shift {diff} should be about one day (~-1 deg), not +6 days"
+        );
     }
 
     #[test]

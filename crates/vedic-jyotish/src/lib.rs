@@ -37,6 +37,7 @@
 //! | `khanda` | `khanda` | `jyotish-khanda` |
 //! | `pancha-paksha` | `pancha_paksha` | `jyotish-pancha-paksha` |
 //! | `surya-siddhanta` | `surya_siddhanta` | `jyotish-surya-siddhanta` |
+//! | `interpret` | `interpret` | `jyotish-interpret` |
 //! | `engine` | `engine` | `jyotish-engine` typed facade |
 //! | `swiss` | `ephem` | `jyotish-ephem` (Swiss Ephemeris FFI) |
 //! | `full` | - | every domain feature + `engine`, except `swiss` |
@@ -103,6 +104,9 @@ pub use jyotish_pancha_paksha as pancha_paksha;
 
 #[cfg(feature = "surya-siddhanta")]
 pub use jyotish_surya_siddhanta as surya_siddhanta;
+
+#[cfg(feature = "interpret")]
+pub use jyotish_interpret as interpret;
 
 #[cfg(feature = "engine")]
 pub use jyotish_engine as engine;

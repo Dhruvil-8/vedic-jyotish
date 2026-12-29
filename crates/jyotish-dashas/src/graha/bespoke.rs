@@ -137,27 +137,55 @@ pub(crate) fn moola_rows_for_chart<E: Ephemeris>(
         )
         .collect();
 
-    let child_queue = |parent: u8| -> Vec<u8> {
-        match order.iter().position(|&g| g == parent) {
-            Some(j) => order[j..]
-                .iter()
-                .chain(order[..j].iter())
-                .copied()
-                .collect(),
-            None => Vec::new(),
+    // Child order and weight ratios depend only on the fixed `order` /
+    // `md1_map`, so precompute them once per parent instead of rebuilding
+    // two Vecs and re-summing at every recursion node.
+    let mut child_order = [[0u8; 9]; 9];
+    let mut child_ratio = [[0.0f64; 9]; 9];
+    let mut child_count = [0usize; 9];
+    for parent in 0..=8u8 {
+        let Some(j) = order.iter().position(|&g| g == parent) else {
+            continue;
+        };
+        let mut cq = [0u8; 9];
+        let mut len = 0usize;
+        for &g in order[j..].iter().chain(order[..j].iter()) {
+            if len < cq.len() {
+                cq[len] = g;
+                len += 1;
+            }
         }
-    };
+        let mut raw = [0.0f64; 9];
+        let mut sum = 0.0f64;
+        for k in 0..len {
+            let idx = order.iter().position(|&x| x == cq[k]).unwrap();
+            raw[k] = md1_map[idx];
+            sum += raw[k];
+        }
+        if sum <= 0.0 {
+            for k in 0..len {
+                child_ratio[parent as usize][k] = 1.0 / len as f64;
+            }
+        } else {
+            for k in 0..len {
+                child_ratio[parent as usize][k] = raw[k] / sum;
+            }
+        }
+        child_order[parent as usize] = cq;
+        child_count[parent as usize] = len;
+    }
     let planet_name = |g: u8| super::PLANET_NAMES[g as usize].to_string();
 
     let mut rows: Rows = Vec::new();
     let depth = ctx.depth;
     let mut jd_cursor = ctx.jd_ut;
 
+    #[allow(clippy::too_many_arguments)]
     fn recurse<E: Ephemeris>(
         ctx: &Ctx<E>,
-        chart: &Chart,
-        order: &[u8],
-        md1_map: &[f64],
+        child_order: &[[u8; 9]; 9],
+        child_ratio: &[[f64; 9]; 9],
+        child_count: &[usize; 9],
         level: u32,
         parent: u8,
         parent_start: f64,
@@ -166,42 +194,24 @@ pub(crate) fn moola_rows_for_chart<E: Ephemeris>(
         year_days: f64,
         out: &mut Rows,
     ) -> f64 {
-        let cq = match order.iter().position(|&g| g == parent) {
-            Some(j) => order[j..]
-                .iter()
-                .chain(order[..j].iter())
-                .copied()
-                .collect::<Vec<u8>>(),
-            None => Vec::new(),
-        };
-        if cq.is_empty() {
+        let pidx = parent as usize;
+        let len = child_count[pidx];
+        if len == 0 {
             return parent_start + parent_years * year_days;
         }
-        let weights: Vec<f64> = cq
-            .iter()
-            .map(|&g| {
-                let j = order.iter().position(|&x| x == g).unwrap();
-                md1_map[j]
-            })
-            .collect();
-        let sum: f64 = weights.iter().sum();
-        let (weights, sum) = if sum <= 0.0 {
-            (vec![1.0; cq.len()], cq.len() as f64)
-        } else {
-            (weights, sum)
-        };
         let mut here = parent_start;
-        for (g, wi) in cq.iter().zip(weights.iter()) {
-            let child_years = parent_years * (wi / sum);
-            prefix.push(*g);
+        for k in 0..len {
+            let g = child_order[pidx][k];
+            let child_years = parent_years * child_ratio[pidx][k];
+            prefix.push(g);
             if level < ctx.depth {
                 here = recurse(
                     ctx,
-                    chart,
-                    order,
-                    md1_map,
+                    child_order,
+                    child_ratio,
+                    child_count,
                     level + 1,
-                    *g,
+                    g,
                     here,
                     child_years,
                     prefix,
@@ -237,23 +247,15 @@ pub(crate) fn moola_rows_for_chart<E: Ephemeris>(
     }
     if depth == 2 {
         for (y_md, &md_g) in md_years.iter().zip(md_planets.iter()) {
-            let cq = child_queue(md_g);
-            let weights: Vec<f64> = cq
-                .iter()
-                .map(|&g| md1_map[order.iter().position(|&x| x == g).unwrap()])
-                .collect();
-            let sum: f64 = weights.iter().sum();
-            let (weights, sum) = if sum <= 0.0 {
-                (vec![1.0; cq.len()], cq.len() as f64)
-            } else {
-                (weights, sum)
-            };
+            let pidx = md_g as usize;
+            let len = child_count[pidx];
             let mut jd_b = jd_cursor;
-            for (g, wi) in cq.iter().zip(weights.iter()) {
-                let y_ad = y_md * (wi / sum);
+            for k in 0..len {
+                let g = child_order[pidx][k];
+                let y_ad = y_md * child_ratio[pidx][k];
                 push_row_str(
                     &mut rows,
-                    &[planet_name(md_g), planet_name(*g)],
+                    &[planet_name(md_g), planet_name(g)],
                     jd_b,
                     py_round(y_ad, 3),
                     ctx.tz,
@@ -269,9 +271,9 @@ pub(crate) fn moola_rows_for_chart<E: Ephemeris>(
         // Python L3..L6 driver: _recurse(ANTARA=2, md_g, jd_cursor, y_md, (md_g,), rows).
         jd_cursor = recurse(
             ctx,
-            chart,
-            &order,
-            &md1_map,
+            &child_order,
+            &child_ratio,
+            &child_count,
             2,
             md_g,
             jd_cursor,
@@ -405,43 +407,40 @@ pub(crate) fn kaala_rows<E: Ephemeris>(ctx: &Ctx<E>) -> Result<(Option<String>, 
         out: &mut Rows,
     ) {
         // Two-phase children: phase A then phase B, lords 0..8 each.
-        let mut children: Vec<(u8, f64, f64)> = Vec::with_capacity(18);
         let mut cursor = parent_start;
         for phase_frac in [kaala_frac, 1.0 - kaala_frac] {
             let phase = phase_frac * parent_years;
             for blord in 0..9u8 {
-                let dur = phase * ((blord as f64 + 1.0) / 45.0);
-                children.push((blord, cursor, dur));
-                cursor += dur * year_days;
+                let child_start = cursor;
+                let child_dur = phase * ((blord as f64 + 1.0) / 45.0);
+                cursor += child_dur * year_days;
+                prefix.push(blord);
+                if level < ctx.depth {
+                    recurse(
+                        ctx,
+                        level + 1,
+                        child_start,
+                        child_dur,
+                        prefix,
+                        kaala_frac,
+                        year_days,
+                        out,
+                    );
+                } else {
+                    let lords: Vec<String> = prefix
+                        .iter()
+                        .map(|&x| super::PLANET_NAMES[x as usize].to_string())
+                        .collect();
+                    push_row_str(
+                        out,
+                        &lords,
+                        child_start,
+                        py_round(child_dur, (ctx.depth + 1) as i32),
+                        ctx.tz,
+                    );
+                }
+                prefix.pop();
             }
-        }
-        for (blord, child_start, child_dur) in children {
-            prefix.push(blord);
-            if level < ctx.depth {
-                recurse(
-                    ctx,
-                    level + 1,
-                    child_start,
-                    child_dur,
-                    prefix,
-                    kaala_frac,
-                    year_days,
-                    out,
-                );
-            } else {
-                let lords: Vec<String> = prefix
-                    .iter()
-                    .map(|&x| super::PLANET_NAMES[x as usize].to_string())
-                    .collect();
-                push_row_str(
-                    out,
-                    &lords,
-                    child_start,
-                    py_round(child_dur, (ctx.depth + 1) as i32),
-                    ctx.tz,
-                );
-            }
-            prefix.pop();
         }
     }
 
@@ -1179,19 +1178,41 @@ fn krurodaya_factors(chart: &Chart, subha: &[u8], asubha: &[u8]) -> [f64; 10] {
 /// `_lagna_longevity` (D9 by default): lagna longitude/30, or its
 /// navamsa longitude/30 when the navamsa lord's strength code in the
 /// navamsa sign strictly exceeds the lagna lord's in the lagna sign.
+///
+/// The navamsa lord is resolved from the **D9 chart** (all grahas and
+/// the lagna transformed with the navamsa varga rules), matching
+/// `aayu._lagna_longevity` -> `house_owner_from_planet_positions(
+/// pp_navamsa, asc_nava)`. This matters for Scorpio/Aquarius navamsa
+/// signs, whose co-lords (Mars/Ketu, Saturn/Rahu) are decided by the
+/// stronger-planet rules on D9 positions, not D1 positions.
 fn lagna_longevity(chart: &Chart) -> f64 {
     let asc_sign = chart.lagna_sign();
     let asc_lord = chart.house_owner(asc_sign);
     let asc_long = chart.lagna_lon.rem_euclid(360.0);
     let (nava_sign, nava_deg) = jyotish_core::varga_sign(asc_long, 9);
-    let nava_lord = chart.house_owner(nava_sign as usize);
-    if HOUSE_STRENGTHS[nava_lord as usize][nava_sign as usize]
+    let nava_long = nava_sign as f64 * 30.0 + nava_deg;
+    let mut d9_lons = [0.0f64; 9];
+    for (p, slot) in d9_lons.iter_mut().enumerate() {
+        let (sign, deg) = jyotish_core::varga_sign(chart.lons[p], 9);
+        *slot = sign as f64 * 30.0 + deg;
+    }
+    let d9_chart = Chart::new(d9_lons, nava_long);
+    let nava_lord = d9_chart.house_owner(nava_sign);
+    if HOUSE_STRENGTHS[nava_lord as usize][nava_sign]
         > HOUSE_STRENGTHS[asc_lord as usize][asc_sign]
     {
-        (nava_sign as f64 * 30.0 + nava_deg) / 30.0
+        nava_long / 30.0
     } else {
         asc_long / 30.0
     }
+}
+
+/// Half-open tithi index (`floor(elongation / 12) + 1`) wrapped to
+/// `1..=30`. The wrap keeps the 360-degree endpoint (a full 30 tithi
+/// spans) in the first tithi instead of producing index 31.
+fn tithi_index_half_open(elongation_deg: f64) -> usize {
+    let idx = (elongation_deg / 12.0).floor() as i64;
+    (idx.rem_euclid(30) as usize) + 1
 }
 
 /// Aayu dasha rows. Port of `aayu.get_dhasa_antardhasa` with the
@@ -1214,7 +1235,7 @@ pub(crate) fn aayu_rows<E: Ephemeris>(ctx: &Ctx<E>) -> Result<(Option<String>, R
     let chart = ctx.chart_with_lagna(ctx.lagna_lon_required("aayu")?)?;
     let year_days = ctx.year_days()?;
     let (elong, _sum) = ctx.elongation_and_sum()?;
-    let tithi_index = (elong / 12.0).floor() as usize + 1;
+    let tithi_index = tithi_index_half_open(elong);
 
     // sp = stronger of lagna/Sun/Moon (token 9 = lagna).
     let stronger_sm = chart.stronger_planet(0, 1);
@@ -1615,4 +1636,91 @@ pub(crate) fn rashmi_rows<E: Ephemeris>(ctx: &Ctx<E>) -> Result<(Option<String>,
         }
     }
     Ok((None, rows))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn chart_with_mars_ketu(mars_lon: f64, ketu_lon: f64, lagna_lon: f64) -> Chart {
+        let lons = [
+            10.0,  // Sun
+            40.0,  // Moon
+            mars_lon,
+            70.0,  // Mercury
+            100.0, // Jupiter
+            130.0, // Venus
+            160.0, // Saturn
+            190.0, // Rahu
+            ketu_lon,
+        ];
+        Chart::new(lons, lagna_lon)
+    }
+
+    #[test]
+    fn lagna_longevity_scorpio_resolves_d9_co_lord() {
+        // Lagna Scorpio 14 deg -> navamsa (D9) sign Scorpio (water sign
+        // starts at Cancer; segment 4). Mars 1 deg Scorpio -> D9 Cancer;
+        // Ketu 15 deg Cancer -> D9 Scorpio.
+        // D1 Scorpio owner: Mars in Scorpio / Ketu elsewhere -> Ketu.
+        // D9 Scorpio owner: Ketu in Scorpio / Mars elsewhere -> Mars.
+        let chart = chart_with_mars_ketu(211.0, 105.0, 224.0);
+        let d9_mars = jyotish_core::varga_sign(211.0, 9).0;
+        let d9_ketu = jyotish_core::varga_sign(105.0, 9).0;
+        let (nava_sign, nava_deg) = jyotish_core::varga_sign(224.0, 9);
+        assert_eq!((nava_sign, nava_deg), (7, 6.0));
+        assert_eq!(chart.house_owner(7), 8, "D1 Scorpio owner Ketu");
+        let mut d9_lons = [0.0f64; 9];
+        for (p, slot) in d9_lons.iter_mut().enumerate() {
+            let (s, d) = jyotish_core::varga_sign(chart.lons[p], 9);
+            *slot = s as f64 * 30.0 + d;
+        }
+        let d9 = Chart::new(d9_lons, nava_sign as f64 * 30.0 + nava_deg);
+        assert_eq!((d9_mars, d9_ketu), (3, 7));
+        assert_eq!(d9.house_owner(7), 2, "D9 Scorpio owner Mars");
+        assert_ne!(chart.house_owner(7), d9.house_owner(7));
+
+        // Mars in Scorpio (strength 5) beats Ketu in Scorpio (strength 3):
+        // the navamsa-longitude branch is taken. Using D1 for the D9 owner
+        // would compare Ketu 3 vs Ketu 3 and wrongly return the D1 longitude.
+        let old_d1_result = 224.0 / 30.0;
+        let expected_navamsa = (7.0 * 30.0 + 6.0) / 30.0;
+        let got = lagna_longevity(&chart);
+        assert!((got - expected_navamsa).abs() < 1e-12, "got {got}");
+        assert!((got - old_d1_result).abs() > 0.1, "result must switch");
+    }
+
+    #[test]
+    fn lagna_longevity_scorpio_uses_d9_weaker_lord_gate() {
+        // Opposite layout: D1 owner Mars (5), D9 owner Ketu (3) -> gate
+        // false, keeps D1 lagna longitude.
+        let chart = chart_with_mars_ketu(105.0, 211.0, 224.0);
+        assert_eq!(chart.house_owner(7), 2, "D1 Scorpio owner Mars");
+        let mut d9_lons = [0.0f64; 9];
+        for (p, slot) in d9_lons.iter_mut().enumerate() {
+            let (s, d) = jyotish_core::varga_sign(chart.lons[p], 9);
+            *slot = s as f64 * 30.0 + d;
+        }
+        let d9 = Chart::new(d9_lons, 224.0);
+        assert_eq!(d9.house_owner(7), 8, "D9 Scorpio owner Ketu");
+        let got = lagna_longevity(&chart);
+        assert!((got - 224.0 / 30.0).abs() < 1e-12, "got {got}");
+    }
+
+    #[test]
+    fn tithi_index_half_open_wraps_to_one_through_thirty() {
+        assert_eq!(tithi_index_half_open(0.0), 1);
+        assert_eq!(tithi_index_half_open(11.999), 1);
+        assert_eq!(tithi_index_half_open(12.0), 2); // floor+1 half-open
+        assert_eq!(tithi_index_half_open(180.0), 16);
+        assert_eq!(tithi_index_half_open(348.0), 30);
+        assert_eq!(tithi_index_half_open(359.999), 30);
+        assert_eq!(tithi_index_half_open(360.0), 1);
+        assert_eq!(tithi_index_half_open(372.0), 2);
+        assert_eq!(tithi_index_half_open(720.0), 1);
+        for k in 0..=3600 {
+            let idx = tithi_index_half_open(k as f64 / 10.0);
+            assert!((1..=30).contains(&idx), "elong {} -> {idx}", k as f64 / 10.0);
+        }
+    }
 }

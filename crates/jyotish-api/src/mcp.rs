@@ -51,12 +51,13 @@ fn birth_schema() -> Value {
 fn profile_schema() -> Value {
     json!({
         "type": "object",
-        "description": "{ayanamsa:\"Lahiri\"|\"Raman\"|\"KP\"|\"Tropical\"|\"SuryaSiddhanta\"|\"SsCitra\"|\"True-Lahiri\"|..., node_type:\"Mean\", house_system:\"WholeSign\", dasha_year:\"Sidereal365.256363004\"|\"Savana360\"|\"Tropical365.2422\"|\"MeanSidereal365.256364\"|\"Lunar354.36707\"} (all optional, defaults Lahiri/Mean/Sidereal)",
+        "description": "{ayanamsa:\"Lahiri\"|\"Raman\"|\"KP\"|\"Tropical\"|\"SuryaSiddhanta\"|\"SsCitra\"|\"True-Lahiri\"|..., node_type:\"Mean\", house_system:\"WholeSign\", dasha_year:\"Sidereal365.256363004\"|\"Savana360\"|\"Tropical365.2422\"|\"MeanSidereal365.256364\"|\"Lunar354.36707\"} (all optional, defaults Lahiri/Mean/Sidereal; dasha_start birth|pre_birth)",
         "properties": {
             "ayanamsa": {"type": "string"},
             "node_type": {"type": "string"},
             "house_system": {"type": "string"},
-            "dasha_year": {"type": "string"}
+            "dasha_year": {"type": "string"},
+            "dasha_start": {"type": "string"}
         }
     })
 }
@@ -130,8 +131,8 @@ pub fn tool_defs() -> Value {
             json!({"type": "object", "properties": {
                 "birth_data": birth.clone(),
                 "system": {"type": "string", "default": "Vimshottari"},
-                "level": {"type": "integer", "default": 2, "minimum": 1, "maximum": 3},
-                "depth": {"type": "integer", "minimum": 1, "maximum": 6},
+                "level": {"type": "integer", "default": 3, "minimum": 1, "maximum": 3},
+                "depth": {"type": "integer", "minimum": 1, "maximum": 3},
                 "seed_star": {"type": "integer", "minimum": 1, "maximum": 27},
                 "antardhasa_option": {"type": "integer", "minimum": 1, "maximum": 6},
                 "profile": profile.clone()
@@ -182,9 +183,10 @@ pub fn tool_defs() -> Value {
             "search_city",
             "City/place search via Photon (OpenStreetMap). Returns a list with name, city, state, country, label, latitude, longitude and timezone_offset_hours (null when unresolved). Queries leave the server to Photon.",
             json!({"type": "object", "properties": {
-                "q": {"type": "string", "description": "Place query (at least 2 characters)"},
+                "query": {"type": "string", "description": "Place query (at least 2 characters); hosted name"},
+                "q": {"type": "string", "description": "Alias for query (legacy Rust schema)"},
                 "limit": {"type": "integer", "default": 5, "minimum": 1, "maximum": 10}
-            }, "required": ["q"]})
+            }, "required": ["query"]})
         ),
         tool(
             "get_bhava_chalit_chart",
@@ -401,7 +403,7 @@ pub fn call_tool(cfg: &Config, name: &str, args: &Value) -> Result<Value, ApiErr
                 "birth_data": required(args, "birth_data")?,
                 "profile": arg(args, "profile").cloned().unwrap_or(Value::Null),
                 "system": arg(args, "system").cloned().unwrap_or_else(|| json!("Vimshottari")),
-                "level": arg(args, "level").cloned().unwrap_or_else(|| json!(2)),
+                "level": arg(args, "level").cloned().unwrap_or_else(|| json!(3)),
                 "depth": arg(args, "depth").cloned().unwrap_or(Value::Null),
                 "seed_star": arg(args, "seed_star").cloned().unwrap_or(Value::Null),
                 "antardhasa_option": arg(args, "antardhasa_option").cloned().unwrap_or(Value::Null),
@@ -426,7 +428,11 @@ pub fn call_tool(cfg: &Config, name: &str, args: &Value) -> Result<Value, ApiErr
             with_profile_ephemeris(cfg, args, |eph| service::transits_at(eph, &req))
         }
         "search_city" => {
-            let query = args.get("q").and_then(|v| v.as_str()).unwrap_or("");
+            let query = args
+                .get("query")
+                .or_else(|| args.get("q"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
             let limit = args
                 .get("limit")
                 .and_then(|v| v.as_u64())
@@ -551,8 +557,13 @@ pub fn call_tool(cfg: &Config, name: &str, args: &Value) -> Result<Value, ApiErr
             let tz = required(args, "timezone_offset_hours")?
                 .as_f64()
                 .ok_or_else(|| ApiError::validation("timezone_offset_hours must be a number"))?;
+            if !(1800..=2600).contains(&year) {
+                return Err(ApiError::validation("year must be between 1800 and 2600"));
+            }
+            let year = i32::try_from(year)
+                .map_err(|_| ApiError::validation("year out of range"))?;
             let eph = ephemeris_lahiri(cfg);
-            service::eclipses_in_year_handler(&eph, year as i32, lat, lon, tz)
+            service::eclipses_in_year_handler(&eph, year, lat, lon, tz)
         }
         // --- Extension tools (beyond hosted parity) ---
         "get_exact_rise_set" => crate::ext::exact_rise_set(cfg, args),
@@ -623,7 +634,7 @@ pub fn handle_request(cfg: &Config, req: &Value) -> Option<Value> {
                 "protocolVersion": PROTOCOL_VERSION,
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": SERVER_NAME, "version": crate::rest::VERSION},
-                "instructions": "Vedic Jyotish calculation engine (REST + MCP). Call `search_city` first if you only have a city name. Use `chart_complete` for a full birth chart in one call (D1, vargas, dashas, strengths, sphutas, yogas, doshas, upagrahas, special lagnas), or targeted tools: `chart_varga` (division D1..D150, optional chart_method), `chart_dasha` (Vimshottari/Yogini/Ashtottari/Chara/Narayana/etc.), `chart_strength` (Shadbala/Vimshopaka/Bhava Bala), `chart_sphutas`, `chart_panchanga` (rise_set_mode hindu|apparent), `chart_calendar` (monthly lunar/solar calendar + festivals), `chart_transits` (live Gochar), `match_compatibility` (accepts full birth_data or {nakshatra_index, pada} shorthand), `chart_tajaka` (Varshaphala). Default profile: Lahiri, Mean node, WholeSign, MeanSidereal365.256364, dasha_start='birth'. For Jagannatha Hora matching pass ayanamsa='TrueChitra', node_type='True', dasha_year='Sidereal365.256363004', dasha_start='pre_birth' (and chart_method=1 for D2 Uma Shambhu).",
+                "instructions": "Vedic Jyotish calculation engine (REST + MCP). Call `search_city` first if you only have a city name. Use `chart_complete` for a full birth chart in one call (D1, vargas, dashas, strengths, sphutas, yogas, doshas, upagrahas, special lagnas), or targeted tools: `chart_varga` (division D1..D150, optional chart_method), `chart_dasha` (Vimshottari/Yogini/Ashtottari/Chara/Narayana/etc.), `chart_strength` (Shadbala/Vimshopaka/Bhava Bala), `chart_sphutas`, `chart_panchanga` (rise_set_mode hindu|apparent), `chart_calendar` (monthly lunar/solar calendar + festivals), `chart_transits` (live Gochar), `match_compatibility` (accepts full birth_data or {nakshatra_index, pada} shorthand), `chart_tajaka` (Varshaphala). Default profile: Lahiri, Mean node, WholeSign, Sidereal365.256363004, dasha_start='birth'. For Jagannatha Hora matching pass ayanamsa='TrueChitra', node_type='True', dasha_year='Sidereal365.256363004', dasha_start='pre_birth' (and chart_method=1 for D2 Uma Shambhu).",
             }),
         )),
         "ping" => Some(ok(id, json!({}))),
@@ -876,5 +887,122 @@ mod tests {
         )
         .unwrap();
         assert_eq!(resp["result"]["isError"], true);
+    }
+    #[test]
+    fn mc_bug22_search_city_schema_and_city_alias_contract() {
+        let defs = tool_defs();
+        let tools = defs.as_array().unwrap();
+        let search = tools
+            .iter()
+            .find(|t| t["name"] == "search_city")
+            .expect("search_city tool");
+        let props = search["inputSchema"]["properties"].as_object().unwrap();
+        assert!(props.contains_key("query"), "hosted parameter name missing");
+        assert!(props.contains_key("q"), "legacy alias missing");
+        let required = search["inputSchema"]["required"].as_array().unwrap();
+        assert!(required.iter().any(|v| v == "query"));
+        // Dasha tool schema advertises default level 3 and depth max 3.
+        let dasha = tools
+            .iter()
+            .find(|t| t["name"] == "get_dasha_periods")
+            .unwrap();
+        let dprops = dasha["inputSchema"]["properties"].as_object().unwrap();
+        assert_eq!(dprops["level"]["default"], 3);
+        assert_eq!(dprops["depth"]["maximum"], 3);
+        assert!(dprops["profile"]["properties"]
+            .as_object()
+            .unwrap()
+            .contains_key("dasha_start"));
+    }
+
+    #[test]
+    fn mc_bug23_list_eclipses_validates_year_without_truncation() {
+        let cfg = Config::for_tests();
+        let err = call_tool(
+            &cfg,
+            "list_eclipses",
+            &json!({
+                "year": 4_294_969_096u64,
+                "latitude": 28.6139, "longitude": 77.209,
+                "timezone_offset_hours": 5.5
+            }),
+        )
+        .unwrap_err();
+        assert_eq!(err.status_code(), axum::http::StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(err.detail().contains("year"), "{}", err.detail());
+
+        let err = call_tool(
+            &cfg,
+            "list_eclipses",
+            &json!({
+                "year": 1700,
+                "latitude": 28.6139, "longitude": 77.209,
+                "timezone_offset_hours": 5.5
+            }),
+        )
+        .unwrap_err();
+        assert_eq!(err.status_code(), axum::http::StatusCode::UNPROCESSABLE_ENTITY);
+    }
+
+    #[test]
+    fn mcp_default_dasha_level_is_3() {
+        let cfg = Config::for_tests();
+        let out = call_tool(
+            &cfg,
+            "get_dasha_periods",
+            &json!({
+                "birth_data": {
+                    "date": "01/01/1990", "time": "12:34", "city": "Delhi",
+                    "lat": 28.6139, "lon": 77.209, "timezone_offset_hours": 5.5
+                }
+            }),
+        )
+        .expect("default MCP dasha");
+        assert_eq!(out["depth"], 3);
+        assert!(out["periods"][0]["antardashas"][0]["pratyantardashas"].is_array());
+    }
+
+    #[test]
+    fn concurrent_mcp_profiles_never_mix() {
+        let cfg = Config::for_tests();
+        let births = [
+            json!({"date": "01/01/1990", "time": "12:34", "lat": 28.6139, "lon": 77.209, "timezone_offset_hours": 5.5}),
+            json!({"date": "29/02/2000", "time": "23:59", "lat": 19.076, "lon": 72.8777, "timezone_offset_hours": 5.5}),
+        ];
+        let profiles = [
+            json!({"ayanamsa": "Lahiri", "node_type": "Mean"}),
+            json!({"ayanamsa": "Raman", "node_type": "Mean"}),
+            json!({"ayanamsa": "KP", "node_type": "True"}),
+        ];
+        let mut jobs: Vec<(Value, Value)> = Vec::new();
+        for birth in &births {
+            for profile in &profiles {
+                let args = json!({
+                    "birth_data": birth,
+                    "profile": profile,
+                    "modules": ["core"]
+                });
+                let baseline = call_tool(&cfg, "calculate_full_chart", &args).expect("baseline");
+                jobs.push((args, baseline));
+            }
+        }
+        std::thread::scope(|scope| {
+            let mut handles = Vec::new();
+            for _ in 0..3 {
+                for (args, expected) in &jobs {
+                    let cfg = &cfg;
+                    let args = args.clone();
+                    let expected = expected.clone();
+                    handles.push(scope.spawn(move || {
+                        let got = call_tool(cfg, "calculate_full_chart", &args)
+                            .expect("concurrent MCP call");
+                        assert_eq!(got, expected, "mixed MCP response for {args}");
+                    }));
+                }
+            }
+            for h in handles {
+                h.join().unwrap();
+            }
+        });
     }
 }

@@ -387,9 +387,12 @@ pub const CLASSICAL_YOGAS_EXPLICIT_INPUT_ONLY: &[&str] = &[
 /// mahabhagya (sunrise/sunset), vanchana_chora_bheethi and jada
 /// (Mandi sign branches), dhurmarana (Mandi affliction branch),
 /// and the explicit-input-only Mandi keys sarpaganda, galakarna,
-/// kshayaroga, kapata_204. yuddha_marana's Maandi branch is
-/// likewise omitted in catalogue mode (its Saturn/Rahu branches
-/// are ported). `garuda_yoga` (daytime/shukla-paksha) is likewise
+/// kshayaroga, kapata_204. yuddha_marana's Saturn/Rahu branches
+/// are ported in catalogue mode; its Maandi branch is evaluated
+/// when Maandi is supplied via [`detect_classical_yogas_catalogue_with_maandi`]
+/// / [`detect_classical_yogas_with_tithi_and_maandi`] (the
+/// positions-only catalogue APIs pass no Maandi and keep the
+/// previous behavior). `garuda_yoga` (daytime/shukla-paksha) is likewise
 /// excluded from catalogue mode; it is explicit-input only here.
 /// PP-mode behaviour: vanchana/jada run their non-Mandi branches;
 /// dhurmarana is always absent (Python precedence bug with
@@ -797,6 +800,7 @@ fn detect_inner(
     lagna_sign: usize,
     catalogue: bool,
     tithi: usize,
+    maandi_longitude: Option<f64>,
 ) -> Vec<DetectedYoga> {
     let ctx = Ctx::new(
         Chart::from_positions(positions),
@@ -986,7 +990,11 @@ fn detect_inner(
     push("parvata_yoga", parvata(&ctx));
 
     out.extend(crate::yogas_extra::detect_extra(
-        positions, lagna_sign, catalogue, tithi,
+        positions,
+        lagna_sign,
+        catalogue,
+        tithi,
+        maandi_longitude,
     ));
     // Stable catalogue (yoga_msgs_en.json) order.
     let rank = |name: &str| {
@@ -1013,7 +1021,7 @@ fn detect_inner(
 /// Missing grahas make the affected checkers false; empty input
 /// yields an empty vec.
 pub fn detect_classical_yogas(positions: &[ChartPosition], lagna_sign: usize) -> Vec<DetectedYoga> {
-    detect_inner(positions, lagna_sign, false, derived_tithi(positions))
+    detect_inner(positions, lagna_sign, false, derived_tithi(positions), None)
 }
 
 /// Catalogue semantics (`yoga.get_yoga_details` over the
@@ -1027,7 +1035,34 @@ pub fn detect_classical_yogas_with_tithi(
     lagna_sign: usize,
     tithi_index: usize,
 ) -> Vec<DetectedYoga> {
-    detect_inner(positions, lagna_sign, true, normalize_tithi(tithi_index))
+    detect_inner(
+        positions,
+        lagna_sign,
+        true,
+        normalize_tithi(tithi_index),
+        None,
+    )
+}
+
+/// Catalogue semantics with explicit tithi index AND optional D1
+/// Maandi longitude (`yuddha_marana_yoga`'s Maandi branch; see
+/// [`crate::yuddha_marana_yoga_with_maandi`]). `maandi_longitude`
+/// is the D1 Maandi longitude 0..360 (`get_chart_element_longitude`
+/// `'Md'`); `None` reproduces the previous catalogue behavior
+/// (Maandi branch skipped).
+pub fn detect_classical_yogas_with_tithi_and_maandi(
+    positions: &[ChartPosition],
+    lagna_sign: usize,
+    tithi_index: usize,
+    maandi_longitude: Option<f64>,
+) -> Vec<DetectedYoga> {
+    detect_inner(
+        positions,
+        lagna_sign,
+        true,
+        normalize_tithi(tithi_index),
+        maandi_longitude,
+    )
 }
 
 /// Catalogue semantics with the tithi index derived from the
@@ -1037,7 +1072,29 @@ pub fn detect_classical_yogas_catalogue(
     positions: &[ChartPosition],
     lagna_sign: usize,
 ) -> Vec<DetectedYoga> {
-    detect_inner(positions, lagna_sign, true, derived_tithi(positions))
+    detect_inner(positions, lagna_sign, true, derived_tithi(positions), None)
+}
+
+/// Catalogue semantics with an optional D1 Maandi longitude
+/// (`get_chart_element_longitude` `'Md'`). Supplying Maandi enables
+/// the Maandi branch of `yuddha_marana_yoga` (Python
+/// `yoga.py:12172-12202`, `_yuddha_marana_yoga_calculation`); with
+/// `None` this is identical to [`detect_classical_yogas_catalogue`].
+/// Use [`crate::maandi_longitude`] or
+/// `jyotish_sphuta::maandi_longitude_exact` to compute the input
+/// from ephemeris + `BirthCtx`.
+pub fn detect_classical_yogas_catalogue_with_maandi(
+    positions: &[ChartPosition],
+    lagna_sign: usize,
+    maandi_longitude: Option<f64>,
+) -> Vec<DetectedYoga> {
+    detect_inner(
+        positions,
+        lagna_sign,
+        true,
+        derived_tithi(positions),
+        maandi_longitude,
+    )
 }
 
 #[cfg(test)]

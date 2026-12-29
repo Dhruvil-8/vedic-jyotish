@@ -26,9 +26,9 @@
 //! [`lagna_for`]). `dasha_year` is applied to Vimshottari and graha
 //! dasha lengths via `DashaYearMode`; rasi and annual dashas stay on
 //! their fixed year model in this release (documented limitation).
-//! `upagrahas` (Maandi/Gulika) come from `jyotish-sphuta::upagrahas`
-//! on the same no-supplied-Gulika ctx as the sphutas handler (Approx
-//! internal daytime tier; omitted at night in this release);
+//! `upagrahas` (Maandi/Gulika) come from the exact Swiss rise/set tier
+//! when available, else `jyotish-sphuta`'s day/night route (classical
+//! true-night intervals, so night births also emit both points);
 //! `jaimini.chara_karakas` mirrors the hosted service output (`[]` —
 //! its `_karakas_block` cannot parse the engine's id list).
 
@@ -106,9 +106,12 @@ fn req_num(obj: &Map<String, Value>, key: &str) -> Result<f64, ApiError> {
 }
 
 fn tz_from(obj: &Map<String, Value>) -> Result<f64, ApiError> {
+    // Null on the primary field must fall back to the `timezone` alias
+    // (hosted Pydantic ``as_dict`` does the same).
     let tz = obj
         .get("timezone_offset_hours")
-        .or_else(|| obj.get("timezone"))
+        .filter(|v| !v.is_null())
+        .or_else(|| obj.get("timezone").filter(|v| !v.is_null()))
         .ok_or_else(|| ApiError::validation("timezone_offset_hours (or timezone) is required"))?
         .as_f64()
         .filter(|x| x.is_finite())
@@ -252,7 +255,7 @@ pub(crate) fn birth_data_of(req: &Value) -> Result<&Value, ApiError> {
 }
 
 /// Parsed hosted `ProfileIn` (Traditional/Classical defaults:
-/// Lahiri/Mean/WholeSign/MeanSidereal365.256364).
+/// Lahiri/Mean/WholeSign/Sidereal365.256363004, dasha_start=birth).
 #[derive(Debug, Clone)]
 pub struct ProfileParsed {
     pub ayanamsa: String,
@@ -268,7 +271,7 @@ impl Default for ProfileParsed {
             ayanamsa: "Lahiri".to_string(),
             node_type: "Mean".to_string(),
             house_system: "WholeSign".to_string(),
-            dasha_year: "MeanSidereal365.256364".to_string(),
+            dasha_year: "Sidereal365.256363004".to_string(),
             dasha_start: "birth".to_string(),
         }
     }
@@ -471,6 +474,9 @@ pub(crate) fn lagna_for<E: Ephemeris + 'static>(
 #[derive(Debug, Clone)]
 struct Core {
     longitudes: [f64; 9],
+    /// Exact longitude speed for Sun..Saturn (indices 0..=6), fetched
+    /// alongside the longitude in one backend call where supported.
+    speeds: [Option<f64>; 7],
     lagna_long: f64,
 }
 
@@ -486,17 +492,41 @@ impl Core {
 fn compute_core<E: Ephemeris + 'static>(eph: &E, birth: &ParsedBirth) -> Result<Core, ApiError> {
     let lagna_long = lagna_for(eph, birth)?;
     let mut longitudes = [0.0f64; 9];
-    for (i, slot) in longitudes.iter_mut().enumerate() {
+    let mut speeds: [Option<f64>; 7] = [None; 7];
+    // Sun..Saturn: one backend call returns both longitude and speed
+    // (Swiss swe_calc_ut with FLG_SPEED); fall back to longitude-only
+    // for backends that cannot provide a pair.
+    for i in 0..7usize {
+        match eph.planet_longitude_and_speed(birth.jd_ut, i as u8) {
+            Ok((lon, spd)) if lon.is_finite() => {
+                longitudes[i] = lon.rem_euclid(360.0);
+                if spd.is_finite() {
+                    speeds[i] = Some(spd);
+                }
+            }
+            _ => {
+                let lon = eph
+                    .planet_longitude(birth.jd_ut, i as u8)
+                    .map_err(eph_err)?;
+                if !lon.is_finite() {
+                    return Err(ApiError::Internal("EphemerisError".to_string()));
+                }
+                longitudes[i] = lon.rem_euclid(360.0);
+            }
+        }
+    }
+    for i in 7..9usize {
         let lon = eph
             .planet_longitude(birth.jd_ut, i as u8)
             .map_err(eph_err)?;
         if !lon.is_finite() {
             return Err(ApiError::Internal("EphemerisError".to_string()));
         }
-        *slot = lon.rem_euclid(360.0);
+        longitudes[i] = lon.rem_euclid(360.0);
     }
     Ok(Core {
         longitudes,
+        speeds,
         lagna_long,
     })
 }
@@ -569,11 +599,10 @@ fn is_combust(planet: usize, longitude: f64, sun_longitude: f64) -> bool {
     diff < ORB[planet]
 }
 
-fn planet_record<E: Ephemeris + 'static>(
-    eph: &E,
-    jd_ut: f64,
+fn planet_record(
     planet: usize,
     longitude: f64,
+    speed: Option<f64>,
     lagna_sign: usize,
     sun_longitude: f64,
 ) -> Value {
@@ -592,7 +621,7 @@ fn planet_record<E: Ephemeris + 'static>(
     }
     if planet >= 7 {
         rec.insert("retrograde".into(), json!(true));
-    } else if let Some(spd) = planet_speed(eph, jd_ut, planet as u8) {
+    } else if let Some(spd) = speed {
         rec.insert("speed".into(), json!(spd));
         rec.insert("retrograde".into(), json!(spd < 0.0));
     }
@@ -664,10 +693,9 @@ fn chart_core_value<E: Ephemeris + 'static>(
     let planets: Vec<Value> = (0..9)
         .map(|p| {
             planet_record(
-                eph,
-                birth.jd_ut,
                 p,
                 core.longitudes[p],
+                if p < 7 { core.speeds[p] } else { None },
                 lagna_sign,
                 sun_long,
             )
@@ -965,7 +993,7 @@ fn ashtakavarga_value(core: &Core) -> Value {
     })
 }
 
-fn tuple_iso(t: (i64, i64, i64, f64)) -> String {
+pub(crate) fn tuple_iso(t: (i64, i64, i64, f64)) -> String {
     let (mut y, mut m, mut d, fh) = t;
     let had_fraction = fh != 0.0;
     let mut total_minutes = (fh * 60.0).round() as i64;
@@ -993,7 +1021,10 @@ fn clamp_dasha_nodes_to_birth(
 ) -> Vec<jyotish_dashas::DashaNode> {
     nodes
         .into_iter()
-        .filter(|n| n.end.is_none_or(|e| e > birth))
+        .filter(|n| {
+            n.end
+                .is_none_or(|e| e > birth || n.start >= birth)
+        })
         .map(|mut n| {
             if n.start < birth {
                 n.start = birth;
@@ -1587,7 +1618,13 @@ pub fn interpret_handler(req: &Value) -> Result<Value, ApiError> {
             .map_err(|e| internal_err("InterpretError", &e.to_string()));
     }
     if let Some(varga) = req.get("varga").and_then(Value::as_str) {
-        let house = req.get("house").and_then(Value::as_u64).map(|h| h as u8);
+        let house = match req.get("house").and_then(Value::as_u64) {
+            Some(h) if (1..=12).contains(&h) => Some(h as u8),
+            Some(_) => {
+                return Err(ApiError::validation("house must be between 1 and 12"));
+            }
+            None => None,
+        };
         return Ok(json!({
             "varga": varga,
             "principle": jyotish_interpret::varga_principle(varga),
@@ -1779,6 +1816,71 @@ fn norm_system(s: &str) -> String {
         .collect()
 }
 
+/// Hosted `_generic_graha_dasha` reports `module_path.rsplit(".")[-1]`
+/// (module basename) in `system`; map normalized dispatcher keys to
+/// those hosted module names.
+fn hosted_system_name(system: &str) -> String {
+    match norm_system(system).as_str() {
+        // Graha modules
+        "ashtottari" => "ashtottari".into(),
+        "yogini" => "yogini".into(),
+        "shodasottari" => "shodasottari".into(),
+        "dwadasottari" => "dwadasottari".into(),
+        "panchottari" => "panchottari".into(),
+        "satabdika" => "sataatbika".into(),
+        "tara" => "tara".into(),
+        "moola" => "moola".into(),
+        "kaala" => "kaala".into(),
+        "karaka" => "karaka".into(),
+        "aayu" => "aayu".into(),
+        "buddhigathi" => "buddhi_gathi".into(),
+        "naisargika" => "naisargika".into(),
+        "tithiashtottari" => "tithi_ashtottari".into(),
+        "tithiyogini" => "tithi_yogini".into(),
+        "chaturaseeti" => "chathuraaseethi_sama".into(),
+        "dwisaptati" => "dwisatpathi".into(),
+        "shashtisama" => "shastihayani".into(),
+        "shattrimsa" => "shattrimsa_sama".into(),
+        "saptharishi" => "saptharishi_nakshathra".into(),
+        "rashmi" => "rashmi".into(),
+        "panchasvara" => "panchasvara".into(),
+        "karanachathuraaseethi" | "karanachathuraseethi" => {
+            "karana_chathuraaseethi_sama".into()
+        }
+        "ashtakavargadasha" => "ashtaka_varga".into(),
+        "yogavimsottari" => "yoga_vimsottari".into(),
+        // Rasi modules
+        "narayana" => "narayana".into(),
+        "sudasa" => "sudasa".into(),
+        "drig" => "drig".into(),
+        "shoola" => "shoola".into(),
+        "niryaana" => "niryaana".into(),
+        "kalachakra" => "kalachakra".into(),
+        "chara" => "chara".into(),
+        "lagnakendradi" => "lagna_kendraadhi".into(),
+        "kendradirasi" | "kendradiradi" => "kendradhi_rasi".into(),
+        "brahma" => "brahma".into(),
+        "mandooka" => "mandooka".into(),
+        "padhanadhamsa" => "padhanadhamsa".into(),
+        "sthira" => "sthira".into(),
+        "trikona" => "trikona".into(),
+        "varnada" => "varnada".into(),
+        "yogardha" => "yogardha".into(),
+        "lagnamsaka" => "lagnamsaka".into(),
+        "paryaaya" => "paryaaya".into(),
+        "taralagna" => "tara_lagna".into(),
+        "sandhya" => "sandhya".into(),
+        "raashiyanka" => "raashiyanka".into(),
+        "chathurvidhautthara" => "chathurvidha_utthara".into(),
+        "moolarasi" => "moola".into(),
+        "nirayana" => "nirayana".into(),
+        "navamsa" => "navamsa".into(),
+        "karakakendraadhi" => "karaka_kendraadhi".into(),
+        "chakra" => "chakra".into(),
+        _ => system.to_string(),
+    }
+}
+
 const RASI_SYSTEMS_NORM: [&str; 28] = [
     "narayana",
     "sudasa",
@@ -1846,15 +1948,17 @@ pub fn dasha_periods<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Val
     let birth = parse_birth(birth_data_of(req)?)?;
     let profile = parse_profile(req.get("profile"))?;
     let year_mode = profile.dasha_year_mode()?;
+    // Validate dasha_start before any system-specific early return
+    // (annual/Sudarsana previously accepted bogus values).
+    let clamp_to_birth = profile.clamp_dasha_to_birth()?;
     let system = match req.get("system") {
         None | Some(Value::Null) => "Vimshottari".to_string(),
         Some(Value::String(s)) => s.clone(),
         Some(_) => return Err(ApiError::validation("system must be a string")),
     };
     let level: u32 = match req.get("level") {
-        // Hosted `service.dasha_periods` default depth is 2
-        // (mahadasha + antardasha).
-        None | Some(Value::Null) => 2,
+        // Hosted DashaReq default level is 3 (maha/antar/pratyantar).
+        None | Some(Value::Null) => 3,
         Some(v) => {
             // Checked conversion: out-of-range integers (e.g. 2^40)
             // must 422 rather than truncate through `as u32`.
@@ -1867,8 +1971,10 @@ pub fn dasha_periods<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Val
     if !(1..=3).contains(&level) {
         return Err(ApiError::validation("level must be between 1 and 3"));
     }
-    // Extension option: graha/rasi systems accept `depth` 1..=6
-    // (default = level). Vimshottari keeps the hosted level 1..=3.
+    // `depth` is limited to the 3 levels representable in the pivoted
+    // DashaNode response. Accepting 4..6 previously generated millions
+    // of discarded rows (depth=6 VarshaNarayana ~5.97M rows) and returned
+    // the same JSON as depth=3.
     let graha_depth: u32 = match req.get("depth") {
         None | Some(Value::Null) => level,
         Some(v) => {
@@ -1876,9 +1982,9 @@ pub fn dasha_periods<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Val
                 .as_u64()
                 .ok_or_else(|| ApiError::validation("depth must be an integer"))?;
             let d = u32::try_from(raw)
-                .map_err(|_| ApiError::validation("depth must be between 1 and 6"))?;
-            if !(1..=6).contains(&d) {
-                return Err(ApiError::validation("depth must be between 1 and 6"));
+                .map_err(|_| ApiError::validation("depth must be between 1 and 3"))?;
+            if !(1..=3).contains(&d) {
+                return Err(ApiError::validation("depth must be between 1 and 3"));
             }
             d
         }
@@ -1926,7 +2032,6 @@ pub fn dasha_periods<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Val
         || key == "tribhagi"
     {
         let tribhagi = key.starts_with("tribhagi");
-        let clamp_to_birth = profile.clamp_dasha_to_birth()?;
         let (balance, rows) = jyotish_dashas::vimshottari_rows_with_options(
             eph,
             birth.jd_ut,
@@ -1977,10 +2082,11 @@ pub fn dasha_periods<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Val
         )));
     }
     let lagna_long = lagna_for(eph, &birth)?;
-    let (balance_repr, rows) = jyotish_dashas::graha_dasha_rows_with_lagna_and_year(
+    let (balance_repr, rows) = jyotish_dashas::graha_dasha_rows_at_with_lagna_and_year(
         eph,
         birth.jd_ut,
         birth.tz,
+        Some((birth.lat, birth.lon)),
         &system,
         graha_depth,
         Some(lagna_long),
@@ -1993,7 +2099,6 @@ pub fn dasha_periods<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Val
             internal_err("DashaError", &e)
         }
     })?;
-    let clamp_to_birth = profile.clamp_dasha_to_birth()?;
     let pivoted = jyotish_dashas::pivot_periods(&rows, graha_depth);
     let final_nodes = if clamp_to_birth {
         clamp_dasha_nodes_to_birth(pivoted, (birth.year, birth.month, birth.day, birth.frac_hour))
@@ -2002,22 +2107,47 @@ pub fn dasha_periods<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Val
     };
     let periods: Vec<Value> = final_nodes.iter().map(dasha_node_json).collect();
     Ok(json!({
-        "system": system,
+        "system": hosted_system_name(&system),
         "depth": graha_depth,
-        "engine_balance_raw": balance_repr.map(Value::String).unwrap_or(Value::Null),
+        "engine_balance_raw": balance_repr_json(balance_repr),
         "periods": periods,
         "note": "Generic graha-dasha adapter over the Rust jyotish-dashas dispatcher (service _generic_graha_dasha analogue).",
         "profile": profile.echo(),
     }))
 }
 
+/// Serialize the crate's balance repr string the way the hosted service
+/// preserves Python's first tuple element: `(y, m, d)` -> `[y, m, d]`,
+/// numeric enum strings -> JSON numbers, otherwise leave as string/null.
+fn balance_repr_json(raw: Option<String>) -> Value {
+    match raw {
+        None => Value::Null,
+        Some(s) => {
+            let t = s.trim();
+            if t.starts_with('(') && t.ends_with(')') {
+                let inner = &t[1..t.len().saturating_sub(1)];
+                let parts: Result<Vec<i64>, _> = inner
+                    .split(',')
+                    .map(|p| p.trim().parse::<i64>())
+                    .collect();
+                if let Ok(nums) = parts {
+                    return json!(nums);
+                }
+            }
+            if let Ok(n) = t.parse::<i64>() {
+                return json!(n);
+            }
+            Value::String(s)
+        }
+    }
+}
+
 fn parse_years_completed(req: &Value) -> Result<i64, ApiError> {
-    parse_years_completed_with_min(req, 0)
+    parse_years_completed_with_min(req, 1)
 }
 
 /// Parse `years_completed`, enforcing an endpoint-specific minimum.
-/// `/chart/dasha`'s hosted Pydantic model requires >= 1; the standalone
-/// `/chart/annual-dasha` route and direct engine accept 0.
+/// Hosted Pydantic minimum for annual-dasha routes is 1.
 fn parse_years_completed_with_min(req: &Value, min: i64) -> Result<i64, ApiError> {
     let years = match req.get("years_completed") {
         None | Some(Value::Null) => 1,
@@ -2054,7 +2184,7 @@ fn rasi_dasha_value<E: Ephemeris + 'static>(
     level: u32,
 ) -> Result<Value, ApiError> {
     let lagna_long = lagna_for(eph, birth)?;
-    let rows = jyotish_rasi_dashas::rasi_dasha_rows_at_place(
+    let (balance_raw, rows) = jyotish_rasi_dashas::rasi_dasha_rows_at_place_with_balance(
         eph,
         birth.jd_ut,
         birth.tz,
@@ -2080,9 +2210,9 @@ fn rasi_dasha_value<E: Ephemeris + 'static>(
     };
     let periods: Vec<Value> = final_nodes.iter().map(dasha_node_json).collect();
     Ok(json!({
-        "system": system,
+        "system": hosted_system_name(system),
         "depth": level,
-        "engine_balance_raw": Value::Null,
+        "engine_balance_raw": balance_repr_json(balance_raw),
         "periods": periods,
         "note": "Generic rasi-dasha adapter over the Rust jyotish-rasi-dashas dispatcher (service _generic_graha_dasha analogue, lord_kind=sign; place-aware for varnada/chakra).",
         "profile": profile.echo(),
@@ -2134,8 +2264,8 @@ fn annual_dasha_value<E: Ephemeris + 'static>(
     years_completed: i64,
     depth: u32,
 ) -> Result<Value, ApiError> {
-    if !(1..=6).contains(&depth) {
-        return Err(ApiError::validation("depth must be between 1 and 6"));
+    if !(1..=3).contains(&depth) {
+        return Err(ApiError::validation("depth must be between 1 and 3"));
     }
     let (display, note) = match norm_system(system).as_str() {
         "mudda" => (
@@ -2213,9 +2343,9 @@ pub fn annual_dasha<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Valu
                 .as_u64()
                 .ok_or_else(|| ApiError::validation("depth must be an integer"))?;
             let d = u32::try_from(raw)
-                .map_err(|_| ApiError::validation("depth must be between 1 and 6"))?;
-            if !(1..=6).contains(&d) {
-                return Err(ApiError::validation("depth must be between 1 and 6"));
+                .map_err(|_| ApiError::validation("depth must be between 1 and 3"))?;
+            if !(1..=3).contains(&d) {
+                return Err(ApiError::validation("depth must be between 1 and 3"));
             }
             d
         }
@@ -2421,7 +2551,10 @@ const WEEKDAY_NAMES: [&str; 7] = [
     "Friday",
     "Saturday",
 ];
-const TITHI_NAMES_HOSTED: [&str; 15] = [
+/// Full 30-tithi name table (Shukla 1..15 then Krishna 1..15 ending in
+/// Amavasya). Index is `tithi_index` 1..=30. (Previously the hosted
+/// 15-name list was reused with `% 15`, labelling Amavasya as Purnima.)
+const TITHI_NAMES_30: [&str; 30] = [
     "Pratipada",
     "Dwitiya",
     "Tritiya",
@@ -2437,9 +2570,31 @@ const TITHI_NAMES_HOSTED: [&str; 15] = [
     "Trayodashi",
     "Chaturdashi",
     "Purnima",
+    "Pratipada",
+    "Dwitiya",
+    "Tritiya",
+    "Chaturthi",
+    "Panchami",
+    "Shashthi",
+    "Saptami",
+    "Ashtami",
+    "Navami",
+    "Dashami",
+    "Ekadashi",
+    "Dwadashi",
+    "Trayodashi",
+    "Chaturdashi",
+    "Amavasya",
 ];
 
-fn parse_rise_set_mode(req: &Value) -> Result<jyotish_panchanga::RiseSetMode, ApiError> {
+fn tithi_name(tithi_index: i64) -> &'static str {
+    if tithi_index <= 0 {
+        return "Pratipada";
+    }
+    TITHI_NAMES_30[((tithi_index - 1) as usize) % 30]
+}
+
+pub(crate) fn parse_rise_set_mode(req: &Value) -> Result<jyotish_panchanga::RiseSetMode, ApiError> {
     match req.get("rise_set_mode") {
         // PyJHora/JHora parity default: drik's Hindu-rising convention
         // (disc centre, no refraction; SE_BIT_HINDU_RISING). The civil
@@ -2454,24 +2609,34 @@ fn parse_rise_set_mode(req: &Value) -> Result<jyotish_panchanga::RiseSetMode, Ap
     }
 }
 
-fn panchanga_value<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value, ApiError> {
-    let moment = parse_place_moment(req)?;
-    let rise_mode = parse_rise_set_mode(req)?;
-    let ext = jyotish_panchanga::panchanga_extended_at_with_mode(
-        eph,
-        moment.jd_ut,
-        moment.lat,
-        moment.lon,
-        moment.tz,
-        rise_mode,
-    )
-    .map_err(|e| internal_err("PanchangaError", &e))?;
+fn fmt_time_opt(jd_ut: f64, tz: f64) -> Value {
+    if jd_ut.is_finite() {
+        Value::String(fmt_local_time(jd_ut, tz))
+    } else {
+        Value::Null
+    }
+}
+
+fn fmt_pair_opt(pair: (f64, f64), tz: f64) -> Value {
+    json!([
+        fmt_time_opt(pair.0, tz),
+        fmt_time_opt(pair.1, tz)
+    ])
+}
+
+/// Build the panchanga API payload from an already-computed
+/// [`jyotish_panchanga::PanchangaExtended`] (shared by `panchanga_value`
+/// and `muhurta_at` so the extended panchanga is computed only once per
+/// request, and so every limb carries the same rise/set mode).
+fn panchanga_value_from_ext<E: Ephemeris + 'static>(
+    eph: &E,
+    moment: &ParsedBirth,
+    rise_mode: jyotish_panchanga::RiseSetMode,
+    ext: &jyotish_panchanga::PanchangaExtended,
+) -> Value {
     let b = &ext.basics;
     let jd_local_noon = tuple_to_jd_local((moment.year, moment.month, moment.day, 12.0));
     let weekday = jyotish_panchanga::civil_weekday(jd_local_noon) as usize % 7;
-    // The Vedic clock is derived from the *same* selected rise/set mode
-    // as the sunrise/sunset fields, so `hindu` and `apparent` stay
-    // internally consistent across ghati/prahar/muhurta.
     let next_sunrise = jyotish_panchanga::sunrise_jd_ut_with_mode(
         eph,
         moment.jd_ut + 1.0,
@@ -2481,7 +2646,11 @@ fn panchanga_value<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value
         rise_mode,
     )
     .ok();
+    let has_sun_events = b.sunrise_jd_ut.is_finite() && b.sunset_jd_ut.is_finite();
     let vedic_time = next_sunrise.and_then(|next| {
+        if !has_sun_events {
+            return None;
+        }
         jyotish_panchanga::vedic_time_at_with_tz(
             moment.jd_ut,
             moment.tz,
@@ -2504,199 +2673,240 @@ fn panchanga_value<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value
         }),
         None => Value::Null,
     };
-    let fmt_pair = |pair: (f64, f64)| {
-        json!([
-            fmt_local_time(pair.0, moment.tz),
-            fmt_local_time(pair.1, moment.tz)
-        ])
+
+    // Hosted `karana_raw` is [index, start_hours, end_hours] with local
+    // clock hours measured continuously from local midnight (Python's
+    // `jd_hours` plus the tithi/karana window; can exceed 24 or be
+    // negative near midnight). On polar dates where the tithi/karana
+    // window is unavailable emit null + `karana_error` rather than a
+    // misleading partial array.
+    let local_midnight_jd = tuple_to_jd_local((moment.year, moment.month, moment.day, 0.0));
+    let (karana_raw, karana_error) = match jyotish_panchanga::karana_window_at_with_mode(
+        eph,
+        moment.jd_ut,
+        moment.lat,
+        moment.lon,
+        moment.tz,
+        rise_mode,
+    ) {
+        Ok(k) => {
+            let start_h = (k.start_jd_ut + moment.tz / 24.0 - local_midnight_jd) * 24.0;
+            let end_h = (k.end_jd_ut + moment.tz / 24.0 - local_midnight_jd) * 24.0;
+            (json!([k.index, start_h, end_h]), None)
+        }
+        Err(e) => (Value::Null, Some(e)),
     };
-    let mut out = json!({
-        "sunrise": fmt_local_time(b.sunrise_jd_ut, moment.tz),
-        "sunset": fmt_local_time(b.sunset_jd_ut, moment.tz),
-        "vedic_time": vedic_time_json,
-        "tithi": {
+
+    let mut obj = Map::new();
+    obj.insert("sunrise".into(), fmt_time_opt(b.sunrise_jd_ut, moment.tz));
+    if let Some(e) = &b.sunrise_error {
+        obj.insert("sunrise_error".into(), json!(e));
+    }
+    obj.insert("sunset".into(), fmt_time_opt(b.sunset_jd_ut, moment.tz));
+    if let Some(e) = &b.sunset_error {
+        obj.insert("sunset_error".into(), json!(e));
+    }
+    obj.insert("vedic_time".into(), vedic_time_json);
+    if vedic_time.is_none() {
+        let reason = if !b.sunrise_jd_ut.is_finite() {
+            b.sunrise_error
+                .clone()
+                .unwrap_or_else(|| "sunrise unavailable at this date/place".to_string())
+        } else if !b.sunset_jd_ut.is_finite() {
+            b.sunset_error
+                .clone()
+                .unwrap_or_else(|| "sunset unavailable at this date/place".to_string())
+        } else {
+            "next sunrise unavailable at this date/place".to_string()
+        };
+        obj.insert("vedic_time_error".into(), json!(reason));
+    }
+    obj.insert(
+        "tithi".into(),
+        json!({
             "index": b.tithi_index,
             "paksha": b.paksha,
-            "name": TITHI_NAMES_HOSTED[((b.tithi_index as usize).saturating_sub(1)) % 15],
-        },
-        "nakshatra": {
+            "name": tithi_name(b.tithi_index as i64),
+        }),
+    );
+    obj.insert(
+        "nakshatra".into(),
+        json!({
             "index": b.nakshatra_index,
             "name": NAKSHATRA_NAMES[(b.nakshatra_index.saturating_sub(1)) % 27],
             "pada": b.nakshatra_pada,
-        },
-        "yoga": {
+        }),
+    );
+    obj.insert(
+        "yoga".into(),
+        json!({
             "index": b.yoga_index,
             "name": jyotish_panchanga::YOGA_NAMES[((b.yoga_index as usize).saturating_sub(1)) % 27],
-        },
-        "karana_raw": [b.karana_index],
-        "karana": {"index": b.karana_index, "name": b.karana_name()},
-        "abhijit_muhurta": fmt_pair(ext.abhijit_muhurta),
-        "vara": WEEKDAY_NAMES[weekday],
-        "date": moment.date,
-        "time": moment.time,
-        "moonrise": fmt_local_time(ext.moonrise_jd_ut, moment.tz),
-        "moonset": fmt_local_time(ext.moonset_jd_ut, moment.tz),
-        "lunar_month": {
-            "index": ext.lunar_month.index,
-            "adhika_maasa": ext.lunar_month.adhika_maasa,
-            "nija_maasa": ext.lunar_month.nija_maasa,
-        },
-        "samvatsara": ext.samvatsara,
-        "kaala_windows": {
-            "rahu_kaalam": fmt_pair(ext.kaala_windows.rahu_kaalam),
-            "yamagandam": fmt_pair(ext.kaala_windows.yamagandam),
-            "gulikai": fmt_pair(ext.kaala_windows.gulikai),
-        },
-        "durmuhurtam": ext.durmuhurtam.iter().flat_map(|&(s, e)| {
-            [
-                fmt_local_time(s, moment.tz),
-                fmt_local_time(e, moment.tz),
-            ]
-        }).collect::<Vec<_>>(),
-        "shubha_hora": ext.shubha_hora.iter().map(|w| json!({
-            "planet": w.planet_name,
-            "start": fmt_local_time(w.start_jd_ut, moment.tz),
-            "end": fmt_local_time(w.end_jd_ut, moment.tz),
-        })).collect::<Vec<_>>(),
-    });
-    // Gauri + North Choghadiya via the standalone jyotish-panchanga
-    // window fns on the basics sunrise/sunset (not the extended struct
-    // fields, which are still being wired by the panchanga writer).
-    // Per-limb error isolation like hosted: failures surface as
-    // gauri_choghadiya_error / choghadiya_error fields, never a 500
-    // (e.g. polar day/night with no next sunrise).
-    {
-        let obj = out.as_object_mut().expect("panchanga object");
-        let next_sunrise_res = jyotish_panchanga::sunrise_jd_ut_with_mode(
-            eph,
-            moment.jd_ut + 1.0,
-            moment.lat,
-            moment.lon,
-            moment.tz,
-            rise_mode,
+        }),
+    );
+    obj.insert("karana_raw".into(), karana_raw);
+    if let Some(e) = karana_error {
+        obj.insert("karana_error".into(), json!(e));
+    }
+    obj.insert("karana".into(), json!({"index": b.karana_index, "name": b.karana_name()}));
+    if ext.abhijit_muhurta.0.is_finite() && ext.abhijit_muhurta.1.is_finite() {
+        obj.insert(
+            "abhijit_muhurta".into(),
+            fmt_pair_opt(ext.abhijit_muhurta, moment.tz),
         );
-        match next_sunrise_res {
-            Ok(next_sunrise) => {
-                let segs = jyotish_panchanga::gauri_choghadiya_windows(
-                    b.sunrise_jd_ut,
-                    b.sunset_jd_ut,
-                    next_sunrise,
-                    b.vaara,
-                );
-                let conv = |s: &jyotish_panchanga::GauriSegment| {
+    } else {
+        obj.insert("abhijit_muhurta".into(), Value::Null);
+        obj.insert(
+            "abhijit_error".into(),
+            json!("sunrise/sunset unavailable at this date/place (no abhijit muhurta)"),
+        );
+    }
+    obj.insert("vara".into(), json!(WEEKDAY_NAMES[weekday]));
+    obj.insert("date".into(), json!(moment.date));
+    obj.insert("time".into(), json!(moment.time));
+    obj.insert("moonrise".into(), fmt_time_opt(ext.moonrise_jd_ut, moment.tz));
+    if let Some(e) = &ext.moonrise_error {
+        obj.insert("moonrise_error".into(), json!(e));
+    }
+    obj.insert("moonset".into(), fmt_time_opt(ext.moonset_jd_ut, moment.tz));
+    if let Some(e) = &ext.moonset_error {
+        obj.insert("moonset_error".into(), json!(e));
+    }
+    if let Some(e) = &ext.lunar_month_error {
+        obj.insert("lunar_month".into(), Value::Null);
+        obj.insert("lunar_month_error".into(), json!(e));
+    } else {
+        obj.insert(
+            "lunar_month".into(),
+            json!({
+                "index": ext.lunar_month.index,
+                "adhika_maasa": ext.lunar_month.adhika_maasa,
+                "nija_maasa": ext.lunar_month.nija_maasa,
+            }),
+        );
+    }
+    obj.insert("samvatsara".into(), json!(ext.samvatsara));
+    obj.insert(
+        "kaala_windows".into(),
+        json!({
+            "rahu_kaalam": fmt_pair_opt(ext.kaala_windows.rahu_kaalam, moment.tz),
+            "yamagandam": fmt_pair_opt(ext.kaala_windows.yamagandam, moment.tz),
+            "gulikai": fmt_pair_opt(ext.kaala_windows.gulikai, moment.tz),
+        }),
+    );
+    if !has_sun_events {
+        obj.insert(
+            "kaala_windows_error".into(),
+            json!("sunrise/sunset unavailable at this date/place (no kaala windows)"),
+        );
+    }
+    obj.insert(
+        "durmuhurtam".into(),
+        Value::Array(
+            ext.durmuhurtam
+                .iter()
+                .flat_map(|&(s, e)| [fmt_time_opt(s, moment.tz), fmt_time_opt(e, moment.tz)])
+                .collect(),
+        ),
+    );
+    if !has_sun_events {
+        obj.insert(
+            "durmuhurtam_error".into(),
+            json!("sunrise/sunset unavailable at this date/place (no durmuhurtam)"),
+        );
+    }
+    obj.insert(
+        "shubha_hora".into(),
+        Value::Array(
+            ext.shubha_hora
+                .iter()
+                .map(|w| {
                     json!({
-                        "type_index": s.type_index,
-                        "name": s.type_name(),
-                        "quality": s.type_quality(),
-                        "start": fmt_local_time(s.start_jd_ut, moment.tz),
-                        "end": fmt_local_time(s.end_jd_ut, moment.tz),
+                        "planet": w.planet_name,
+                        "start": fmt_time_opt(w.start_jd_ut, moment.tz),
+                        "end": fmt_time_opt(w.end_jd_ut, moment.tz),
                     })
-                };
-                let (day_segs, night_segs) = segs.split_at(8.min(segs.len()));
-                obj.insert(
-                    "gauri_choghadiya".into(),
-                    json!({
-                        "convention": "Gauri Choghadiya (engine gauri tables)",
-                        "day": day_segs.iter().map(conv).collect::<Vec<_>>(),
-                        "night": night_segs.iter().map(conv).collect::<Vec<_>>(),
-                    }),
-                );
-                // North Indian Choghadiya (hosted `_north_choghadiya`).
-                let north = jyotish_panchanga::north_choghadiya_windows(
-                    b.sunrise_jd_ut,
-                    b.sunset_jd_ut,
-                    next_sunrise,
-                    b.vaara,
-                );
-                let current_res: Result<jyotish_panchanga::NorthChoghadiyaCurrent, String> =
-                    if moment.jd_ut < b.sunrise_jd_ut {
-                        match jyotish_panchanga::sunset_jd_ut_with_mode(
-                            eph,
-                            moment.jd_ut - 1.0,
-                            moment.lat,
-                            moment.lon,
-                            moment.tz,
-                            rise_mode,
-                        ) {
-                            Ok(prev_sunset) => {
-                                let prev_vaara = match jyotish_panchanga::sunrise_jd_ut_with_mode(
-                                    eph,
-                                    moment.jd_ut - 1.0,
-                                    moment.lat,
-                                    moment.lon,
-                                    moment.tz,
-                                    rise_mode,
-                                ) {
-                                    Ok(sr_prev) => jyotish_panchanga::vedic_weekday(
-                                        moment.jd_ut - 1.0,
-                                        moment.tz,
-                                        sr_prev,
-                                    ),
-                                    Err(_) => jyotish_panchanga::civil_weekday(
-                                        moment.jd_ut - 1.0 + moment.tz / 24.0,
-                                    ),
-                                };
-                                Ok(jyotish_panchanga::north_choghadiya_current_at(
-                                    moment.jd_ut,
-                                    b.sunrise_jd_ut,
-                                    b.sunset_jd_ut,
-                                    next_sunrise,
-                                    prev_sunset,
-                                    b.vaara,
-                                    prev_vaara,
-                                ))
-                            }
-                            Err(e) => Err(e),
-                        }
-                    } else {
-                        Ok(jyotish_panchanga::north_choghadiya_current_at(
-                            moment.jd_ut,
-                            b.sunrise_jd_ut,
-                            b.sunset_jd_ut,
-                            next_sunrise,
-                            b.sunrise_jd_ut,
-                            b.vaara,
-                            b.vaara,
-                        ))
-                    };
-                match current_res {
-                    Ok(cur) => {
-                        let mut current = json!({
-                            "period": if cur.is_day { "day" } else { "night" },
-                            "name": cur.name,
-                        });
-                        if let (Some(start), Some(end)) = (cur.start_jd_ut, cur.end_jd_ut) {
-                            current["start"] = json!(fmt_local_time(start, moment.tz));
-                            current["end"] = json!(fmt_local_time(end, moment.tz));
-                        }
-                        let seg_json = |s: &jyotish_panchanga::NorthChoghadiyaSegment| {
-                            json!({
-                                "name": s.name,
-                                "start": fmt_local_time(s.start_jd_ut, moment.tz),
-                                "end": fmt_local_time(s.end_jd_ut, moment.tz),
-                            })
-                        };
-                        obj.insert(
-                            "choghadiya".into(),
-                            json!({
-                                "convention": "North Indian Choghadiya (8 segments per day/night; Amrit-Kaal-Shubh-Rog-Char-Udveg-Labh cycle)",
-                                "day": north.day.iter().map(seg_json).collect::<Vec<_>>(),
-                                "night": north.night.iter().map(seg_json).collect::<Vec<_>>(),
-                                "current": current,
-                            }),
-                        );
-                    }
-                    Err(e) => {
-                        obj.insert("choghadiya_error".into(), json!(e));
-                    }
-                }
+                })
+                .collect(),
+        ),
+    );
+    if !has_sun_events {
+        obj.insert(
+            "shubha_hora_error".into(),
+            json!("sunrise/sunset unavailable at this date/place (no shubha hora)"),
+        );
+    }
+    // Gauri + North Choghadiya come directly from the extended struct
+    // (computed once with the same rise/set mode); per-limb failures
+    // surface as gauri_choghadiya_error / choghadiya_error.
+    if let Some(e) = &ext.gauri_choghadiya_error {
+        obj.insert("gauri_choghadiya_error".into(), json!(e));
+    } else if !ext.gauri_choghadiya.is_empty() {
+        let conv = |s: &jyotish_panchanga::GauriSegment| {
+            json!({
+                "type_index": s.type_index,
+                "name": s.type_name(),
+                "quality": s.type_quality(),
+                "start": fmt_time_opt(s.start_jd_ut, moment.tz),
+                "end": fmt_time_opt(s.end_jd_ut, moment.tz),
+            })
+        };
+        let (day_segs, night_segs) = ext.gauri_choghadiya.split_at(8.min(ext.gauri_choghadiya.len()));
+        obj.insert(
+            "gauri_choghadiya".into(),
+            json!({
+                "convention": "Gauri Choghadiya (engine gauri tables)",
+                "day": day_segs.iter().map(conv).collect::<Vec<_>>(),
+                "night": night_segs.iter().map(conv).collect::<Vec<_>>(),
+            }),
+        );
+    }
+    if let Some(e) = &ext.choghadiya_error {
+        obj.insert("choghadiya_error".into(), json!(e));
+    } else if !ext.north_choghadiya.day.is_empty() || !ext.north_choghadiya.night.is_empty() {
+        let seg_json = |s: &jyotish_panchanga::NorthChoghadiyaSegment| {
+            json!({
+                "name": s.name,
+                "start": fmt_time_opt(s.start_jd_ut, moment.tz),
+                "end": fmt_time_opt(s.end_jd_ut, moment.tz),
+            })
+        };
+        let mut chog = json!({
+            "convention": "North Indian Choghadiya (8 segments per day/night; Amrit-Kaal-Shubh-Rog-Char-Udveg-Labh cycle)",
+            "day": ext.north_choghadiya.day.iter().map(seg_json).collect::<Vec<_>>(),
+            "night": ext.north_choghadiya.night.iter().map(seg_json).collect::<Vec<_>>(),
+        });
+        if let Some(cur) = &ext.north_choghadiya_current {
+            let mut current = json!({
+                "period": if cur.is_day { "day" } else { "night" },
+                "name": cur.name,
+            });
+            if let (Some(start), Some(end)) = (cur.start_jd_ut, cur.end_jd_ut) {
+                current["start"] = fmt_time_opt(start, moment.tz);
+                current["end"] = fmt_time_opt(end, moment.tz);
             }
-            Err(e) => {
-                obj.insert("gauri_choghadiya_error".into(), json!(e.clone()));
-                obj.insert("choghadiya_error".into(), json!(e));
+            if let Some(o) = chog.as_object_mut() {
+                o.insert("current".into(), current);
             }
         }
+        obj.insert("choghadiya".into(), chog);
     }
+    Value::Object(obj)
+}
+
+fn panchanga_value<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value, ApiError> {
+    let moment = parse_place_moment(req)?;
+    let rise_mode = parse_rise_set_mode(req)?;
+    let ext = jyotish_panchanga::panchanga_extended_at_with_mode(
+        eph,
+        moment.jd_ut,
+        moment.lat,
+        moment.lon,
+        moment.tz,
+        rise_mode,
+    )
+    .map_err(|e| internal_err("PanchangaError", &e))?;
+    let mut out = panchanga_value_from_ext(eph, &moment, rise_mode, &ext);
     if req.get("rise_set_mode").is_some_and(|v| !v.is_null()) {
         if let Some(obj) = out.as_object_mut() {
             obj.insert(
@@ -2721,6 +2931,8 @@ pub fn panchanga_at<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Valu
 pub fn muhurta_at<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value, ApiError> {
     let moment = parse_place_moment(req)?;
     let rise_mode = parse_rise_set_mode(req)?;
+    // Compute the extended panchanga once and derive both the panchanga
+    // payload and amrit_kaalam from it (previously computed twice).
     let ext = jyotish_panchanga::panchanga_extended_at_with_mode(
         eph,
         moment.jd_ut,
@@ -2730,17 +2942,36 @@ pub fn muhurta_at<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value,
         rise_mode,
     )
     .map_err(|e| internal_err("PanchangaError", &e))?;
-    let mut out = panchanga_value(eph, req)?;
+    let mut out = panchanga_value_from_ext(eph, &moment, rise_mode, &ext);
+    if req.get("rise_set_mode").is_some_and(|v| !v.is_null()) {
+        if let Some(obj) = out.as_object_mut() {
+            obj.insert(
+                "rise_set_mode".into(),
+                json!(match rise_mode {
+                    jyotish_panchanga::RiseSetMode::Hindu => "hindu",
+                    jyotish_panchanga::RiseSetMode::Apparent => "apparent",
+                }),
+            );
+        }
+    }
     let obj = out.as_object_mut().expect("panchanga object");
     obj.insert(
         "amrit_kaalam".into(),
         Value::Array(
             ext.amrit_kaalam
                 .iter()
-                .map(|&(s, e)| json!([fmt_local_time(s, moment.tz), fmt_local_time(e, moment.tz)]))
+                .map(|&(s, e)| json!([fmt_time_opt(s, moment.tz), fmt_time_opt(e, moment.tz)]))
                 .collect(),
         ),
     );
+    if ext.amrit_kaalam.is_empty()
+        && (!ext.basics.sunrise_jd_ut.is_finite() || !ext.basics.sunset_jd_ut.is_finite())
+    {
+        obj.insert(
+            "amrit_kaalam_error".into(),
+            json!("sunrise/sunset unavailable at this date/place (no amrit kaalam)"),
+        );
+    }
     if let Some(task) = req.get("task").and_then(|v| v.as_str()) {
         obj.insert("task".into(), json!(task));
     }
@@ -2935,6 +3166,50 @@ fn sankranti_label_for_sign(sign_idx: usize) -> String {
     }
 }
 
+/// Build panchanga basics from already-computed rise/set events and one
+/// Sun/Moon longitude pair (avoids the duplicate rise/set search that
+/// `panchanga_at_with_mode` performs when the calendar loop already has
+/// today's events).
+#[allow(clippy::too_many_arguments)]
+fn panchanga_from_known_rise_set<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    tz: f64,
+    sunrise: Option<f64>,
+    sunset: Option<f64>,
+    sunrise_error: Option<String>,
+    sunset_error: Option<String>,
+) -> Result<jyotish_panchanga::Panchanga, ApiError> {
+    let (sun, moon) = jyotish_panchanga::sun_moon_longitudes(eph, jd_ut)
+        .map_err(|e| internal_err("PanchangaError", &e))?;
+    let tithi_index = jyotish_panchanga::tithi_index(sun, moon);
+    let yoga_index = jyotish_panchanga::yoga_index(sun, moon);
+    let karana_index = jyotish_panchanga::karana_index(sun, moon);
+    let (nak0, nakshatra_pada) = jyotish_panchanga::nakshatra_of(moon);
+    let sunrise_jd_ut = sunrise.unwrap_or(f64::NAN);
+    let sunset_jd_ut = sunset.unwrap_or(f64::NAN);
+    let vaara = if sunrise.is_some() {
+        jyotish_panchanga::vedic_weekday(jd_ut, tz, sunrise_jd_ut)
+    } else {
+        jyotish_panchanga::civil_weekday(jd_ut + tz / 24.0)
+    };
+    Ok(jyotish_panchanga::Panchanga {
+        tithi_index,
+        tithi_name: jyotish_panchanga::tithi_name(tithi_index),
+        paksha: jyotish_panchanga::tithi_paksha(tithi_index),
+        yoga_index,
+        yoga_name: jyotish_panchanga::yoga_name(yoga_index),
+        karana_index,
+        nakshatra_index: nak0 + 1,
+        nakshatra_pada,
+        sunrise_jd_ut,
+        sunset_jd_ut,
+        sunrise_error,
+        sunset_error,
+        vaara,
+    })
+}
+
 /// `POST /api/v1/chart/calendar` & `POST /calculate_calendar`.
 ///
 /// Computes each civil day at exact Sunrise (Udaya Tithi) using
@@ -3008,25 +3283,39 @@ pub fn calendar_month<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Va
 
     let scan_day = |y: i64, m: i64, d: i64| -> Result<DayScan, ApiError> {
         let jd_noon_ut = tuple_to_jd_local((y, m, d, 12.0)) - tz / 24.0;
-        let sunrise_jd = jyotish_panchanga::sunrise_jd_ut_with_mode(
+        let (sunrise_opt, sunrise_error) = match jyotish_panchanga::sunrise_jd_ut_with_mode(
             eph, jd_noon_ut, lat, lon, tz, rise_mode,
-        )
-        .ok()
-        .filter(|x| x.is_finite())
-        .unwrap_or(jd_noon_ut);
-        let sunset_jd = jyotish_panchanga::sunset_jd_ut_with_mode(
+        ) {
+            Ok(v) if v.is_finite() => (Some(v), None),
+            Ok(_) => (None, Some("non-finite sunrise".to_string())),
+            Err(e) => (None, Some(e)),
+        };
+        let (sunset_opt, sunset_error) = match jyotish_panchanga::sunset_jd_ut_with_mode(
             eph, jd_noon_ut, lat, lon, tz, rise_mode,
-        )
-        .ok()
-        .filter(|x| x.is_finite())
-        .unwrap_or(jd_noon_ut + 0.25);
+        ) {
+            Ok(v) if v.is_finite() => (Some(v), None),
+            Ok(_) => (None, Some("non-finite sunset".to_string())),
+            Err(e) => (None, Some(e)),
+        };
+        let sunrise_jd = sunrise_opt.unwrap_or(jd_noon_ut);
+        let sunset_jd = sunset_opt.unwrap_or(jd_noon_ut + 0.25);
 
-        let basics = jyotish_panchanga::panchanga_at_with_mode(
+        let basics = panchanga_from_known_rise_set(
+            eph,
+            sunrise_jd,
+            tz,
+            sunrise_opt,
+            sunset_opt,
+            sunrise_error,
+            sunset_error,
+        )?;
+        // Polar days without sunrise use the actual lunar phase at the
+        // instant anchor; with a known sunrise anchor directly there,
+        // avoiding a duplicate sunrise search inside lunar_month_at.
+        let lm = jyotish_panchanga::lunar_month_from_anchor_with_mode(
             eph, sunrise_jd, lat, lon, tz, rise_mode,
         )
         .map_err(|e| internal_err("PanchangaError", &e))?;
-        let lm = jyotish_panchanga::lunar_month_at(eph, sunrise_jd, lat, lon, tz)
-            .map_err(|e| internal_err("PanchangaError", &e))?;
         let amanta_idx = ((lm.index + 11) % 12) as usize;
         let is_krishna = basics.tithi_index >= 16;
         let purnimanta_idx = if is_krishna && !lm.adhika_maasa {
@@ -3071,36 +3360,59 @@ pub fn calendar_month<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Va
     let start_scan_jd = tuple_to_jd_local((year - 1, 11, 1, 12.0));
     let mut cycles: Vec<LunarCycle> = Vec::new();
     let mut cached_lm: Option<(usize, bool, bool)> = None;
+    let mut prev_scan_tithi: Option<u32> = None;
     for offset in 0..425 {
         let (sy, sm, sd, _) = jd_local_to_tuple(start_scan_jd + offset as f64);
         let ds = if let Some((c_amanta, c_adhik, c_nija)) = cached_lm {
             let jd_noon_ut = tuple_to_jd_local((sy, sm, sd, 12.0)) - tz / 24.0;
-            let sunrise_jd = jyotish_panchanga::sunrise_jd_ut_with_mode(
+            let (sunrise_opt, sunrise_error) = match jyotish_panchanga::sunrise_jd_ut_with_mode(
                 eph, jd_noon_ut, lat, lon, tz, rise_mode,
-            )
-            .ok()
-            .filter(|x| x.is_finite())
-            .unwrap_or(jd_noon_ut);
-            let sunset_jd = jyotish_panchanga::sunset_jd_ut_with_mode(
-                eph, jd_noon_ut, lat, lon, tz, rise_mode,
-            )
-            .ok()
-            .filter(|x| x.is_finite())
-            .unwrap_or(jd_noon_ut + 0.25);
-            let basics = jyotish_panchanga::panchanga_at_with_mode(
-                eph, sunrise_jd, lat, lon, tz, rise_mode,
-            )
-            .map_err(|e| internal_err("PanchangaError", &e))?;
-            let near_boundary = matches!(basics.tithi_index, 1..=2 | 14..=17 | 29..=30);
-            let (amanta_idx, is_adhik, is_nija) = if near_boundary {
-                let lm = jyotish_panchanga::lunar_month_at(eph, sunrise_jd, lat, lon, tz)
-                    .map_err(|e| internal_err("PanchangaError", &e))?;
-                (((lm.index + 11) % 12) as usize, lm.adhika_maasa, lm.nija_maasa)
-            } else {
-                (c_amanta, c_adhik, c_nija)
+            ) {
+                Ok(v) if v.is_finite() => (Some(v), None),
+                Ok(_) => (None, Some("non-finite sunrise".to_string())),
+                Err(e) => (None, Some(e)),
             };
+            let (sunset_opt, sunset_error) = match jyotish_panchanga::sunset_jd_ut_with_mode(
+                eph, jd_noon_ut, lat, lon, tz, rise_mode,
+            ) {
+                Ok(v) if v.is_finite() => (Some(v), None),
+                Ok(_) => (None, Some("non-finite sunset".to_string())),
+                Err(e) => (None, Some(e)),
+            };
+            let sunrise_jd = sunrise_opt.unwrap_or(jd_noon_ut);
+            let sunset_jd = sunset_opt.unwrap_or(jd_noon_ut + 0.25);
+            let basics = panchanga_from_known_rise_set(
+                eph,
+                sunrise_jd,
+                tz,
+                sunrise_opt,
+                sunset_opt,
+                sunrise_error,
+                sunset_error,
+            )?;
+            let tithi = basics.tithi_index;
+            // Lunar month changes only at the new-moon wrap (amanta)
+            // and, for Purnimanta labelling, at the full-moon crossing.
+            // Recompute only on those transitions instead of probing
+            // every day near tithi boundaries.
+            let new_moon_crossing = prev_scan_tithi.is_some_and(|p| tithi < p);
+            let (amanta_idx, is_adhik, is_nija) =
+                if new_moon_crossing || prev_scan_tithi.is_none() {
+                    let lm = jyotish_panchanga::lunar_month_from_anchor_with_mode(
+                        eph, sunrise_jd, lat, lon, tz, rise_mode,
+                    )
+                    .map_err(|e| internal_err("PanchangaError", &e))?;
+                    (
+                        ((lm.index + 11) % 12) as usize,
+                        lm.adhika_maasa,
+                        lm.nija_maasa,
+                    )
+                } else {
+                    (c_amanta, c_adhik, c_nija)
+                };
             cached_lm = Some((amanta_idx, is_adhik, is_nija));
-            let is_krishna = basics.tithi_index >= 16;
+            prev_scan_tithi = Some(tithi);
+            let is_krishna = tithi >= 16;
             let purnimanta_idx = if is_krishna && !is_adhik {
                 (amanta_idx + 1) % 12
             } else {
@@ -3122,6 +3434,7 @@ pub fn calendar_month<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Va
             }
         } else {
             let d = scan_day(sy, sm, sd)?;
+            prev_scan_tithi = Some(d.basics.tithi_index);
             cached_lm = Some((d.amanta_idx, d.is_adhik, d.is_nija));
             d
         };
@@ -3146,9 +3459,10 @@ pub fn calendar_month<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Va
     let mut seen_masas = std::collections::HashSet::new();
     let mut year_masa_items: Vec<(usize, bool, bool)> = Vec::new();
     for c in &cycles {
-        let first = &c.days[0];
-        let in_year = first.y == year
-            || (first.y == year - 1 && c.masa_idx >= 10 && is_purnimanta);
+        // A lunar cycle belongs to the requested Gregorian year when any
+        // of its days falls in that year (Amanta Pausha can start in
+        // December of the previous year and still overlap January).
+        let in_year = c.days.iter().any(|d| d.y == year);
         if in_year && seen_masas.insert((c.masa_idx, c.is_adhik)) {
             year_masa_items.push((c.masa_idx, c.is_adhik, c.is_nija));
         }
@@ -3228,6 +3542,7 @@ pub fn calendar_month<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Va
     let mut primary_samvatsara = String::new();
     let mut primary_ritu = String::new();
     let mut primary_ayana = String::new();
+    let mut cached_samvatsara: Option<String> = None;
 
     for (idx, ds) in selected_days.iter().enumerate() {
         let b = &ds.basics;
@@ -3237,8 +3552,11 @@ pub fn calendar_month<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Va
         let is_purnima = tithi_idx == 15;
         let is_amavasya = tithi_idx == 30;
 
-        let mut vrats = jyotish_vratha::festivals_for_date(eph, ds.sunrise_jd, tz, lat, lon)
-            .unwrap_or_default();
+        let (mut vrats, festivals_error) =
+            match jyotish_vratha::festivals_for_date(eph, ds.sunrise_jd, tz, lat, lon) {
+                Ok(v) => (v, None),
+                Err(e) => (Vec::new(), Some(e)),
+            };
         if is_ekadashi && !vrats.iter().any(|v| v.contains("Ekadashi")) {
             vrats.push("Ekadashi Vrat".to_string());
         }
@@ -3281,9 +3599,18 @@ pub fn calendar_month<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Va
         let kaala = jyotish_panchanga::kaala_windows(ds.sunrise_jd, ds.sunset_jd, b.vaara);
         let abhijit = jyotish_panchanga::abhijit_muhurta_window(ds.sunrise_jd, ds.sunset_jd);
 
-        let samvatsara = jyotish_panchanga::samvatsara_index_at(eph, ds.sunrise_jd, tz)
-            .map(jyotish_panchanga::samvatsara_name)
-            .unwrap_or("");
+        // Samvatsara changes once per year at Mesha sankranti (when
+        // the Sun enters Aries, s2==0). Recompute only then instead of
+        // doing a ~500-call sankranti search for every day.
+        if cached_samvatsara.is_none() || (is_sankranti && s2 == 0) {
+            cached_samvatsara = Some(
+                jyotish_panchanga::samvatsara_index_at(eph, ds.sunrise_jd, tz)
+                    .map(jyotish_panchanga::samvatsara_name)
+                    .unwrap_or("")
+                    .to_string(),
+            );
+        }
+        let samvatsara: &str = cached_samvatsara.as_deref().unwrap_or("");
         let is_after_ny = if is_gujarat {
             ds.amanta_idx >= 7 || ds.m >= 11
         } else {
@@ -3299,16 +3626,22 @@ pub fn calendar_month<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Va
         let m_amanta = CALENDAR_MASA_NAMES[ds.amanta_idx];
         let m_purnimanta = CALENDAR_MASA_NAMES[ds.purnimanta_idx];
         if idx == 14 || primary_masa.is_empty() {
-            primary_masa = if is_lunar_view {
-                if month_is_adhik {
-                    format!("Adhik {}", CALENDAR_MASA_NAMES[primary_masa_idx])
+            if !is_lunar_view {
+                // Gregorian view: derive the reported masa index from the
+                // representative day so primary_masa_index and masa_id
+                // agree with primary_masa.
+                primary_masa_idx = if is_purnimanta {
+                    ds.purnimanta_idx
                 } else {
-                    CALENDAR_MASA_NAMES[primary_masa_idx].to_string()
-                }
-            } else if is_purnimanta {
-                m_purnimanta.to_string()
+                    ds.amanta_idx
+                };
+                month_is_adhik = ds.is_adhik;
+                month_is_nija = ds.is_nija;
+            }
+            primary_masa = if month_is_adhik {
+                format!("Adhik {}", CALENDAR_MASA_NAMES[primary_masa_idx])
             } else {
-                m_amanta.to_string()
+                CALENDAR_MASA_NAMES[primary_masa_idx].to_string()
             };
             primary_vikram = vikram_samvat;
             primary_shaka = shaka_samvat;
@@ -3343,11 +3676,18 @@ pub fn calendar_month<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Va
             "ayana": ayana,
             "vikram_samvat": vikram_samvat,
             "shaka_samvat": shaka_samvat,
-            "sunrise": fmt_local_hm(ds.sunrise_jd, tz),
-            "sunset": fmt_local_hm(ds.sunset_jd, tz),
-            "rahu_kaal": format!("{} - {}", fmt_local_hm(kaala.rahu_kaalam.0, tz), fmt_local_hm(kaala.rahu_kaalam.1, tz)),
-            "abhijit_muhurat": format!("{} - {}", fmt_local_hm(abhijit.0, tz), fmt_local_hm(abhijit.1, tz)),
+            "sunrise": if b.sunrise_jd_ut.is_finite() { json!(fmt_local_hm(ds.sunrise_jd, tz)) } else { Value::Null },
+            "sunset": if b.sunset_jd_ut.is_finite() { json!(fmt_local_hm(ds.sunset_jd, tz)) } else { Value::Null },
+            "sunrise_error": b.sunrise_error,
+            "sunset_error": b.sunset_error,
+            "rahu_kaal": if b.sunrise_jd_ut.is_finite() && b.sunset_jd_ut.is_finite() {
+                json!(format!("{} - {}", fmt_local_hm(kaala.rahu_kaalam.0, tz), fmt_local_hm(kaala.rahu_kaalam.1, tz)))
+            } else { Value::Null },
+            "abhijit_muhurat": if b.sunrise_jd_ut.is_finite() && b.sunset_jd_ut.is_finite() {
+                json!(format!("{} - {}", fmt_local_hm(abhijit.0, tz), fmt_local_hm(abhijit.1, tz)))
+            } else { Value::Null },
             "vrats": vrats,
+            "festivals_error": festivals_error,
             "is_ekadashi": is_ekadashi,
             "is_pradosh": is_pradosh,
             "is_purnima": is_purnima,
@@ -3533,7 +3873,25 @@ pub fn yogas_block<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value
     let positions: Vec<jyotish_yogas::ChartPosition> = (0..9)
         .map(|p| jyotish_yogas::ChartPosition::from_longitude(p as u8, core.longitudes[p]))
         .collect();
+    // Compute Maandi so the classical catalogue's yuddha_marana Maandi
+    // branch is included (BUG-12).
+    let maandi_lon = {
+        let ctx = jyotish_sphuta::BirthCtx::new(
+            birth.jd_ut,
+            birth.tz,
+            birth.lat,
+            birth.lon,
+            core.lagna_long,
+        );
+        jyotish_yogas::maandi_longitude(eph, &ctx)
+            .or_else(|| jyotish_sphuta::maandi_longitude_exact(eph, &ctx).ok())
+    };
     let info = jyotish_yogas::yoga_info(&positions, core.lagna_sign());
+    let catalogue = jyotish_yogas::detect_classical_yogas_catalogue_with_maandi(
+        &positions,
+        core.lagna_sign(),
+        maandi_lon,
+    );
     let ava_saha = match &info.ava_saha {
         Some(a) => json!({
             "yogi": sphuta_point_json(&a.yogi),
@@ -3543,8 +3901,7 @@ pub fn yogas_block<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value
         }),
         None => Value::Null,
     };
-    let classical: Vec<Value> = info
-        .yogas
+    let classical: Vec<Value> = catalogue
         .iter()
         .map(|y| json!({"name": y.name, "planets": y.planets}))
         .collect();
@@ -4480,8 +4837,8 @@ mod tests {
             "Savana first MD span {span} != 6480 days"
         );
 
-        // Default and explicit MeanSidereal365.256364 produce the same
-        // output (Traditional/Classical fixed sidereal year).
+        // Default and explicit Sidereal365.256363004 produce the same
+        // output (true-sidereal year).
         let mut default_req = delhi_req();
         default_req["profile"]
             .as_object_mut()
@@ -4489,7 +4846,7 @@ mod tests {
             .remove("dasha_year");
         let default_out = dasha_periods(&eph, &default_req).expect("default dasha");
         let mut explicit_req = default_req.clone();
-        explicit_req["profile"]["dasha_year"] = json!("MeanSidereal365.256364");
+        explicit_req["profile"]["dasha_year"] = json!("Sidereal365.256363004");
         let explicit_out = dasha_periods(&eph, &explicit_req).expect("explicit dasha");
         assert_eq!(default_out, explicit_out);
         let default_start = iso_tuple_local(default_out["periods"][0]["start"].as_str().unwrap());
@@ -4584,7 +4941,7 @@ mod tests {
         let default_dasha = parse_profile(None).unwrap();
         assert_eq!(
             default_dasha.dasha_year_mode().unwrap(),
-            DashaYearMode::MeanSidereal
+            DashaYearMode::Sidereal
         );
         // True nodes are wired (jyotish-ephem NodeMode), not a 501.
         let true_nodes = parse_profile(Some(&json!({"node_type": "True"}))).unwrap();
@@ -5162,7 +5519,7 @@ mod tests {
         req["system"] = json!("Narayana");
         req["level"] = json!(1);
         let out = dasha_periods(&StubEphemeris, &req).expect("narayana dasha");
-        assert_eq!(out["system"], "Narayana");
+        assert_eq!(out["system"], "narayana");
         let periods = out["periods"].as_array().unwrap();
         assert!(!periods.is_empty());
         // Stub-consistent expectation recorded from the fixed Delhi stub.
@@ -5346,4 +5703,307 @@ mod tests {
     // Observed from the fixed Delhi stub (lagna Pi seeds Narayana):
     // first mahadasha lord sign code "Pi".
     const FIRST_NARAYANA_LORD_STUB: &str = "Pi";
+
+    #[test]
+    fn dasha_default_level_is_3_and_depth_over_3_is_422() {
+        // BUG-16 / BUG-3: omitted level defaults to hosted depth 3.
+        let mut req = delhi_req();
+        req["system"] = json!("Vimshottari");
+        req.as_object_mut().unwrap().remove("level");
+        let out = dasha_periods(&MovingSunStub, &req).expect("default dasha");
+        assert_eq!(out["depth"], 3);
+        let periods = out["periods"].as_array().unwrap();
+        let antar = periods[0]["antardashas"].as_array().unwrap();
+        assert!(
+            antar[0]["pratyantardashas"]
+                .as_array()
+                .is_some_and(|a| !a.is_empty()),
+            "level 3 must include pratyantardashas"
+        );
+
+        // Pivoted responses only represent three levels: depth 4..6 is a
+        // 422 instead of computing millions of discarded rows.
+        for depth in [4u64, 6] {
+            let mut req = delhi_req();
+            req["system"] = json!("Chara");
+            req["level"] = json!(1);
+            req["depth"] = json!(depth);
+            let err = dasha_periods(&StubEphemeris, &req).unwrap_err();
+            assert_eq!(
+                err.status_code(),
+                axum::http::StatusCode::UNPROCESSABLE_ENTITY,
+                "dasha depth {depth}"
+            );
+            assert!(err.detail().contains("between 1 and 3"));
+        }
+        let mut annual = delhi_req();
+        annual["system"] = json!("Mudda");
+        annual["years_completed"] = json!(1);
+        annual["depth"] = json!(4);
+        let err = annual_dasha(&StubEphemeris, &annual).unwrap_err();
+        assert_eq!(err.status_code(), axum::http::StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(err.detail().contains("between 1 and 3"));
+    }
+
+    #[test]
+    fn kaala_api_uses_birth_place_not_equinox_fallback() {
+        // BUG-1: /chart/dasha must pass (lat, lon) to the place-aware
+        // graha dispatcher. Ujjain 1990-01-01 12:34 gives a first Kaala
+        // mahadasha of ~1.36 y with real sunrise/sunset; the old equinox
+        // fallback gave ~1.52 y.
+        let eph = jyotish_ephem::SwissEphemeris::new(jyotish_ephem::AyanamsaMode::Lahiri);
+        let req = json!({
+            "birth_data": {
+                "date": "01/01/1990", "time": "12:34", "city": "Ujjain",
+                "lat": 23.1793, "lon": 75.7849, "timezone_offset_hours": 5.5
+            },
+            "profile": {
+                "ayanamsa": "Lahiri", "node_type": "Mean",
+                "house_system": "WholeSign",
+                "dasha_year": "Sidereal365.256363004",
+                "dasha_start": "pre_birth"
+            },
+            "system": "Kaala",
+            "level": 1
+        });
+        let out = dasha_periods(&eph, &req).expect("kaala api");
+        assert_eq!(out["system"], "kaala");
+        assert!(
+            out["engine_balance_raw"].is_number(),
+            "kaala balance raw must be a JSON number: {}",
+            out["engine_balance_raw"]
+        );
+        let first = &out["periods"][0];
+        let start = iso_tuple_local(first["start"].as_str().unwrap());
+        let end = iso_tuple_local(first["end"].as_str().unwrap());
+        let span_years =
+            (tuple_to_jd_local(end) - tuple_to_jd_local(start)) / 365.256363004;
+        assert!(
+            (1.30..1.42).contains(&span_years),
+            "Ujjain Kaala first MD span {span_years:.4} y (expected ~1.36, old fallback ~1.52)"
+        );
+
+        // tithi_ashtottari also runs through the place-aware path.
+        let mut tithi_req = req.clone();
+        tithi_req["system"] = json!("TithiAshtottari");
+        let tithi = dasha_periods(&eph, &tithi_req).expect("tithi ashtottari");
+        assert_eq!(tithi["system"], "tithi_ashtottari");
+    }
+
+    #[test]
+    fn panchanga_karana_raw_window_and_bug30_lunar_month_dates() {
+        // Ordinary Delhi sample: karana_raw is hosted's [index, start_h,
+        // end_h] with continuous local clock hours and agrees with the
+        // Python oracle (~8.906, ~20.511 hours for noon 1990-01-01).
+        let req = json!({
+            "date": "01/01/1990", "time": "12:34",
+            "lat": 28.6139, "lon": 77.209, "timezone_offset_hours": 5.5
+        });
+        let out = panchanga_at(&LinearDelhiStub, &req).expect("panchanga");
+        let kr = out["karana_raw"].as_array().expect("karana_raw array");
+        assert_eq!(kr.len(), 3, "karana_raw shape: {kr:?}");
+        assert_eq!(kr[0], out["karana"]["index"]);
+        let kh_start = kr[1].as_f64().unwrap();
+        let kh_end = kr[2].as_f64().unwrap();
+        assert!(kh_end > kh_start, "karana window {kh_start}..{kh_end}");
+        assert!(
+            (kh_start - 8.9).abs() < 0.5 && (kh_end - 20.5).abs() < 0.5,
+            "karana hours {kh_start}..{kh_end} (oracle ~8.906..20.511)"
+        );
+
+        // BUG-30: dates that previously failed with "no new moon within
+        // +/-2 days" now return the real lunar month, not the sentinel.
+        let eph = jyotish_ephem::SwissEphemeris::new(jyotish_ephem::AyanamsaMode::Lahiri);
+        for (date, time) in [("11/01/1990", "12:00"), ("01/01/2000", "18:30")] {
+            let req = json!({
+                "date": date, "time": time,
+                "lat": 28.6139, "lon": 77.209, "timezone_offset_hours": 5.5
+            });
+            let out = panchanga_at(&eph, &req).expect("panchanga bug30 date");
+            assert!(
+                out.get("lunar_month_error").is_none(),
+                "{date}: lunar_month_error={:?}",
+                out.get("lunar_month_error")
+            );
+            assert!(out["lunar_month"].is_object(), "{date}: {}", out["lunar_month"]);
+        }
+    }
+
+    #[test]
+    fn panchanga_polar_reports_explicit_errors_not_midnight() {
+        let eph = jyotish_ephem::SwissEphemeris::new(jyotish_ephem::AyanamsaMode::Lahiri);
+        let req = json!({
+            "date": "01/06/1970", "time": "12:00",
+            "lat": 78.2, "lon": 15.6, "timezone_offset_hours": 1.0
+        });
+        let out = panchanga_at(&eph, &req).expect("polar partial report");
+        assert!(out["sunrise"].is_null(), "sunrise: {}", out["sunrise"]);
+        assert!(out["sunset"].is_null(), "sunset: {}", out["sunset"]);
+        assert!(out["sunrise_error"].as_str().is_some());
+        assert!(out["sunset_error"].as_str().is_some());
+        assert!(out["moonrise"].is_null());
+        assert!(out["moonrise_error"].as_str().is_some());
+        assert!(out["moonset"].is_null());
+        assert!(out["moonset_error"].as_str().is_some());
+        assert!(out["abhijit_muhurta"].is_null());
+        assert!(out["abhijit_error"].as_str().is_some());
+        assert_eq!(out["kaala_windows"]["rahu_kaalam"], json!([null, null]));
+        assert!(out["kaala_windows_error"].as_str().is_some());
+        assert!(out["vedic_time"].is_null());
+        assert!(out["vedic_time_error"].as_str().is_some());
+        assert!(out.get("lunar_month_error").is_some());
+        assert!(out["lunar_month"].is_null());
+        // No fake "00:00:00" event strings anywhere for absent limbs.
+        assert_ne!(out["sunrise"], json!("00:00:00"));
+        assert_ne!(out["sunset"], json!("00:00:00"));
+    }
+
+    #[test]
+    fn clamp_dasha_keeps_zero_duration_at_birth() {
+        let birth = (1990i64, 1i64, 1i64, 12.566_f64);
+        let before = (1989i64, 12i64, 1i64, 0.0);
+        let node = |lord: &str, start, end| jyotish_dashas::DashaNode {
+            lord: lord.to_string(),
+            start,
+            end: Some(end),
+            duration_years: Some(0.0),
+            antardashas: Vec::new(),
+            pratyantardashas: Vec::new(),
+        };
+        let kept = clamp_dasha_nodes_to_birth(
+            vec![
+                node("pre", before, (1989, 12, 15, 0.0)),
+                // zero-duration node exactly at birth (BUG-55)
+                node("zero", birth, birth),
+                node("post", birth, (1991, 1, 1, 0.0)),
+            ],
+            birth,
+        );
+        let lords: Vec<&str> = kept.iter().map(|n| n.lord.as_str()).collect();
+        assert_eq!(lords, vec!["zero", "post"]);
+        assert_eq!(kept[0].start, birth);
+        assert_eq!(kept[0].end, Some(birth));
+    }
+
+    #[test]
+    fn profile_dasha_start_validated_for_annual_and_sudarsana() {
+        for system in ["Mudda", "Sudarsana"] {
+            let mut req = delhi_req();
+            req["system"] = json!(system);
+            req["profile"]["dasha_start"] = json!("bogus");
+            let err = dasha_periods(&LinearDelhiStub, &req).unwrap_err();
+            assert_eq!(
+                err.status_code(),
+                axum::http::StatusCode::UNPROCESSABLE_ENTITY,
+                "{system}"
+            );
+            assert!(err.detail().contains("dasha_start"), "{system}: {}", err.detail());
+        }
+    }
+
+    #[test]
+    fn annual_years_completed_minimum_is_one() {
+        let mut req = delhi_req();
+        req["system"] = json!("Mudda");
+        req["years_completed"] = json!(0);
+        let err = annual_dasha(&LinearDelhiStub, &req).unwrap_err();
+        assert_eq!(err.status_code(), axum::http::StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(err.detail().contains("years_completed"));
+
+        let mut req = delhi_req();
+        req["system"] = json!("Mudda");
+        req["years_completed"] = json!(0);
+        let err = dasha_periods(&LinearDelhiStub, &req).unwrap_err();
+        assert_eq!(err.status_code(), axum::http::StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(err.detail().contains("years_completed"));
+    }
+
+    #[test]
+    fn balance_repr_and_paryaaya_dhasa_type_match_hosted_shape() {
+        // BUG-54: tuple -> JSON array, int enum -> JSON number.
+        assert_eq!(balance_repr_json(Some("(17, 10, 5)".into())), json!([17, 10, 5]));
+        assert_eq!(balance_repr_json(Some("1".into())), json!(1));
+        assert_eq!(balance_repr_json(None), Value::Null);
+
+        let mut req = delhi_req();
+        req["system"] = json!("Paryaaya");
+        req["level"] = json!(1);
+        let out = dasha_periods(&LinearDelhiStub, &req).expect("paryaaya");
+        assert_eq!(out["system"], "paryaaya");
+        let bal = out["engine_balance_raw"].as_i64().expect("paryaaya dhasa_type number");
+        assert!((1..=3).contains(&bal), "dhasa_type {bal}");
+    }
+
+    #[test]
+    fn tz_from_null_primary_falls_back_to_timezone_alias() {
+        // BUG-29: {"timezone_offset_hours": null, "timezone": 5.5} accepted.
+        let req = json!({
+            "date": "01/01/1990", "time": "12:34",
+            "lat": 28.6139, "lon": 77.209,
+            "timezone_offset_hours": null, "timezone": 5.5
+        });
+        assert!(panchanga_at(&LinearDelhiStub, &req).is_ok());
+    }
+
+    #[test]
+    fn interpret_handler_validates_varga_house_and_fixes_mula_dosha() {
+        let err = interpret_handler(&json!({"varga": "D9", "house": 257})).unwrap_err();
+        assert_eq!(err.status_code(), axum::http::StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(err.detail().contains("house"));
+
+        // BUG-26: Amaranantha Dhana Yoga is not an affliction.
+        let yoga = interpret_handler(&json!({
+            "yoga": "amaranantha_dhana_yoga",
+            "planets": ["Venus"]
+        }))
+        .unwrap();
+        let cat = yoga["interpretation"]["category"].as_str().unwrap();
+        assert_ne!(cat, "Arishta / Affliction", "yoga: {yoga}");
+
+        // BUG-26: Mula selects the Mool Nakshatra passage.
+        let dosha = interpret_handler(&json!({
+            "dosha": "ganda_moola", "present": true, "moon_nakshatra": "Mula"
+        }))
+        .unwrap();
+        let text = dosha["explanation"].as_str().unwrap_or("");
+        assert!(
+            text.contains("Mool Nakshatra"),
+            "Mula passage not selected: {text}"
+        );
+    }
+
+    #[test]
+    fn calendar_primary_masa_index_and_masa_id_are_consistent() {
+        let req = json!({
+            "year": 2026, "month": 12,
+            "lat": 28.6139, "lon": 77.209, "timezone": 5.5,
+            "tradition": "gujarat", "view_mode": "gregorian"
+        });
+        let out = calendar_month(&LinearDelhiStub, &req).expect("calendar gregorian");
+        let idx = out["primary_masa_index"].as_u64().unwrap() as usize;
+        let primary = out["primary_masa"].as_str().unwrap();
+        let base = primary.strip_prefix("Adhik ").unwrap_or(primary);
+        assert_eq!(base, CALENDAR_MASA_NAMES[idx], "primary_masa/idx: {out}");
+        let masa_id = out["masa_id"].as_str().unwrap();
+        assert!(
+            masa_id.contains(&CALENDAR_MASA_NAMES[idx].to_lowercase()),
+            "masa_id {masa_id} must contain primary masa name"
+        );
+        assert_eq!(out["is_adhika"].as_bool().unwrap(), primary.starts_with("Adhik "));
+        let masas = out["available_masas"].as_array().unwrap();
+        let names: Vec<&str> = masas
+            .iter()
+            .filter_map(|m| m["name"].as_str())
+            .collect();
+        assert!(
+            names.contains(&"Pausha"),
+            "available_masas must include Pausha overlapping January: {names:?}"
+        );
+        // Every available masa carries a consistent masa_id.
+        for m in masas {
+            let name = m["name"].as_str().unwrap().to_lowercase();
+            let mtype = m["masa_type"].as_str().unwrap();
+            assert_eq!(m["masa_id"], json!(format!("2026_{name}_{mtype}")));
+        }
+    }
 }

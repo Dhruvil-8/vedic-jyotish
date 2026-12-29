@@ -694,22 +694,35 @@ fn in_mahalaya_paksha<E: Ephemeris>(
     if sun_sign_at_jd != 4 && sun_sign_at_jd != 5 {
         return false;
     }
+    // Sample tithi from direct Sun/Moon longitudes and the Tamil month
+    // from the sunset Sun sign (falling back to the instant Sun sign when
+    // no sunset exists), avoiding repeated full panchanga reports.
     let sample = |offset: f64| -> Option<(u32, u32)> {
         let jd = jd_ut + offset;
-        let b = jyotish_panchanga::panchanga_at(eph, jd, lat_deg, lon_deg, tz_hours).ok()?;
-        let (sun, _) = jyotish_panchanga::sun_moon_longitudes(eph, jd).ok()?;
-        Some((b.tithi_index, tamil_month_at(eph, &b, sun)))
+        let (sun, moon) = jyotish_panchanga::sun_moon_longitudes(eph, jd).ok()?;
+        let tithi = jyotish_panchanga::tithi_index(sun, moon);
+        let sun_lon_month = match jyotish_panchanga::sunset_jd_ut(
+            eph, jd, lat_deg, lon_deg, tz_hours,
+        ) {
+            Ok(sunset) => jyotish_panchanga::sun_moon_longitudes(eph, sunset)
+                .map(|(s, _)| s)
+                .unwrap_or(sun),
+            Err(_) => sun,
+        };
+        let tamil_month = ((sun_lon_month.rem_euclid(360.0) / 30.0).floor() as u32 % 12) + 1;
+        Some((tithi, tamil_month))
     };
-    for o in 0..=(MAHALAYA_PAKSHA_DAYS - 1) {
-        let Some((tithi_o, tamil_o)) = sample(o as f64) else {
+    let mut samples: Vec<Option<(u32, u32)>> = Vec::with_capacity(MAHALAYA_PAKSHA_DAYS);
+    for o in 0..MAHALAYA_PAKSHA_DAYS {
+        let s = sample(o as f64);
+        samples.push(s);
+        let Some((tithi_o, tamil_o)) = s else {
             continue;
         };
         if tithi_o == AMAVASYA_TITHIS[0] && tamil_o == PURATTASI_TAMIL_MONTH {
-            for k in 1..o {
-                if let Some((t, _)) = sample(k as f64) {
-                    if t == POURNAMI_TITHIS[0] {
-                        return false;
-                    }
+            for cand in samples.iter().take(o).skip(1).flatten() {
+                if cand.0 == POURNAMI_TITHIS[0] {
+                    return false;
                 }
             }
             return true;
@@ -1445,10 +1458,29 @@ fn solar_month_date_rs<E: Ephemeris>(
     ))
 }
 
+/// Polar/no-sunrise fallback for [`solar_month_date_rs`]: sidereal solar
+/// month from the Sun's sign at `anchor_ut`, and day number counted from
+/// the local calendar date of the most recent sign entry.
+fn solar_month_date_anchor_fallback<E: Ephemeris>(
+    eph: &E,
+    tz_hours: f64,
+    anchor_ut: f64,
+) -> Result<(u32, u32), String> {
+    let (sun, _) = jyotish_panchanga::sun_moon_longitudes(eph, anchor_ut)?;
+    let solar_month0 = ((sun.rem_euclid(360.0) / 30.0).floor() as u32) % 12;
+    let (_, entry_jd) = jyotish_panchanga::previous_sun_sign_entry_jd_ut(eph, anchor_ut)?;
+    let anchor_local_day = (anchor_ut + tz_hours / 24.0 + 0.5).floor();
+    let entry_local_day = (entry_jd + tz_hours / 24.0 + 0.5).floor();
+    let day = (anchor_local_day - entry_local_day + 1.0).max(1.0) as u32;
+    Ok((solar_month0, day))
+}
+
 /// Build the [`FestivalContext`] at `jd_ut` (see module docs for the
 /// sunrise-anchored lunar/solar adaptations). Errors propagate from
-/// the panchanga basics; the lunar-month lookup degrades to the
-/// instant anchor when there is no sunrise that date.
+/// the panchanga basics and ephemeris failures; when no sunrise exists
+/// on the local date (polar day/night), the lunar month uses the
+/// instant as its phase anchor and the solar month/day uses the
+/// instant-anchor sidereal fallback instead of failing.
 fn festival_context<E: Ephemeris>(
     eph: &E,
     jd_ut: f64,
@@ -1492,12 +1524,14 @@ fn festival_context<E: Ephemeris>(
     } else {
         jd_ut
     };
-    let anchor_tithi = if (anchor_ut - jd_ut).abs() < 1e-12 {
-        basics.tithi_index
+    let anchor_tithi = if basics.sunrise_jd_ut.is_finite() {
+        let (sun, moon) = jyotish_panchanga::sun_moon_longitudes(eph, anchor_ut)?;
+        jyotish_panchanga::tithi_index(sun, moon)
     } else {
-        jyotish_panchanga::panchanga_at(eph, anchor_ut, lat_deg, lon_deg, tz_hours)?.tithi_index
+        basics.tithi_index
     };
-    let lm = jyotish_panchanga::lunar_month_at(eph, anchor_ut, lat_deg, lon_deg, tz_hours)?;
+    let lm =
+        jyotish_panchanga::lunar_month_from_anchor(eph, anchor_ut, lat_deg, lon_deg, tz_hours)?;
     // drik.lunar_month index (Phalguna = 0) -> lunar_month_date month
     // (1..=12): derived in module docs (0 -> 12, else identity).
     let amanta_month = match lm.index {
@@ -1535,7 +1569,13 @@ fn festival_context<E: Ephemeris>(
     };
 
     let (solar_month0, solar_day) =
-        solar_month_date_rs(eph, tz_hours, lat_deg, lon_deg, anchor_ut)?;
+        match solar_month_date_rs(eph, tz_hours, lat_deg, lon_deg, anchor_ut) {
+            Ok(v) => v,
+            Err(_) if !basics.sunrise_jd_ut.is_finite() => {
+                solar_month_date_anchor_fallback(eph, tz_hours, anchor_ut)?
+            }
+            Err(e) => return Err(e),
+        };
     let solar = FestivalCalendarDate {
         month: solar_month0 + 1,
         day: solar_day,
@@ -2564,6 +2604,49 @@ mod tests {
             vrathas_for_date_with_festivals(&eph, jd_ut, 5.5, 28.6139, 77.209).unwrap();
         assert!(fest.contains(&"English New Year".to_string()));
         let _ = obs;
+    }
+
+    #[test]
+    fn polar_festivals_degrade_without_sunrise() {
+        // BUG-48: at lat 80 in late December there is no sunrise, but
+        // festivals_for_date promises a lunar-month instant-anchor
+        // fallback rather than propagating the sunrise error. Christmas
+        // is a Gregorian-date row, so it must still be found.
+        let eph = delhi_linear();
+        let jd_ut = DELHI_JD0 - 7.0; // 1989-12-25 12:34 IST
+        assert!(
+            jyotish_panchanga::sunrise_jd_ut(&eph, jd_ut, 80.0, 77.209, 5.5).is_err(),
+            "test date must be a polar no-sunrise date"
+        );
+        let lm = jyotish_panchanga::lunar_month_from_anchor(
+            &eph, jd_ut, 80.0, 77.209, 5.5,
+        )
+        .unwrap();
+        assert!(lm.index <= 11, "unexpected lunar month {lm:?}");
+        let ctx = festival_context(&eph, jd_ut, 5.5, 80.0, 77.209).unwrap();
+        assert_eq!(ctx.gregorian.month, 12);
+        assert_eq!(ctx.gregorian.day, 25);
+        assert!((1..=12).contains(&ctx.lunar_amanta.month));
+        assert!((1..=12).contains(&ctx.solar.month));
+        assert!(ctx.solar.day >= 1);
+        let names = festivals_for_date(&eph, jd_ut, 5.5, 80.0, 77.209).unwrap();
+        assert!(
+            names.contains(&"Christmas".to_string()),
+            "polar festivals_for_date missing Christmas: {names:?}"
+        );
+        let between = festivals_between_dates(
+            &eph,
+            (1989, 12, 24),
+            (1989, 12, 26),
+            5.5,
+            80.0,
+            77.209,
+        )
+        .unwrap();
+        assert!(between
+            .iter()
+            .any(|(date, names)| *date == (1989, 12, 25)
+                && names.contains(&"Christmas".to_string())));
     }
 
     /// Real-ephemeris CSV festival comparison (opt-in): Delhi

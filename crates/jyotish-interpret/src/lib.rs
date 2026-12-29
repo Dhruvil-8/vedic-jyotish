@@ -1629,6 +1629,12 @@ fn is_affliction_yoga(key: &str) -> bool {
     if direct {
         return true;
     }
+    // `amaranantha_dhana_yoga` ("wealth until death") contains the
+    // letters "marana" inside "amaranantha"; it is a Dhana/wealth yoga,
+    // not an affliction. Exclude that stem before substring matching.
+    if base.starts_with("amaranantha") {
+        return false;
+    }
     [
         "saapa",
         "sapa",
@@ -2192,7 +2198,16 @@ fn classical_dosha_text(key: &str, present: bool, ctx: &DoshaContext) -> Option<
                 for i in 1..arr.len().saturating_sub(1) {
                     if let Some(msg) = at(i) {
                         let lower = msg.to_ascii_lowercase();
-                        if lower.contains(&target) || (target == "revati" && lower.contains("rewati")) {
+                        let matched = if matches!(target.as_str(), "mula" | "moola" | "mool") {
+                            // The Mula entry starts "If Moon is in Sagittarius
+                            // ... Mool Nakshatra"; do not match the summary's
+                            // "Gandmool Nakshatra" text in other entries.
+                            lower.contains(" mool nakshatra") || lower.contains(" mula nakshatra")
+                        } else {
+                            lower.contains(&target)
+                                || (target == "revati" && lower.contains("rewati"))
+                        };
+                        if matched {
                             return Some(msg);
                         }
                     }

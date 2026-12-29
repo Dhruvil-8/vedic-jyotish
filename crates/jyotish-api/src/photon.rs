@@ -95,7 +95,10 @@ pub fn search_with_base(base: &str, q: &str, limit: usize) -> Result<Vec<Value>,
         return Ok(Vec::new());
     }
     let limit = limit.clamp(1, 10);
-    let key = query.to_lowercase();
+    // Key includes limit: the upstream request itself is limit-bounded,
+    // so caching a limit=1 response under a limit-independent key would
+    // poison later limit=10 queries for the whole TTL.
+    let key = format!("{}|{}", query.to_lowercase(), limit);
     if let Ok(c) = cache().lock() {
         if let Some((at, values)) = c.get(&key) {
             if at.elapsed() < CACHE_TTL {
@@ -198,14 +201,23 @@ pub fn normalize_feature(feature: &Value) -> Option<Value> {
 }
 
 /// UTC offset in hours for the coordinates at a 2024-06-01 reference
-/// date, or `None` when no timezone covers the point.
+/// date, or `None` when no timezone covers the point. Kept for the
+/// search_city response; birth-dependent lookups should use
+/// [`timezone_offset_hours_for_date`].
 pub fn timezone_offset_hours(lon: f64, lat: f64) -> Option<f64> {
+    timezone_offset_hours_for_date(lon, lat, 2024, 6, 1)
+}
+
+/// UTC offset in hours for the coordinates on a specific civil date
+/// (evaluated at local noon so DST transitions are unambiguous), or
+/// `None` when no timezone covers the point.
+pub fn timezone_offset_hours_for_date(lon: f64, lat: f64, year: i32, month: u32, day: u32) -> Option<f64> {
     let zone = finder().get_tz_name(lon, lat);
     if zone.is_empty() {
         return None;
     }
     let tz = chrono_tz::Tz::from_str(zone).ok()?;
-    let reference = chrono::NaiveDate::from_ymd_opt(2024, 6, 1)?.and_hms_opt(0, 0, 0)?;
+    let reference = chrono::NaiveDate::from_ymd_opt(year, month, day)?.and_hms_opt(12, 0, 0)?;
     use chrono::{Offset, TimeZone};
     let seconds = tz
         .offset_from_utc_datetime(&reference)

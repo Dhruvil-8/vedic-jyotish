@@ -26,8 +26,10 @@
 //!   automatic catalogue mode and documented in `classical.rs`;
 //!   their pure cores are exposed as explicit-input variants
 //!   (`*_with_maandi`, `*_with_gulika`, `*_with_inputs`) plus
-//!   [`maandi_sign`]/[`gulika_sign`] helpers over a sphuta
-//!   `BirthCtx`.
+//!   [`maandi_longitude`]/[`maandi_sign`]/[`gulika_sign`] helpers
+//!   over a sphuta `BirthCtx`. `yuddha_marana_yoga`'s Maandi branch
+//!   is evaluated when a Maandi longitude is passed to the
+//!   `*_with_maandi` catalogue entry points / explicit variant.
 //!
 //! Navamsa views are computed from rasi positions with the
 //! traditional Parasara rule (the engine default,
@@ -52,6 +54,15 @@ pub(crate) struct XCtx {
     pub catalogue: bool,
     pub jd_ben: Vec<u8>,
     pub jd_mal: Vec<u8>,
+    /// D9 (navamsa) benefics/malefics (`charts.benefics_and_malefics`
+    /// with `divisional_chart_factor=9`; the tithi is still D1).
+    #[allow(dead_code)]
+    pub d9_ben: Vec<u8>,
+    pub d9_mal: Vec<u8>,
+    /// Optional Maandi D1 (sign, degree-in-sign), derived from a
+    /// supplied D1 Maandi longitude. `None` when the caller did not
+    /// supply Maandi (automatic positions-only detectors).
+    pub maandi: Option<(usize, f64)>,
 }
 
 impl XCtx {
@@ -66,6 +77,7 @@ impl XCtx {
         let view = View::from_chart(&chart, lagna);
         let nav = navamsa_view(&view, lagna, chart.lagna_degree);
         let (jd_ben, jd_mal) = benefics_and_malefics(&view, tithi);
+        let (d9_ben, d9_mal) = benefics_and_malefics(&nav, tithi);
         XCtx {
             view,
             nav,
@@ -75,7 +87,19 @@ impl XCtx {
             catalogue,
             jd_ben,
             jd_mal,
+            d9_ben,
+            d9_mal,
+            maandi: None,
         }
+    }
+
+    /// Attach an optional D1 Maandi longitude (0..360) to the
+    /// context, converting it with Python `drik.dasavarga_from_long`
+    /// D1 convention (sign + degree-in-sign with the one-arcsecond
+    /// end-of-sign carry).
+    pub fn with_maandi(mut self, maandi_longitude_deg: Option<f64>) -> Self {
+        self.maandi = maandi_longitude_deg.and_then(maandi_sign_degree);
+        self
     }
 
     pub fn s(&self, planet: u8) -> Option<usize> {
@@ -97,6 +121,18 @@ impl XCtx {
         } else {
             NATURAL_MALEFICS.to_vec()
         }
+    }
+    /// D9 (navamsa) benefics: `charts.benefics_and_malefics` with
+    /// `divisional_chart_factor=9`. Kept separate from [`Self::ben`]
+    /// so D1-based checkers keep their D1 sets.
+    #[allow(dead_code)]
+    pub fn ben_d9(&self) -> &[u8] {
+        &self.d9_ben
+    }
+    /// D9 (navamsa) malefics: `charts.benefics_and_malefics` with
+    /// `divisional_chart_factor=9`.
+    pub fn mal_d9(&self) -> &[u8] {
+        &self.d9_mal
     }
     pub fn owner(&self, sign: usize) -> Option<u8> {
         owner_pp(&self.view, sign)
@@ -1016,6 +1052,22 @@ pub fn garuda_yoga_with_inputs(
 // a sphuta BirthCtx via jyotish-sphuta's upagrahas (Maandi is
 // Approx-grade there; see jyotish-sphuta docs).
 
+/// D1 Maandi longitude from a sphuta birth context. Mirrors the
+/// Python jd wrappers' `get_chart_element_longitude('Md')` input.
+/// Provenance: `jyotish_sphuta::upagrahas` Maandi entry (internal
+/// route, `GulikaSource::Approx`). Returns `None` when Maandi cannot
+/// be computed for the context. Callers wanting the exact Swiss tier
+/// can pass `jyotish_sphuta::maandi_longitude_exact` to the
+/// `*_with_maandi` catalogue functions instead.
+pub fn maandi_longitude<E: jyotish_ephem::Ephemeris>(
+    eph: &E,
+    ctx: &jyotish_sphuta::BirthCtx,
+) -> Option<f64> {
+    let ups = jyotish_sphuta::upagrahas(eph, ctx).ok()?;
+    let v = ups.iter().find(|u| u.name == "Maandi")?;
+    Some(v.longitude_deg.rem_euclid(360.0))
+}
+
 /// Sign of the Maandi (upagraha) longitude from a sphuta birth
 /// context. Mirrors the Python jd wrappers' `maandi_house`
 /// (`get_chart_element_longitude('Md')` -> sign). Provenance:
@@ -1026,9 +1078,28 @@ pub fn maandi_sign<E: jyotish_ephem::Ephemeris>(
     eph: &E,
     ctx: &jyotish_sphuta::BirthCtx,
 ) -> Option<usize> {
-    let ups = jyotish_sphuta::upagrahas(eph, ctx).ok()?;
-    let v = ups.iter().find(|u| u.name == "Maandi")?;
-    Some(((v.longitude_deg.rem_euclid(360.0) / 30.0).floor() as usize) % 12)
+    maandi_longitude(eph, ctx).map(|lon| ((lon / 30.0).floor() as usize) % 12)
+}
+
+/// Python `drik.dasavarga_from_long(longitude)` for D1
+/// (`divisional_chart_factor=1`): returns `(sign, degree_in_sign)`,
+/// including the one-arcsecond end-of-sign carry.
+pub(crate) fn maandi_sign_degree(longitude_deg: f64) -> Option<(usize, f64)> {
+    if !longitude_deg.is_finite() {
+        return None;
+    }
+    const ONE_ARC_SECOND: f64 = 1.0 / 3600.0;
+    let lon = longitude_deg.rem_euclid(360.0);
+    // dasavarga_from_long(..., 1): one_sign = 360, constellation =
+    // int((lon / 360 % 1) * 12), long_in_raasi = (lon - sign*30) % 30.
+    let fraction_left = (lon / 360.0) % 1.0;
+    let mut constellation = (fraction_left * 12.0).floor() as usize;
+    let mut long_in_raasi = (lon - constellation as f64 * 30.0) % 30.0;
+    if (long_in_raasi + ONE_ARC_SECOND) as i64 == 30 {
+        long_in_raasi = 0.0;
+        constellation = (constellation + 1) % 12;
+    }
+    Some((constellation % 12, long_in_raasi))
 }
 
 /// Sign of the Gulika (upagraha) longitude from a sphuta birth
@@ -1241,6 +1312,22 @@ pub fn dhurmarana_yoga_with_maandi(
         return false;
     }
     ctx.s(SATURN) == Some(moon) || ctx.s(RAHU) == Some(moon) || maandi == moon
+}
+
+/// Yuddha marana yoga with explicit Maandi D1 longitude
+/// (`yuddha_marana_yoga_from_jd_place` / `_yuddha_marana_yoga_calculation`
+/// with the jd wrapper's Saturn/Rahu shashtiamsa rulers derived from
+/// `positions`). The Maandi branch fires when the supplied longitude
+/// falls in Mars's sign and Maandi's shashtiamsa ruler is cruel; with
+/// `None`, only the Saturn/Rahu and drekkana-variation branches run
+/// (same as the positions-only catalogue without Maandi).
+pub fn yuddha_marana_yoga_with_maandi(
+    positions: &[ChartPosition],
+    lagna_sign: usize,
+    maandi_longitude: Option<f64>,
+) -> bool {
+    let ctx = XCtx::new(positions, lagna_sign, true, 1).with_maandi(maandi_longitude);
+    yuddha_marana(&ctx).is_some()
 }
 
 /// Mahabhagya yoga with explicit gender/daytime inputs
@@ -3287,10 +3374,20 @@ fn yuddha_marana(ctx: &XCtx) -> Found {
     if ctx.s(lord3) != Some(mars_house) {
         return None;
     }
+    // Python `_yuddha_marana_yoga_calculation`: Maandi branch first
+    // (needs the supplied Maandi D1 longitude -> sign + shashtiamsa
+    // ruler), then the derivable Saturn/Rahu shashtiamsa branches
+    // (jd-wrapper mode only; the PP wrapper passes None for their
+    // rulers), then the drekkana variation.
+    if let Some((maandi_sign, maandi_deg)) = ctx.maandi {
+        let maandi_cruel = SHASHTI_KROORA.contains(&amsa_ruler(maandi_deg, maandi_sign));
+        if maandi_cruel && ctx.s(MARS) == Some(maandi_sign % 12) {
+            return hit(ctx, true, &[MARS, lord3, SATURN, RAHU]);
+        }
+    }
     if ctx.catalogue {
         // Derivable branches (shashtiamsa rulers of Saturn/Rahu
-        // from positions); the Maandi branch needs the Mandi
-        // longitude and is omitted (documented).
+        // from positions).
         let sat_branch =
             kroora_ruler(ctx, SATURN) == Some(true) && ctx.s(SATURN) == Some(mars_house);
         let rahu_branch = kroora_ruler(ctx, RAHU) == Some(true) && ctx.s(RAHU) == Some(mars_house);
@@ -3402,7 +3499,11 @@ fn guhyaroga(ctx: &XCtx) -> Found {
     if !ctx.catalogue {
         return None;
     }
-    let malefics = ctx.mal(true);
+    // Python `guhyaroga_yoga_from_jd_place` calls
+    // `charts.benefics_and_malefics(..., divisional_chart_factor=9)`:
+    // the malefic set is computed on the D9 positions (tithi is
+    // still the D1 tithi), NOT the D1 set used by `ctx.mal(true)`.
+    let malefics = ctx.mal_d9();
     let moon_nav = ctx.nav.sign_of(MOON)?;
     if moon_nav != 3 && moon_nav != 7 {
         return None;
@@ -3598,8 +3699,9 @@ pub(crate) fn detect_extra(
     lagna_sign: usize,
     catalogue: bool,
     tithi: usize,
+    maandi_longitude: Option<f64>,
 ) -> Vec<DetectedYoga> {
-    let ctx = XCtx::new(positions, lagna_sign, catalogue, tithi);
+    let ctx = XCtx::new(positions, lagna_sign, catalogue, tithi).with_maandi(maandi_longitude);
     // Incomplete charts: Python calcs dereference p_to_h[planet]
     // and raise (catalogue-skipped). Mirror as absent for the whole
     // extended segment rather than letting sign-equality checks
@@ -3901,4 +4003,75 @@ pub(crate) fn detect_extra(
     push!("raja_bhanga_yoga_298", raja_bhanga_298(&ctx));
     push!("raja_bhanga_yoga_299", raja_bhanga_299(&ctx));
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pos(planet: u8, sign_idx: usize, degree: f64) -> ChartPosition {
+        ChartPosition {
+            planet,
+            sign_idx,
+            degree,
+        }
+    }
+
+    fn chart(signs: [usize; 9], degs: [f64; 9]) -> Vec<ChartPosition> {
+        let mut v: Vec<ChartPosition> = (0..9).map(|i| pos(i as u8, signs[i], degs[i])).collect();
+        v.push(pos(9, 0, 10.0));
+        v
+    }
+
+    #[test]
+    fn guhyaroga_uses_cached_d9_benefics_and_malefics() {
+        // Chart A: Mercury D1-malefic (Pisces with Saturn), D9-benefic
+        // (D9 Cancer with benefic Moon under tithi 5).
+        let a = chart(
+            [10, 0, 5, 11, 1, 2, 11, 6, 7],
+            [19.0, 11.0, 12.0, 1.0, 12.0, 12.0, 5.0, 12.0, 12.0],
+        );
+        let ctx_a = XCtx::new(&a, 0, true, 5);
+        assert!(ctx_a.mal(true).contains(&MERCURY));
+        assert!(!ctx_a.mal_d9().contains(&MERCURY));
+        assert!(ctx_a.ben_d9().contains(&MERCURY));
+        assert!(ctx_a.nav.sign_of(MOON) == Some(3));
+        assert!(ctx_a.nav.sign_of(MERCURY) == Some(3));
+        assert!(guhyaroga(&ctx_a).is_none());
+
+        // Chart B: Mercury D1-benefic (Pisces with Jupiter), D9-malefic
+        // (D9 Cancer with waning malefic Moon under tithi 20).
+        let b = chart(
+            [4, 0, 5, 11, 11, 2, 10, 6, 7],
+            [19.0, 11.0, 12.0, 1.0, 12.0, 12.0, 5.0, 12.0, 12.0],
+        );
+        let ctx_b = XCtx::new(&b, 0, true, 20);
+        assert!(!ctx_b.mal(true).contains(&MERCURY));
+        assert!(ctx_b.mal_d9().contains(&MERCURY));
+        assert!(!ctx_b.ben_d9().contains(&MERCURY));
+        assert!(guhyaroga(&ctx_b).is_some());
+    }
+
+    #[test]
+    fn maandi_sign_degree_matches_dasavarga_from_long_d1() {
+        let (sign, deg) = maandi_sign_degree(120.5).unwrap();
+        assert_eq!(sign, 4);
+        assert!((deg - 0.5).abs() < 1e-12);
+        // End-of-sign one-arcsecond carry (Python):
+        assert_eq!(maandi_sign_degree(119.9999), Some((4, 0.0)));
+        assert_eq!(maandi_sign_degree(359.9999), Some((0, 0.0)));
+        assert_eq!(maandi_sign_degree(f64::NAN), None);
+    }
+
+    #[test]
+    fn yuddha_marana_maandi_branch_via_xctx() {
+        let p = chart(
+            [0, 1, 4, 4, 3, 6, 9, 10, 11],
+            [10.0, 10.0, 10.0, 20.0, 10.0, 10.0, 0.0, 10.0, 10.0],
+        );
+        assert!(yuddha_marana(&XCtx::new(&p, 0, true, 5)).is_none());
+        assert!(yuddha_marana(&XCtx::new(&p, 0, true, 5).with_maandi(Some(120.5))).is_some());
+        assert!(yuddha_marana(&XCtx::new(&p, 0, true, 5).with_maandi(Some(121.0))).is_none());
+        assert!(yuddha_marana(&XCtx::new(&p, 0, true, 5).with_maandi(Some(150.5))).is_none());
+    }
 }

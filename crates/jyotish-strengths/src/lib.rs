@@ -49,25 +49,28 @@
 //!   `__bhava_drik_bala_calc_1` (1014), `bhava_drishti_bala` (1047),
 //!   `planet_aspect_relationship_table` (776, non-PVR, transposed).
 //!
-//! # Deliberate adaptations (trait has no ascendant / house cusps)
+//! # Deliberate adaptations (explicit lagna; optional backend houses)
 //!
-//! * The ephemeris trait exposes only planet longitudes. The lagna is
-//!   therefore an explicit `lagna_deg` parameter (sidereal degrees) on
-//!   the functions that need it, documented per function. Divisional
+//! * The ephemeris trait exposes planet longitudes (and optional houses),
+//!   but no ascendant. The lagna is therefore an explicit `lagna_deg`
+//!   parameter (sidereal degrees) on the functions that need it,
+//!   documented per function. Divisional
 //!   signs come from `jyotish_core::varga_sign` (the Rust port of the
 //!   same PVR/dasavarga rules the oracle's `divisional_chart` uses;
 //!   factor 2 there also matches Python's `hora_chart(chart_method=2)`
 //!   traditional Parasara Leo/Cancer-only hora used inside
 //!   `_sapthavargaja_bala1`).
 //! * House cusps (`drik.bhaava_madhya`, method 1 = KP/Placidus via
-//!   `swe.houses_ex(..., hsys=b'P')`) have no Rust equivalent in the
-//!   sibling crates. They are computed here as Placidus cusps anchored
-//!   on the supplied lagna: sidereal lagna -> tropical with the
-//!   linear Lahiri ayanamsa (`jyotish_panchanga::lahiri_ayanamsa_deg`,
-//!   the same conversion the panchanga crate uses for sunrise), MC /
-//!   intermediate cusps by bisection on the semi-arc division. Against
-//!   Swiss Ephemeris sidereal cusps for the Delhi test chart the
-//!   anchored cusps agree within ~0.003 degrees. In polar geometry
+//!   `swe.houses_ex(..., hsys=b'P')`). When the backend exposes the
+//!   optional `Ephemeris::houses` capability (the Swiss backend does),
+//!   the cusps come directly from `houses(jd_ut, lat, lon, b'P')` in
+//!   the backend's own ayanamsa/profile frame. Functions that do not
+//!   take a geographic longitude (`dig_bala`, `bhava_drishti_bala`)
+//!   recover an equivalent longitude from the supplied sidereal lagna
+//!   so the same Placidus geometry is obtained. Backends without a
+//!   houses capability (stub/legacy) fall back to the anchored Placidus
+//!   construction using the date-dependent apparent obliquity (Meeus
+//!   mean obliquity plus a 4-term nutation series); in polar geometry
 //!   where Placidus is undefined it falls back to equal-house cusps
 //!   from the lagna (Python/Swiss raises or returns house-system
 //!   dependent values there; no oracle vector covers it).
@@ -90,9 +93,18 @@
 //!   fallback only for backends that do not expose one).
 //! * All Python `round(x, 2)` sites are mirrored with a round-half-even
 //!   helper ([`py_round2`]); Python floats would rarely differ.
+//! * Classical correctness corrections (intentional divergences from
+//!   PyJHora, with matching correction maps in `parity/check_strengths.py`):
+//!   `_dig_bala` method 1 uses the shortest arc to the powerless-house
+//!   cusp (wrapped to <=180 degrees) so dig bala is always in [0, 60]
+//!   shashtiamsas (PyJHora's un-wrapped `abs(cusp - lon)/3` can exceed
+//!   60); `_paksha_bala` wraps the Sun/Moon separation to <=180 degrees
+//!   before dividing by 3 so paksha bala stays in [0, 60] and malefics
+//!   do not become negative (PyJHora can produce >60 and negative
+//!   values). `_ayana_bala` also wraps the tropical longitude mod 360
+//!   as noted above.
 //! * Python quirks are mirrored literally where they affect values,
-//!   including: `_dig_bala` method 1 has no 0..360 wrap/clamp (values
-//!   can exceed 60); `_sapthavargaja_bala1` actually calls
+//!   including: `_sapthavargaja_bala1` actually calls
 //!   `_sapthavargaja_bala_2` (dynamic compound relations from the
 //!   rasi chart, STATIC sign lords from `_house_owners_list` — the
 //!   Scorpio/Aquarius "stronger planet" override of
@@ -117,7 +129,7 @@ use std::collections::BTreeMap;
 
 use jyotish_core::{sign_of_longitude, varga_sign};
 use jyotish_ephem::Ephemeris;
-use jyotish_panchanga::{lahiri_ayanamsa_deg, tithi_index, OBLIQUITY_DEG};
+use jyotish_panchanga::{gmst_deg, lahiri_ayanamsa_deg, tithi_index};
 
 /// Planet display names, ids 0..=8 (mirrors `app/service.py:PLANETS`).
 pub const PLANET_NAMES: [&str; 9] = [
@@ -608,6 +620,13 @@ struct Ctx {
     /// Exact backend ayanamsa (degrees) at `jd_ut`, or the documented
     /// linear-Lahiri fallback for backends that do not expose one.
     ayanamsa: f64,
+    /// Cached benefic/malefic planet-id lists (resolved once per chart;
+    /// depends only on the planet longitudes and lagna).
+    benefics: Vec<usize>,
+    malefics: Vec<usize>,
+    /// Cached KP/Placidus house cusps (houses 1..=12), when a cusp-needing
+    /// constructor populated them.
+    kp_cusps: Option<[f64; 12]>,
 }
 
 impl Ctx {
@@ -636,15 +655,20 @@ impl Ctx {
         let ayanamsa = eph
             .ayanamsa_deg(jd_ut)
             .unwrap_or_else(|| lahiri_ayanamsa_deg(jd_ut));
+        let lagna_deg = norm360(lagna_deg);
+        let (benefics, malefics) = compute_benefics_and_malefics(&lons, lagna_deg);
         Ok(Ctx {
             jd_ut,
             jd_local: local_jd_of_ut(jd_ut, tz_hours),
             tz_hours,
             lat_deg,
             lon_deg,
-            lagna_deg: norm360(lagna_deg),
+            lagna_deg,
             lons,
             ayanamsa,
+            benefics,
+            malefics,
+            kp_cusps: None,
         })
     }
 
@@ -652,6 +676,59 @@ impl Ctx {
     /// supplies (for longitude-only functions).
     fn longitudes_only<E: Ephemeris>(eph: &E, jd_ut: f64) -> Result<Ctx, String> {
         Ctx::new(eph, jd_ut, 0.0, 0.0, 0.0, 0.0)
+    }
+
+    /// Longitude-only context carrying a real lagna (for `drik_bala`'s
+    /// Mercury tie-break; no synthetic Aries lagna).
+    fn longitudes_with_lagna<E: Ephemeris>(
+        eph: &E,
+        jd_ut: f64,
+        lagna_deg: f64,
+    ) -> Result<Ctx, String> {
+        Ctx::new(eph, jd_ut, 0.0, 0.0, 0.0, lagna_deg)
+    }
+
+    /// Populate cached KP/Placidus cusps from `eph.houses`, with an
+    /// equivalent longitude inferred from the supplied lagna when the
+    /// place is known.
+    fn with_place_cusps<E: Ephemeris>(mut self, eph: &E) -> Ctx {
+        self.kp_cusps = Some(resolve_kp_cusps(
+            eph,
+            self.jd_ut,
+            self.lat_deg,
+            Some(self.lon_deg),
+            self.lagna_deg,
+            self.ayanamsa,
+        ));
+        self
+    }
+
+    /// Populate cached KP/Placidus cusps from `eph.houses`, recovering an
+    /// equivalent geographic longitude from the supplied lagna (for
+    /// functions whose signature has no longitude parameter).
+    fn with_lagna_cusps<E: Ephemeris>(mut self, eph: &E) -> Ctx {
+        self.kp_cusps = Some(resolve_kp_cusps(
+            eph,
+            self.jd_ut,
+            self.lat_deg,
+            None,
+            self.lagna_deg,
+            self.ayanamsa,
+        ));
+        self
+    }
+
+    /// Cached KP/Placidus cusps, falling back to the true-obliquity
+    /// anchored construction if this context did not resolve them.
+    fn kp_cusps(&self) -> [f64; 12] {
+        self.kp_cusps.unwrap_or_else(|| {
+            bhaava_madhya_kp_anchored(
+                self.jd_ut,
+                self.lat_deg,
+                self.lagna_deg,
+                self.ayanamsa,
+            )
+        })
     }
 
     fn sign_deg(&self, planet: usize) -> (usize, f64) {
@@ -766,7 +843,7 @@ struct ChartPos {
 }
 
 // ---------------------------------------------------------------------
-// House cusps (Placidus anchored on the lagna; see module docs)
+// House cusps (Placidus; backend houses when available, anchored fallback)
 // ---------------------------------------------------------------------
 
 fn ecliptic_ra_dec(lam_rad: f64, eps: f64) -> (f64, f64) {
@@ -779,13 +856,56 @@ fn lam_from_ra(ra_rad: f64, eps: f64) -> f64 {
     (ra_rad.sin() / eps.cos()).atan2(ra_rad.cos())
 }
 
+fn signed_deg_diff(from: f64, to: f64) -> f64 {
+    (to - from + 180.0).rem_euclid(360.0) - 180.0
+}
+
+/// Lunisolar nutation `(dpsi, deps)` in degrees at `jd_ut` using the
+/// Meeus 4-term low-precision series (mirrors the panchanga crate's
+/// apparent-frame helper; used only for the no-houses fallback).
+fn nutation_deg(jd_ut: f64) -> (f64, f64) {
+    let t = (jd_ut - 2451545.0) / 36525.0;
+    let d = (297.85036 + 445267.111480 * t - 0.0019142 * t * t + t.powi(3) / 189474.0)
+        .to_radians();
+    let f = (93.27191 + 483202.017538 * t - 0.0036825 * t * t + t.powi(3) / 3272700.0)
+        .to_radians();
+    let om = (125.04452 - 1934.136261 * t + 0.0020708 * t * t + t.powi(3) / 450000.0)
+        .to_radians();
+    let dpsi_as = -17.20 * om.sin()
+        - 1.32 * (2.0 * f - 2.0 * d + 2.0 * om).sin()
+        - 0.23 * (2.0 * f + 2.0 * om).sin()
+        + 0.21 * (2.0 * om).sin();
+    let deps_as = 9.20 * om.cos()
+        + 0.57 * (2.0 * f - 2.0 * d + 2.0 * om).cos()
+        + 0.10 * (2.0 * f + 2.0 * om).cos()
+        - 0.09 * (2.0 * om).cos();
+    (dpsi_as / 3600.0, deps_as / 3600.0)
+}
+
+/// Mean obliquity of the ecliptic (deg), Meeus polynomial in Julian
+/// centuries from J2000.0.
+fn mean_obliquity_deg(jd_ut: f64) -> f64 {
+    let t = (jd_ut - 2451545.0) / 36525.0;
+    (84381.448 - 46.8150 * t - 0.00059 * t * t + 0.001813 * t.powi(3)) / 3600.0
+}
+
+/// Apparent obliquity (deg): mean obliquity + nutation in obliquity.
+fn apparent_obliquity_deg(jd_ut: f64) -> f64 {
+    mean_obliquity_deg(jd_ut) + nutation_deg(jd_ut).1
+}
+
 /// Placidus cusps (sidereal longitudes, houses 1..=12) anchored on
 /// `lagna_deg`, converting through the profile's exact ayanamsa at
-/// `jd_ut` (provided by the ephemeris backend). Falls back to equal-house
-/// cusps from the lagna when the Placidus geometry is undefined
-/// (polar day/night latitudes).
-fn bhaava_madhya_kp(jd_ut: f64, lat_deg: f64, lagna_deg: f64, ayanamsa: f64) -> [f64; 12] {
-    let _ = jd_ut;
+/// `jd_ut`. Fallback for ephemeris backends without a `houses`
+/// capability: uses the date-dependent apparent obliquity and bisection
+/// on the semi-arc division; falls back to equal-house cusps from the
+/// lagna when the Placidus geometry is undefined (polar latitudes).
+fn bhaava_madhya_kp_anchored(
+    jd_ut: f64,
+    lat_deg: f64,
+    lagna_deg: f64,
+    ayanamsa: f64,
+) -> [f64; 12] {
     let lagna = norm360(lagna_deg);
     let equal = |lagna: f64| -> [f64; 12] {
         let mut c = [0.0; 12];
@@ -795,7 +915,7 @@ fn bhaava_madhya_kp(jd_ut: f64, lat_deg: f64, lagna_deg: f64, ayanamsa: f64) -> 
         c
     };
     let ayan = ayanamsa;
-    let eps = OBLIQUITY_DEG.to_radians();
+    let eps = apparent_obliquity_deg(jd_ut).to_radians();
     let phi = lat_deg.to_radians();
     let asc_trop = norm360(lagna + ayan);
     let (ra_asc, dec_asc) = ecliptic_ra_dec(asc_trop.to_radians(), eps);
@@ -849,6 +969,9 @@ fn bhaava_madhya_kp(jd_ut: f64, lat_deg: f64, lagna_deg: f64, ayanamsa: f64) -> 
             } else {
                 lo = mid;
             }
+            if hi - lo < 1e-12 {
+                break;
+            }
         }
         Some(norm360((0.5 * (lo + hi)).to_degrees()))
     };
@@ -881,6 +1004,113 @@ fn bhaava_madhya_kp(jd_ut: f64, lat_deg: f64, lagna_deg: f64, ayanamsa: f64) -> 
     bm[0] = lagna;
     bm[6] = norm360(lagna + 180.0);
     bm
+}
+
+/// Local sidereal time (deg, 0..360) that puts a given tropical
+/// ascendant longitude on the eastern horizon at `lat_deg`: inverse of
+/// the Placidus ascendant/MC relation `theta = RA(asc) - DSA(asc)`.
+fn sidereal_time_for_asc_deg(
+    asc_sidereal_deg: f64,
+    ayanamsa: f64,
+    lat_deg: f64,
+    jd_ut: f64,
+) -> Option<f64> {
+    let eps = apparent_obliquity_deg(jd_ut).to_radians();
+    let phi = lat_deg.to_radians();
+    let asc_trop = norm360(asc_sidereal_deg + ayanamsa).to_radians();
+    let (ra_asc, dec_asc) = ecliptic_ra_dec(asc_trop, eps);
+    let arg = -phi.tan() * dec_asc.tan();
+    if !arg.is_finite() || !(-1.0..=1.0).contains(&arg) {
+        return None;
+    }
+    Some(norm360((ra_asc - arg.acos()).to_degrees()))
+}
+
+/// Backend `Ephemeris::houses(..., b'P')` cusps for a known place.
+/// `None` when the backend has no houses capability / errors or its
+/// ascendant disagrees materially with the caller-supplied lagna.
+fn kp_cusps_from_backend_place<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    lat_deg: f64,
+    lon_deg: f64,
+    lagna_deg: f64,
+    _ayanamsa: f64,
+) -> Option<[f64; 12]> {
+    let lagna = norm360(lagna_deg);
+    let result = eph.houses(jd_ut, lat_deg, lon_deg, b'P')?.ok()?;
+    let mut cusps = result.cusps_deg;
+    if signed_deg_diff(cusps[0], lagna).abs() > 0.5 {
+        return None;
+    }
+    // Keep the explicit lagna the single source of truth for the
+    // ascendant/descendant axis (tolerance-level differences only).
+    cusps[0] = lagna;
+    cusps[6] = norm360(lagna + 180.0);
+    Some(cusps)
+}
+
+/// Backend `Ephemeris::houses(..., b'P')` cusps for functions whose
+/// signature supplies only the sidereal lagna, no geographic longitude:
+/// infer an equivalent longitude whose Placidus ascendant equals
+/// `lagna_deg` (Placidus geometry depends only on local sidereal time,
+/// latitude and obliquity, so any longitude yielding the same lagna
+/// gives the same cusps).
+fn kp_cusps_from_backend_lagna<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    lat_deg: f64,
+    lagna_deg: f64,
+    ayanamsa: f64,
+) -> Option<[f64; 12]> {
+    let lagna = norm360(lagna_deg);
+    if lat_deg.abs() >= 90.0 {
+        return None;
+    }
+    let theta_target = sidereal_time_for_asc_deg(lagna, ayanamsa, lat_deg, jd_ut)?;
+    let dpsi = nutation_deg(jd_ut).0;
+    let eps = apparent_obliquity_deg(jd_ut).to_radians();
+    let gast = (gmst_deg(jd_ut) + dpsi * eps.cos()).rem_euclid(360.0);
+    let mut lon = signed_deg_diff(gast, theta_target);
+    for _ in 0..4 {
+        let result = eph.houses(jd_ut, lat_deg, lon, b'P')?.ok()?;
+        let theta_cur = sidereal_time_for_asc_deg(
+            result.cusps_deg[0],
+            ayanamsa,
+            lat_deg,
+            jd_ut,
+        )?;
+        let delta = signed_deg_diff(theta_cur, theta_target);
+        if delta.abs() < 1e-3 {
+            let mut cusps = result.cusps_deg;
+            cusps[0] = lagna;
+            cusps[6] = norm360(lagna + 180.0);
+            return Some(cusps);
+        }
+        lon += delta;
+    }
+    None
+}
+
+/// Resolve KP/Placidus cusps: backend `houses(b'P')` if available,
+/// otherwise the true-obliquity anchored fallback.
+fn resolve_kp_cusps<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    lat_deg: f64,
+    lon_deg: Option<f64>,
+    lagna_deg: f64,
+    ayanamsa: f64,
+) -> [f64; 12] {
+    let resolved = match lon_deg {
+        Some(lon) => {
+            kp_cusps_from_backend_place(eph, jd_ut, lat_deg, lon, lagna_deg, ayanamsa)
+        }
+        None => kp_cusps_from_backend_lagna(eph, jd_ut, lat_deg, lagna_deg, ayanamsa),
+    };
+    resolved.unwrap_or_else(|| {
+        bhaava_madhya_kp_anchored(jd_ut, lat_deg, lagna_deg, ayanamsa)
+    })
 }
 
 /// Sripati cusps from KP cusps (`drik.bhaava_madhya_sripathi`,
@@ -949,25 +1179,29 @@ fn midnight_hour(ev: &SunEvents) -> f64 {
 // exclude_rahu_ketu=True as used by _paksha_bala and _drik_bala)
 // ---------------------------------------------------------------------
 
-fn benefics_and_malefics(ctx: &Ctx) -> (Vec<usize>, Vec<usize>) {
+fn compute_benefics_and_malefics(
+    lons: &[f64; 9],
+    lagna_deg: f64,
+) -> (Vec<usize>, Vec<usize>) {
     let mut benefics: Vec<usize> = NATURAL_BENEFICS.to_vec();
     let mut malefics: Vec<usize> = NATURAL_MALEFICS_EXCL_RK.to_vec();
-    let tithi = tithi_index(ctx.lons[SUN], ctx.lons[MOON]);
+    let tithi = tithi_index(lons[SUN], lons[MOON]);
     if tithi > 15 {
         malefics.push(MOON);
     } else {
         benefics.push(MOON);
     }
+    let sign_deg = |p: usize| sign_of_longitude(lons[p]);
     // Python compares against planet_positions[4] (Mercury's sign),
     // despite the mars_* variable names in the oracle.
-    let (merc_sign, merc_deg) = ctx.sign_deg(MERCURY);
+    let (merc_sign, merc_deg) = sign_deg(MERCURY);
     let ben_count = benefics
         .iter()
-        .filter(|&&p| ctx.sign_deg(p).0 == merc_sign)
+        .filter(|&&p| sign_deg(p).0 == merc_sign)
         .count();
     let mal_count = malefics
         .iter()
-        .filter(|&&p| ctx.sign_deg(p).0 == merc_sign)
+        .filter(|&&p| sign_deg(p).0 == merc_sign)
         .count();
     if (ben_count == 0 && mal_count == 0) || ben_count > mal_count {
         benefics.push(MERCURY);
@@ -977,18 +1211,18 @@ fn benefics_and_malefics(ctx: &Ctx) -> (Vec<usize>, Vec<usize>) {
         // Tie: planet closest (by degree-in-sign) to Mercury among
         // the occupants of Mercury's sign, lagna first in oracle
         // order, decides; `None`/lagna/nodes count as malefic-side.
-        let (lagna_sign, lagna_deg) = ctx.lagna_sign_deg();
+        let (lagna_sign, lagna_deg_in_sign) = sign_of_longitude(lagna_deg);
         let mut candidates: Vec<Option<usize>> = Vec::new();
         let mut cand_degs: Vec<f64> = Vec::new();
         if lagna_sign == merc_sign {
             candidates.push(None); // 'L'
-            cand_degs.push(lagna_deg);
+            cand_degs.push(lagna_deg_in_sign);
         }
         for p in 0..9 {
             if p == MERCURY {
                 continue;
             }
-            let (s, d) = ctx.sign_deg(p);
+            let (s, d) = sign_deg(p);
             if s == merc_sign {
                 candidates.push(Some(p));
                 cand_degs.push(d);
@@ -996,16 +1230,13 @@ fn benefics_and_malefics(ctx: &Ctx) -> (Vec<usize>, Vec<usize>) {
         }
         let mut closest: Option<usize> = None;
         let mut best = f64::INFINITY;
-        let mut found = false;
         for (cand, deg) in candidates.iter().zip(cand_degs.iter()) {
             let diff = (deg - merc_deg).abs();
             if diff < best {
                 best = diff;
                 closest = *cand;
-                found = true;
             }
         }
-        let _ = found;
         match closest {
             Some(p) if benefics.contains(&p) => benefics.push(MERCURY),
             _ => malefics.push(MERCURY),
@@ -1016,6 +1247,10 @@ fn benefics_and_malefics(ctx: &Ctx) -> (Vec<usize>, Vec<usize>) {
     malefics.sort_unstable();
     malefics.dedup();
     (benefics, malefics)
+}
+
+fn benefics_and_malefics(ctx: &Ctx) -> (&[usize], &[usize]) {
+    (&ctx.benefics, &ctx.malefics)
 }
 
 // ---------------------------------------------------------------------
@@ -1241,7 +1476,7 @@ pub fn sthana_bala<E: Ephemeris>(eph: &E, jd_ut: f64, lagna_deg: f64) -> Result<
 // ---------------------------------------------------------------------
 
 fn dig_bala_ctx(ctx: &Ctx, method: u32) -> [f64; 7] {
-    let bm = bhaava_madhya_kp(ctx.jd_ut, ctx.lat_deg, ctx.lagna_deg, ctx.ayanamsa);
+    let bm = ctx.kp_cusps();
     let mut dbp = [0.0f64; 7];
     if method == 2 {
         // Maximum-strength cusps per planet (strength.py:443-451).
@@ -1273,8 +1508,9 @@ fn dig_bala_ctx(ctx: &Ctx, method: u32) -> [f64; 7] {
 /// Dig bala per planet Sun..Saturn, mirroring `_dig_bala`:
 /// `method == 2` selects `_dig_bala_another`; every other value
 /// takes the method-1 path (the oracle default used by `shad_bala`).
-/// Cusps are Placidus anchored on `lagna_deg` (see module docs);
-/// tz/lon are not needed for the anchored cusps.
+/// Cusps are Placidus resolved from the backend's `houses(b'P')`
+/// capability (recovering an equivalent longitude from `lagna_deg`)
+/// with a true-obliquity anchored fallback (see module docs).
 pub fn dig_bala<E: Ephemeris>(
     eph: &E,
     jd_ut: f64,
@@ -1282,7 +1518,7 @@ pub fn dig_bala<E: Ephemeris>(
     lagna_deg: f64,
     method: u32,
 ) -> Result<Vec<f64>, String> {
-    let ctx = Ctx::new(eph, jd_ut, 0.0, lat_deg, 0.0, lagna_deg)?;
+    let ctx = Ctx::new(eph, jd_ut, 0.0, lat_deg, 0.0, lagna_deg)?.with_lagna_cusps(eph);
     Ok(dig_bala_ctx(&ctx, method).to_vec())
 }
 
@@ -1317,12 +1553,12 @@ fn paksha_bala(ctx: &Ctx) -> [f64; 7] {
     let pb = py_round2(diff / 3.0);
     let mut pbp = [pb; 7];
     let (benefics, malefics) = benefics_and_malefics(ctx);
-    for &p in &benefics {
+    for &p in benefics {
         if p < 7 {
             pbp[p] = pb;
         }
     }
-    for &p in &malefics {
+    for &p in malefics {
         if p < 7 {
             pbp[p] = py_round2(60.0 - pb);
         }
@@ -1568,7 +1804,8 @@ pub fn kaala_bala<E: Ephemeris>(
     lon_deg: f64,
     lagna_deg: f64,
 ) -> Result<Vec<f64>, String> {
-    let ctx = Ctx::new(eph, jd_ut, tz_hours, lat_deg, lon_deg, lagna_deg)?;
+    let ctx = Ctx::new(eph, jd_ut, tz_hours, lat_deg, lon_deg, lagna_deg)?
+        .with_place_cusps(eph);
     let ev = sun_events(eph, &ctx)?;
     let st = sthana_bala_ctx(&ctx);
     let dg = dig_bala_ctx(&ctx, 1);
@@ -1776,8 +2013,17 @@ fn drik_bala_ctx(ctx: &Ctx) -> [f64; 7] {
 
 /// Drik bala per planet Sun..Saturn (strength.py `_drik_bala`,
 /// the path `shad_bala` uses — not the PVR variant).
-pub fn drik_bala<E: Ephemeris>(eph: &E, jd_ut: f64) -> Result<Vec<f64>, String> {
-    let ctx = Ctx::longitudes_only(eph, jd_ut)?;
+///
+/// `lagna_deg` is the sidereal lagna longitude: `benefics_and_malefics`
+/// uses it in Mercury's in-sign tie-break (the Python oracle always has
+/// the real Lagna in `planet_positions`; passing a synthetic Aries 0°
+/// lagna can flip Mercury benefic/malefic and corrupt the aspect sums).
+pub fn drik_bala<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    lagna_deg: f64,
+) -> Result<Vec<f64>, String> {
+    let ctx = Ctx::longitudes_with_lagna(eph, jd_ut, lagna_deg)?;
     Ok(drik_bala_ctx(&ctx).to_vec())
 }
 
@@ -1832,7 +2078,8 @@ pub fn shadbala<E: Ephemeris>(
     lon_deg: f64,
     lagna_deg: f64,
 ) -> Result<ShadbalaSet, String> {
-    let ctx = Ctx::new(eph, jd_ut, tz_hours, lat_deg, lon_deg, lagna_deg)?;
+    let ctx = Ctx::new(eph, jd_ut, tz_hours, lat_deg, lon_deg, lagna_deg)?
+        .with_place_cusps(eph);
     let comp = shadbala_components(eph, &ctx)?;
     let mut per_planet = BTreeMap::new();
     for p in 0..7 {
@@ -1899,38 +2146,6 @@ fn hadda_points(ctx: &Ctx) -> [f64; 7] {
     hb
 }
 
-fn drekkana_bala_pancha(ctx: &Ctx) -> [f64; 7] {
-    let d3 = ctx.varga_chart(3);
-    let mut kb = [0.0f64; 7];
-    for p in 0..7 {
-        let s = HOUSE_STRENGTHS[p][d3.signs[p]];
-        if s > FRIEND {
-            kb[p] = 10.0;
-        } else if s == FRIEND {
-            kb[p] = 5.0;
-        } else if s == ENEMY {
-            kb[p] = 2.5;
-        }
-    }
-    kb
-}
-
-fn navamsa_bala_pancha(ctx: &Ctx) -> [f64; 7] {
-    let d9 = ctx.varga_chart(9);
-    let mut kb = [0.0f64; 7];
-    for p in 0..7 {
-        let s = HOUSE_STRENGTHS[p][d9.signs[p]];
-        if s > FRIEND {
-            kb[p] = 5.0;
-        } else if s == FRIEND {
-            kb[p] = 2.5;
-        } else if s == ENEMY {
-            kb[p] = 1.25;
-        }
-    }
-    kb
-}
-
 /// Pancha vargeeya bala per planet Sun..Saturn
 /// (`pancha_vargeeya_bala`). Longitudes only.
 ///
@@ -1950,8 +2165,8 @@ pub fn pancha_vargeeya_bala<E: Ephemeris>(
     let ub = uchcha_bala(&ctx);
     let hb = hadda_points(&ctx);
     // The oracle computes the drekkana/navamsa dicts but zips their
-    // keys (planet ids); see the doc comment above.
-    let _ = (drekkana_bala_pancha(&ctx), navamsa_bala_pancha(&ctx));
+    // keys (planet ids); those discarded charts are not computed here
+    // (see the doc comment above).
     let mut out = BTreeMap::new();
     for p in 0..7 {
         out.insert(
@@ -2480,8 +2695,7 @@ pub fn harsha_bala<E: Ephemeris>(
 // ---------------------------------------------------------------------
 
 fn bhava_dig_bala(ctx: &Ctx) -> Vec<f64> {
-    let kp = bhaava_madhya_kp(ctx.jd_ut, ctx.lat_deg, ctx.lagna_deg, ctx.ayanamsa);
-    let bm = bhaava_madhya_sripathi(kp);
+    let bm = bhaava_madhya_sripathi(ctx.kp_cusps());
     // Oracle builds a list, converts to a dict (last write wins),
     // then returns values sorted by house key.
     let mut chk: BTreeMap<usize, f64> = BTreeMap::new();
@@ -2577,7 +2791,7 @@ fn bhava_drik_bala_ctx(ctx: &Ctx) -> [f64; 12] {
         // no-op on these integer offsets; mirrored as-is.
         aspects.push(houses);
     }
-    let bm = bhaava_madhya_kp(ctx.jd_ut, ctx.lat_deg, ctx.lagna_deg, ctx.ayanamsa);
+    let bm = ctx.kp_cusps();
     let mut dk = [[0.0f64; 7]; 12];
     for h in 0..12 {
         for p in 0..7 {
@@ -2624,7 +2838,7 @@ pub fn bhava_drishti_bala<E: Ephemeris>(
     lat_deg: f64,
     lagna_deg: f64,
 ) -> Result<Vec<BhavaDrishtiRow>, String> {
-    let ctx = Ctx::new(eph, jd_ut, 0.0, lat_deg, 0.0, lagna_deg)?;
+    let ctx = Ctx::new(eph, jd_ut, 0.0, lat_deg, 0.0, lagna_deg)?.with_lagna_cusps(eph);
     let vals = bhava_drik_bala_ctx(&ctx);
     Ok(vals
         .iter()
@@ -2649,7 +2863,8 @@ pub fn bhava_bala<E: Ephemeris>(
     lon_deg: f64,
     lagna_deg: f64,
 ) -> Result<BhavaBalaSet, String> {
-    let ctx = Ctx::new(eph, jd_ut, tz_hours, lat_deg, lon_deg, lagna_deg)?;
+    let ctx = Ctx::new(eph, jd_ut, tz_hours, lat_deg, lon_deg, lagna_deg)?
+        .with_place_cusps(eph);
     let comp = shadbala_components(eph, &ctx)?;
     let (lagna_sign, lagna_deg_in_sign) = ctx.lagna_sign_deg();
     let asc_rasi = if lagna_deg_in_sign - 15.0 < 0.0 {
@@ -2741,6 +2956,21 @@ mod tests {
         }
     }
 
+    /// Fixed longitudes for the standalone `drik_bala` lagna-tie
+    /// regression (see `drik_bala_uses_real_lagna_in_mercury_tie_break`).
+    struct FixedEphemeris {
+        lons: [f64; 9],
+    }
+    impl Ephemeris for FixedEphemeris {
+        fn planet_longitude(&self, _jd_ut: f64, planet: u8) -> Result<f64, String> {
+            let p = planet as usize;
+            if p > 8 {
+                return Err(format!("unknown planet id {planet}"));
+            }
+            Ok(self.lons[p])
+        }
+    }
+
     #[test]
     fn delhi_stub_shadbala_properties() {
         let eph = LinearEphemeris;
@@ -2813,7 +3043,7 @@ mod tests {
 
     #[test]
     fn cusps_anchored_match_lagna_and_opposite() {
-        let bm = bhaava_madhya_kp(JD_UT, LAT, LAGNA, lahiri_ayanamsa_deg(JD_UT));
+        let bm = bhaava_madhya_kp_anchored(JD_UT, LAT, LAGNA, lahiri_ayanamsa_deg(JD_UT));
         assert!((bm[0] - LAGNA).abs() < 1e-9);
         assert!((bm[6] - norm360(LAGNA + 180.0)).abs() < 1e-9);
         assert!((bm[9] - 259.0581).abs() < 0.01, "MC sidereal {}", bm[9]);
@@ -2847,6 +3077,85 @@ mod tests {
         assert!(shadbala(&eph, f64::NAN, TZ, LAT, LON, LAGNA).is_err());
         assert!(shadbala(&eph, JD_UT, TZ, 91.0, LON, LAGNA).is_err());
         assert!(pancha_vargeeya_bala(&eph, f64::INFINITY).is_err());
+        assert!(drik_bala(&eph, f64::NAN, LAGNA).is_err());
+    }
+
+    #[test]
+    fn drik_bala_uses_real_lagna_in_mercury_tie_break() {
+        // Audit repro (BUG-36): Sun 16, Moon 30, Mars 65, Mercury 0,
+        // Jupiter 6, Venus 95, Saturn 155, Rahu 90, Ketu 270; real
+        // Lagna Leo 130 deg. Aries holds Sun (malefic) and Jupiter
+        // (benefic) -> Mercury tie. With the real Lagna (not in Aries)
+        // Jupiter is closest (benefic); a phantom Aries 0 Lagna is
+        // closer to Mercury and would make Mercury malefic.
+        let eph = FixedEphemeris {
+            lons: [16.0, 30.0, 65.0, 0.0, 6.0, 95.0, 155.0, 90.0, 270.0],
+        };
+        let real = drik_bala(&eph, 0.0, 130.0).unwrap();
+        assert_eq!(real, vec![-7.5, -7.5, -8.12, -8.12, -7.5, 18.12, 2.5]);
+        // The old phantom Aries 0 Lagna behavior, for contrast.
+        let phantom = drik_bala(&eph, 0.0, 0.0).unwrap();
+        assert_eq!(phantom, vec![-7.5, -7.5, -18.12, -8.12, -7.5, -3.12, -2.5]);
+    }
+
+    fn angular_diff(a: f64, b: f64) -> f64 {
+        ((a - b + 180.0).rem_euclid(360.0) - 180.0).abs()
+    }
+
+    #[test]
+    fn kp_cusps_prefer_backend_houses_and_high_lat_fallback() {
+        use jyotish_ephem::{AyanamsaMode, SwissEphemeris};
+        let eph = SwissEphemeris::new(AyanamsaMode::Lahiri);
+        // High-latitude Placidus chart where the old constant-obliquity
+        // anchored approximation erred by ~0.4 deg.
+        let lat = 66.0;
+        let lon = 15.0;
+        let h = eph
+            .houses(JD_UT, lat, lon, b'P')
+            .expect("Placidus defined at lat 66 for this epoch");
+        let lagna = h.ascendant_deg;
+        let ayan = eph
+            .ayanamsa_deg(JD_UT)
+            .unwrap_or_else(|_| lahiri_ayanamsa_deg(JD_UT));
+
+        // Known-place path uses the backend cusps directly.
+        let backend = resolve_kp_cusps(&eph, JD_UT, lat, Some(lon), lagna, ayan);
+        for i in 0..12 {
+            assert!(
+                angular_diff(backend[i], h.cusps_deg[i]) < 1e-9,
+                "backend cusp {i}: {} vs {}",
+                backend[i],
+                h.cusps_deg[i]
+            );
+        }
+        assert!((backend[0] - lagna).abs() < 1e-12);
+        assert!(angular_diff(backend[6], lagna + 180.0) < 1e-9);
+
+        // Lagna-only path recovers the same geometry via an equivalent
+        // longitude from the backend houses capability.
+        let lagna_only = resolve_kp_cusps(&eph, JD_UT, lat, None, lagna, ayan);
+        for i in 0..12 {
+            assert!(
+                angular_diff(lagna_only[i], h.cusps_deg[i]) < 0.01,
+                "lagna-only cusp {i}: {} vs {}",
+                lagna_only[i],
+                h.cusps_deg[i]
+            );
+        }
+
+        // Stub backend (no houses): fallback uses true obliquity of date
+        // and stays much closer than the old constant-obliquity ~0.43 deg.
+        let stub = LinearEphemeris;
+        let fallback = resolve_kp_cusps(&stub, JD_UT, lat, Some(lon), lagna, ayan);
+        let mut max_diff = 0.0f64;
+        for i in 0..12 {
+            max_diff = max_diff.max(angular_diff(fallback[i], h.cusps_deg[i]));
+        }
+        assert!(
+            max_diff < 0.05,
+            "true-obliquity fallback max cusp error {max_diff:.4} deg"
+        );
+        assert!((fallback[0] - lagna).abs() < 1e-12);
     }
 
     #[test]
@@ -2863,6 +3172,9 @@ mod tests {
             lagna_deg: 0.0,
             lons: [11.0 * 30.0 + 12.23; 9],
             ayanamsa: 22.67,
+            benefics: Vec::new(),
+            malefics: Vec::new(),
+            kp_cusps: None,
         };
         let reference = Ctx {
             jd_ut: 0.0,
@@ -2873,6 +3185,9 @@ mod tests {
             lagna_deg: 0.0,
             lons: [4.90; 9],
             ayanamsa: 0.0,
+            benefics: Vec::new(),
+            malefics: Vec::new(),
+            kp_cusps: None,
         };
         let got = classical_declinations(&wrapped);
         let exp = classical_declinations(&reference);

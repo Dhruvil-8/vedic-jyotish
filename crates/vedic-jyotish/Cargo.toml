@@ -21,6 +21,7 @@ jyotish-dashas = { version = "0.1.0", path = "../jyotish-dashas", optional = tru
 jyotish-eclipse = { version = "0.1.0", path = "../jyotish-eclipse", optional = true }
 jyotish-engine = { version = "0.1.0", path = "../jyotish-engine", optional = true }
 jyotish-ephem = { version = "0.1.0", path = "../jyotish-ephem", optional = true }
+jyotish-interpret = { version = "0.1.0", path = "../jyotish-interpret", optional = true }
 jyotish-khanda = { version = "0.1.0", path = "../jyotish-khanda", optional = true }
 jyotish-longevity = { version = "0.1.0", path = "../jyotish-longevity", optional = true }
 jyotish-match = { version = "0.1.0", path = "../jyotish-match", optional = true }
@@ -52,6 +53,7 @@ vratha = ["dep:jyotish-vratha"]
 khanda = ["dep:jyotish-khanda"]
 pancha-paksha = ["dep:jyotish-pancha-paksha"]
 surya-siddhanta = ["dep:jyotish-surya-siddhanta"]
+interpret = ["dep:jyotish-interpret"]
 engine = ["dep:jyotish-engine"]
 swiss = ["dep:jyotish-ephem"]
 full = [
@@ -71,6 +73,7 @@ full = [
     "khanda",
     "pancha-paksha",
     "surya-siddhanta",
+    "interpret",
     "engine",
 ]
 # Domain-crate selection for wasm builds. This is now FFI-free: the

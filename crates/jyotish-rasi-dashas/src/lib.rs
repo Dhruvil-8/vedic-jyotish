@@ -2414,7 +2414,8 @@ pub fn rasi_dasha_rows<E: Ephemeris>(
             "not yet implemented: {} (use rasi_dasha_rows_at_place)",
             sys.canonical()
         )),
-        _ => rasi_dasha_rows_inner(eph, jd_ut, tz_hours, lagna_deg, sys, depth, None),
+        _ => rasi_dasha_rows_inner(eph, jd_ut, tz_hours, lagna_deg, sys, depth, None)
+            .map(|(_, rows)| rows),
     }
 }
 
@@ -2439,6 +2440,34 @@ pub fn rasi_dasha_rows_at_place<E: Ephemeris>(
     system: &str,
     depth: u32,
 ) -> Result<Vec<DashaRow>, String> {
+    let sys = validate_rasi_args(jd_ut, tz_hours, lagna_deg, system, depth)?;
+    rasi_dasha_rows_inner(
+        eph,
+        jd_ut,
+        tz_hours,
+        lagna_deg,
+        sys,
+        depth,
+        Some((lat, lon)),
+    )
+    .map(|(_, rows)| rows)
+}
+
+/// Place-aware rows plus the hosted `engine_balance_raw` value for
+/// modules that return `(balance, rows)` instead of a bare row list.
+/// Only Paryaaya does in the rasi family: its balance is the dhasa
+/// type (`1`=Chara, `2`=Ubhaya, `3`=Sthira), as in
+/// `paryaaya.get_dhasa_antardhasa` / `app/main.py`.
+pub fn rasi_dasha_rows_at_place_with_balance<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    tz_hours: f64,
+    lat: f64,
+    lon: f64,
+    lagna_deg: f64,
+    system: &str,
+    depth: u32,
+) -> Result<(Option<String>, Vec<DashaRow>), String> {
     let sys = validate_rasi_args(jd_ut, tz_hours, lagna_deg, system, depth)?;
     rasi_dasha_rows_inner(
         eph,
@@ -2483,7 +2512,7 @@ fn rasi_dasha_rows_inner<E: Ephemeris>(
     sys: SystemId,
     depth: u32,
     place: Option<(f64, f64)>,
-) -> Result<Vec<DashaRow>, String> {
+) -> Result<(Option<String>, Vec<DashaRow>), String> {
     // Natal chart: all planets from the ephemeris at jd_ut, lagna from
     // the explicit parameter (mirrors charts.rasi_chart).
     let mut lons = [0.0f64; 9];
@@ -2507,7 +2536,21 @@ fn rasi_dasha_rows_inner<E: Ephemeris>(
         true_sidereal_year_days(eph, jd_ut)
     };
 
-    Ok(match sys {
+    let balance = if sys == SystemId::Paryaaya {
+        let pp = chart.varga(6);
+        let seed = norm12(pp.asc_sign + 5);
+        let dhasa_type = if is_dual(seed) {
+            1
+        } else if is_movable(seed) {
+            2
+        } else {
+            3
+        };
+        Some(dhasa_type.to_string())
+    } else {
+        None
+    };
+    let rows = match sys {
         SystemId::Narayana => sys_narayana(&chart, jd_ut, tz_hours, year_days, depth),
         SystemId::Sudasa => sys_sudasa(&chart, jd_ut, tz_hours, year_days, depth),
         SystemId::Drig => sys_drig(&chart, jd_ut, tz_hours, year_days, depth),
@@ -2555,7 +2598,8 @@ fn rasi_dasha_rows_inner<E: Ephemeris>(
             })?;
             sys_chakra(eph, &chart, jd_ut, tz_hours, lat, lon, year_days, depth)?
         }
-    })
+    };
+    Ok((balance, rows))
 }
 
 #[cfg(test)]

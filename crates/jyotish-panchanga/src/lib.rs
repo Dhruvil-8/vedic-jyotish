@@ -155,7 +155,9 @@
 //! oracle itself returns a garbage sentinel string at the poles —
 //! `swe.rise_trans` yields a nonsense JD that drik formats as e.g.
 //! `"06:30:00 (-2448247)"` — which we deliberately do not reproduce.)
-//! Standalone [`sunrise_jd_ut`]/[`lunar_month_at`] still `Err`.
+//! Standalone [`sunrise_jd_ut`]/[`lunar_month_at`] still `Err`; callers
+//! that already hold a sunrise (or need a polar instant-anchor fallback)
+//! can use [`lunar_month_from_anchor`] instead.
 //!
 //! # Sign-entry (sankranti) searches
 //!
@@ -326,10 +328,10 @@ pub const APPARENT_SUN_ALTITUDE_DEG: f64 = -0.833_333_333_333_333_4;
 /// * [`RiseSetMode::Apparent`] - civil/observational criterion: upper
 ///   limb with standard refraction (centre altitude about -0.8333 deg).
 ///
-/// The crate-level functions default to `Hindu` (PyJHora parity); the
-/// REST/engine request default is `apparent` (matches the hosted
-/// service's civil sunrise/sunset). Callers can select either mode
-/// explicitly.
+/// The crate-level functions default to `Hindu` (PyJHora parity), and the
+/// current REST/engine request default is also `Hindu` (the service passes
+/// `Hindu` unless the caller selects another mode). Callers can select
+/// either mode explicitly via the `*_with_mode` variants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RiseSetMode {
     Hindu,
@@ -1083,6 +1085,45 @@ pub fn sun_moon_longitudes<E: Ephemeris>(eph: &E, jd_ut: f64) -> Result<(f64, f6
         ));
     }
     Ok((sun.rem_euclid(360.0), moon.rem_euclid(360.0)))
+}
+
+/// Sun/Moon longitudes and exact daily motions in one backend call per
+/// body, via [`Ephemeris::planet_longitude_and_speed`]. Returns
+/// `(sun_lon, moon_lon, sun_speed, moon_speed)` with longitudes normalized
+/// to `0..360`. Used by the tithi/karana windows and new-moon Newton solver
+/// to avoid separate longitude and speed ephemeris calls.
+fn sun_moon_longitudes_and_speeds<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+) -> Result<(f64, f64, f64, f64), String> {
+    let (sun, sun_speed) = eph.planet_longitude_and_speed(jd_ut, SUN_ID)?;
+    if !sun.is_finite() {
+        return Err(format!(
+            "ephemeris returned non-finite Sun longitude {sun} at JD(UT) {jd_ut}"
+        ));
+    }
+    if !sun_speed.is_finite() {
+        return Err(format!(
+            "ephemeris returned non-finite Sun longitude speed {sun_speed} at JD(UT) {jd_ut}"
+        ));
+    }
+    let (moon, moon_speed) = eph.planet_longitude_and_speed(jd_ut, MOON_ID)?;
+    if !moon.is_finite() {
+        return Err(format!(
+            "ephemeris returned non-finite Moon longitude {moon} at JD(UT) {jd_ut}"
+        ));
+    }
+    if !moon_speed.is_finite() {
+        return Err(format!(
+            "ephemeris returned non-finite Moon longitude speed {moon_speed} at JD(UT) {jd_ut}"
+        ));
+    }
+    Ok((
+        sun.rem_euclid(360.0),
+        moon.rem_euclid(360.0),
+        sun_speed,
+        moon_speed,
+    ))
 }
 
 /// How an ephemeris (sidereal) sun longitude is converted to the tropical
@@ -2098,47 +2139,19 @@ pub struct KaranaWindow {
     pub end_jd_ut: f64,
 }
 
-/// Instantaneous daily longitude motion (deg/day) of `planet` at
-/// `jd_ut` via the ephemeris trait's
-/// [`Ephemeris::planet_longitude_speed_deg_day`]: exact Swiss
-/// `FLG_SPEED` values (`_planet_speed_info` xx[3], drik.py:388-411)
-/// for the Swiss backend, central-difference estimates for other
-/// backends (the trait default, exact for linear motion). This is
-/// the speed source of `drik.tithi_using_planet_speed`
-/// (`daily_moon_speed`/`daily_sun_speed`, drik.py:698-699). Note a
-/// *forward* difference `lon(jd+1)-lon(jd)` (drik's
-/// `_lunar_daily_motion` :256, not used by that path) would bias
-/// the tithi end by ~9 minutes at Delhi 1990.
-fn daily_motion_at<E: Ephemeris>(eph: &E, jd_ut: f64, planet: u8) -> Result<f64, String> {
-    let speed = eph.planet_longitude_speed_deg_day(jd_ut, planet)?;
-    if !speed.is_finite() {
-        return Err(format!(
-            "ephemeris returned non-finite {} longitude speed {speed} at JD(UT) {jd_ut}",
-            body_name(planet)
-        ));
-    }
-    Ok(speed)
-}
-
-/// Tithi window containing `jd_ut`, porting the default planet-speed
-/// path of `drik.tithi` (`tithi_using_planet_speed`, drik.py:684;
-/// `const.use_planet_speed_for_panchangam_end_timings = True`):
-/// constant-speed extrapolation from the instant using instantaneous
-/// Sun/Moon motions and the day's sunrise-to-next-sunrise length
-/// (`day_length + night_length`), exactly as Python computes
-/// `end_time`/`start_time` float hours — returned here as absolute
-/// UT JDs. Index uses this crate's `floor(elongation/12)+1`
-/// convention (Python's `ceil` differs only at exact multiples).
-/// Errors when the relative daily motion is non-positive, the
-/// ephemeris fails, or sunrise/sunset/the next sunrise do not occur
-/// on their local dates (polar) — [`panchanga_at`]'s index-only
-/// partial report remains available in that case.
-pub fn tithi_window_at<E: Ephemeris>(
+/// Shared implementation of [`tithi_window_at`] /
+/// [`tithi_window_at_with_mode`]. Fetches Sun/Moon longitude and speed in
+/// one `planet_longitude_and_speed` call per body, and derives both
+/// sunrise endpoints from the requested rise/set convention.
+fn tithi_window_inner<E: Ephemeris>(
     eph: &E,
     jd_ut: f64,
     lat_deg: f64,
     lon_geo_deg: f64,
     tz_hours: f64,
+    mode: AyanamsaMode,
+    elevation_m: f64,
+    rise_mode: RiseSetMode,
 ) -> Result<TithiWindow, String> {
     if !jd_ut.is_finite()
         || !lat_deg.is_finite()
@@ -2147,12 +2160,11 @@ pub fn tithi_window_at<E: Ephemeris>(
     {
         return Err("tithi_window_at: non-finite jd/lat/lon/tz argument".to_string());
     }
-    let (sun_lon, moon_lon) = sun_moon_longitudes(eph, jd_ut)?;
+    let (sun_lon, moon_lon, sun_daily, moon_daily) =
+        sun_moon_longitudes_and_speeds(eph, jd_ut)?;
     let index = tithi_index(sun_lon, moon_lon);
     let elongation = elongation_deg(sun_lon, moon_lon);
     let degrees_left = index as f64 * 12.0 - elongation;
-    let moon_daily = daily_motion_at(eph, jd_ut, MOON_ID)?;
-    let sun_daily = daily_motion_at(eph, jd_ut, SUN_ID)?;
     let rel = moon_daily - sun_daily;
     if rel <= 0.0 {
         return Err(format!(
@@ -2166,10 +2178,10 @@ pub fn tithi_window_at<E: Ephemeris>(
         lon_geo_deg,
         tz_hours,
         true,
-        SUNRISE_ALTITUDE_DEG,
-        AyanamsaMode::Backend,
-        0.0,
-        RiseSetMode::Hindu,
+        rise_mode.sun_altitude_deg(),
+        mode,
+        elevation_m,
+        rise_mode,
     )?;
     let next_sunrise = find_sun_event(
         eph,
@@ -2178,10 +2190,10 @@ pub fn tithi_window_at<E: Ephemeris>(
         lon_geo_deg,
         tz_hours,
         true,
-        SUNRISE_ALTITUDE_DEG,
-        AyanamsaMode::Backend,
-        0.0,
-        RiseSetMode::Hindu,
+        rise_mode.sun_altitude_deg(),
+        mode,
+        elevation_m,
+        rise_mode,
     )?;
     let one_day_hours = (next_sunrise - sunrise) * 24.0;
     let end_delta_h = degrees_left / rel * one_day_hours;
@@ -2194,11 +2206,69 @@ pub fn tithi_window_at<E: Ephemeris>(
     })
 }
 
+/// Tithi window containing `jd_ut`, porting the default planet-speed
+/// path of `drik.tithi` (`tithi_using_planet_speed`, drik.py:684;
+/// `const.use_planet_speed_for_panchangam_end_timings = True`):
+/// constant-speed extrapolation from the instant using instantaneous
+/// Sun/Moon motions and the day's sunrise-to-next-sunrise length
+/// (`day_length + night_length`), exactly as Python computes
+/// `end_time`/`start_time` float hours — returned here as absolute
+/// UT JDs. Index uses this crate's `floor(elongation/12)+1`
+/// convention (Python's `ceil` differs only at exact multiples).
+/// Uses the crate-default `Hindu` rise/set convention; use
+/// [`tithi_window_at_with_mode`] to select `Apparent`.
+/// Errors when the relative daily motion is non-positive, the
+/// ephemeris fails, or sunrise/sunset/the next sunrise do not occur
+/// on their local dates (polar) — [`panchanga_at`]'s index-only
+/// partial report remains available in that case.
+pub fn tithi_window_at<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    lat_deg: f64,
+    lon_geo_deg: f64,
+    tz_hours: f64,
+) -> Result<TithiWindow, String> {
+    tithi_window_inner(
+        eph,
+        jd_ut,
+        lat_deg,
+        lon_geo_deg,
+        tz_hours,
+        AyanamsaMode::Backend,
+        0.0,
+        RiseSetMode::Hindu,
+    )
+}
+
+/// Like [`tithi_window_at`] with an explicit solar rise/set convention
+/// (used for both the queried date's sunrise and the next day's sunrise
+/// in the day-length extrapolation).
+pub fn tithi_window_at_with_mode<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    lat_deg: f64,
+    lon_geo_deg: f64,
+    tz_hours: f64,
+    rise_mode: RiseSetMode,
+) -> Result<TithiWindow, String> {
+    tithi_window_inner(
+        eph,
+        jd_ut,
+        lat_deg,
+        lon_geo_deg,
+        tz_hours,
+        AyanamsaMode::Backend,
+        0.0,
+        rise_mode,
+    )
+}
+
 /// Karana window containing `jd_ut`, porting `drik.karana`
 /// (drik.py:1036): the tithi window (see [`tithi_window_at`]) split
 /// at its time midpoint; the first half is karana `2*tithi-1`, the
 /// second `2*tithi` (instant strictly after the midpoint takes the
-/// second half, as Python's `birth_time_hrs > _t_mid`).
+/// second half, as Python's `birth_time_hrs > _t_mid`). Uses the
+/// crate-default `Hindu` rise/set convention.
 pub fn karana_window_at<E: Ephemeris>(
     eph: &E,
     jd_ut: f64,
@@ -2206,20 +2276,56 @@ pub fn karana_window_at<E: Ephemeris>(
     lon_geo_deg: f64,
     tz_hours: f64,
 ) -> Result<KaranaWindow, String> {
-    let tw = tithi_window_at(eph, jd_ut, lat_deg, lon_geo_deg, tz_hours)?;
+    karana_window_at_with_mode(
+        eph,
+        jd_ut,
+        lat_deg,
+        lon_geo_deg,
+        tz_hours,
+        RiseSetMode::Hindu,
+    )
+}
+
+/// Like [`karana_window_at`] with an explicit solar rise/set convention.
+/// Computes the underlying tithi window once via the shared inner helper.
+pub fn karana_window_at_with_mode<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    lat_deg: f64,
+    lon_geo_deg: f64,
+    tz_hours: f64,
+    rise_mode: RiseSetMode,
+) -> Result<KaranaWindow, String> {
+    let tw = tithi_window_inner(
+        eph,
+        jd_ut,
+        lat_deg,
+        lon_geo_deg,
+        tz_hours,
+        AyanamsaMode::Backend,
+        0.0,
+        rise_mode,
+    )?;
+    Ok(karana_window_from_tithi(&tw, jd_ut))
+}
+
+/// Split an already-computed [`TithiWindow`] into the half-tithi karana
+/// containing `jd_ut`, avoiding a second tithi-window solve when callers
+/// need both windows (e.g. `/api/v1/ext/panchanga/windows`).
+pub fn karana_window_from_tithi(tw: &TithiWindow, jd_ut: f64) -> KaranaWindow {
     let mid = 0.5 * (tw.start_jd_ut + tw.end_jd_ut);
     if jd_ut > mid {
-        Ok(KaranaWindow {
+        KaranaWindow {
             index: 2 * tw.index,
             start_jd_ut: mid,
             end_jd_ut: tw.end_jd_ut,
-        })
+        }
     } else {
-        Ok(KaranaWindow {
+        KaranaWindow {
             index: 2 * tw.index - 1,
             start_jd_ut: tw.start_jd_ut,
             end_jd_ut: mid,
-        })
+        }
     }
 }
 
@@ -2557,59 +2663,146 @@ fn elongation_at<E: Ephemeris>(eph: &E, jd_ut: f64) -> Result<f64, String> {
     Ok(elongation_deg(sun, moon))
 }
 
-/// New moon (elongation 0) nearest `guess_jd`: samples elongation every
-/// 0.25 d over `guess ± 2 d` (as `drik.new_moon` does) to bracket the
-/// 360°->0° wrap, then bisects. (drik finishes with inverse-Lagrange
-/// interpolation; bisection on the same bracket agrees to well under a
-/// second for these smooth motions.)
-fn new_moon_near<E: Ephemeris>(eph: &E, guess_jd: f64) -> Result<f64, String> {
-    const STEP: f64 = 0.25;
-    let start = guess_jd - 2.0;
-    let mut prev_jd = start;
-    let mut prev_phase = elongation_at(eph, prev_jd)?;
-    for i in 1..=16 {
-        let jd = start + i as f64 * STEP;
-        let phase = elongation_at(eph, jd)?;
-        if prev_phase > 180.0 && phase <= 180.0 && prev_phase - phase > 180.0 {
-            // Wrapped through 0 within (prev_jd, jd]: lo is before the
-            // new moon (phase > 180), hi after it (phase <= 180).
-            let (mut lo, mut hi) = (prev_jd, jd);
-            for _ in 0..80 {
-                if hi - lo < 1e-9 {
-                    break;
-                }
-                let mid = 0.5 * (lo + hi);
-                if elongation_at(eph, mid)? > 180.0 {
-                    lo = mid;
-                } else {
-                    hi = mid;
-                }
-            }
-            return Ok(0.5 * (lo + hi));
-        }
-        prev_jd = jd;
-        prev_phase = phase;
+/// Mean synodic month length (days) used as the mean-motion jump seed.
+const MEAN_SYNODIC_MONTH_DAYS: f64 = 29.530588853;
+
+/// Find the previous (`direction < 0`) or next (`direction > 0`) new moon
+/// (Moon-Sun elongation crossing 360° -> 0°) relative to `anchor_jd_ut`.
+///
+/// The search seed comes from the actual elongation at the anchor (not a
+/// sunrise/tithi combination), then a safeguarded Newton iteration on the
+/// signed elongation uses `planet_longitude_and_speed` for the exact
+/// relative speed, with bisection fallback. The bracket begins at the
+/// anchor-phase-seeded root and expands symmetrically up to 32 days in
+/// the search direction, so ordinary non-uniform lunar motion cannot push
+/// the 360°->0° crossing outside the window.
+fn new_moon_crossing<E: Ephemeris>(
+    eph: &E,
+    anchor_jd_ut: f64,
+    direction: i32,
+) -> Result<f64, String> {
+    if !anchor_jd_ut.is_finite() {
+        return Err(format!("new-moon search: non-finite anchor JD {anchor_jd_ut}"));
     }
-    Err(format!(
-        "no new moon within +/-2 days of JD {guess_jd} (ephemeris failure?)"
-    ))
+    if direction != 1 && direction != -1 {
+        return Err(format!(
+            "new-moon search: direction must be +1 or -1, got {direction}"
+        ));
+    }
+    let (sun, moon) = sun_moon_longitudes(eph, anchor_jd_ut)?;
+    let elongation = elongation_deg(sun, moon);
+    if direction < 0 && elongation == 0.0 {
+        // The anchor is itself a new moon: it bounds the lunation
+        // containing the anchor on the previous side.
+        return Ok(anchor_jd_ut);
+    }
+    let phase_ahead = if direction > 0 {
+        if elongation == 0.0 {
+            360.0
+        } else {
+            360.0 - elongation
+        }
+    } else {
+        elongation
+    };
+    // Mean-motion jump seed (days) from the actual elongation.
+    let mean_rel = 360.0 / MEAN_SYNODIC_MONTH_DAYS;
+    let dt_guess = (phase_ahead / mean_rel).min(32.0);
+
+    // Signed phase from the nearest new moon in (-180, 180], oriented so
+    // the target root crosses from negative to positive as search distance
+    // s = direction * (jd - anchor_jd_ut) increases.
+    let residual_g = |jd: f64| -> Result<f64, String> {
+        let e = elongation_at(eph, jd)?;
+        let signed = if e > 180.0 { e - 360.0 } else { e };
+        Ok(direction as f64 * signed)
+    };
+
+    const MAX_OFFSET_DAYS: f64 = 32.0;
+    let mut half = 1.0_f64;
+    let (mut lo_s, mut hi_s);
+    loop {
+        lo_s = (dt_guess - half).max(0.0);
+        hi_s = (dt_guess + half).min(MAX_OFFSET_DAYS);
+        let g_lo = residual_g(anchor_jd_ut + direction as f64 * lo_s)?;
+        let g_hi = residual_g(anchor_jd_ut + direction as f64 * hi_s)?;
+        if g_lo < 0.0 && g_hi > 0.0 {
+            break;
+        }
+        if g_lo < 0.0 && g_hi == 0.0 {
+            return Ok(anchor_jd_ut + direction as f64 * hi_s);
+        }
+        if g_lo == 0.0 && g_hi > 0.0 && lo_s > 0.0 {
+            return Ok(anchor_jd_ut + direction as f64 * lo_s);
+        }
+        if lo_s <= 0.0 && hi_s >= MAX_OFFSET_DAYS {
+            return Err(format!(
+                "no new moon within {MAX_OFFSET_DAYS} days of JD {anchor_jd_ut} \
+                 (ephemeris failure?)"
+            ));
+        }
+        let next_half = half * 2.0;
+        if next_half <= half {
+            return Err(format!(
+                "no new moon within {MAX_OFFSET_DAYS} days of JD {anchor_jd_ut} \
+                 (ephemeris failure?)"
+            ));
+        }
+        half = next_half;
+    }
+
+    let mut s = if dt_guess > lo_s && dt_guess < hi_s {
+        dt_guess
+    } else {
+        0.5 * (lo_s + hi_s)
+    };
+    for _ in 0..50 {
+        let jd = anchor_jd_ut + direction as f64 * s;
+        let (sun, moon, sun_speed, moon_speed) = sun_moon_longitudes_and_speeds(eph, jd)?;
+        let e = elongation_deg(sun, moon);
+        let signed = if e > 180.0 { e - 360.0 } else { e };
+        let g = direction as f64 * signed;
+        if g == 0.0 || g.abs() <= 1e-9 {
+            return Ok(jd);
+        }
+        if g < 0.0 {
+            lo_s = s;
+        } else {
+            hi_s = s;
+        }
+        if hi_s - lo_s <= 1e-9 {
+            return Ok(anchor_jd_ut + direction as f64 * (0.5 * (lo_s + hi_s)));
+        }
+        let rel_speed = moon_speed - sun_speed;
+        let newton = if rel_speed.is_finite() && rel_speed > 0.0 {
+            s - g / rel_speed
+        } else {
+            f64::NAN
+        };
+        s = if newton.is_finite() && newton > lo_s && newton < hi_s {
+            newton
+        } else {
+            0.5 * (lo_s + hi_s)
+        };
+    }
+    Ok(anchor_jd_ut + direction as f64 * s)
 }
 
-/// `(lunar_month_index, adhika)` per `drik.lunar_month`'s core: anchor at
-/// the sunrise of the local date containing `jd_ut`, guess the bounding
-/// new moons from the tithi at `jd_ut` (as drik does), and compare the
-/// solar raasi (Sun's sign, 1..=12) at those new moons. At a new moon the
-/// Moon and Sun share a sign, so the Sun's sign stands in for drik's
-/// `raasi(new_moon)` Moon-sign lookup (its skipped-raasi correction is
-/// unreachable at the Moon's <= ~15°/day motion). The index formula
-/// `(solar_raasi + 1) % 12` is kept verbatim, quirk included.
+/// `(lunar_month_index, adhika)` per `drik.lunar_month`'s core: take the
+/// phase anchor `anchor_jd_ut` (the local-date sunrise for the public
+/// lunar-month functions, or an explicit instant anchor fallback), find the
+/// bounding new moons from the actual elongation at that anchor, and
+/// compare the solar raasi (Sun's sign, 1..=12) at those new moons. At a
+/// new moon the Moon and Sun share a sign, so the Sun's sign stands in
+/// for drik's `raasi(new_moon)` Moon-sign lookup (its skipped-raasi
+/// correction is unreachable at the Moon's <= ~15°/day motion). The index
+/// formula `(solar_raasi + 1) % 12` is kept verbatim, quirk included.
 fn lunar_month_core<E: Ephemeris>(
     eph: &E,
-    sunrise_jd_ut: f64,
-    tithi_at_jd: u32,
+    anchor_jd_ut: f64,
 ) -> Result<(u32, bool), String> {
-    let last_nm = new_moon_near(eph, sunrise_jd_ut - tithi_at_jd as f64)?;
-    let next_nm = new_moon_near(eph, sunrise_jd_ut + (30 - tithi_at_jd) as f64)?;
+    let last_nm = new_moon_crossing(eph, anchor_jd_ut, -1)?;
+    let next_nm = new_moon_crossing(eph, anchor_jd_ut, 1)?;
     let solar_raasi = |jd_nm: f64| -> Result<u32, String> {
         let (sun, _) = sun_moon_longitudes(eph, jd_nm)?;
         Ok((sun.rem_euclid(360.0) / 30.0).floor() as u32 + 1)
@@ -2627,41 +2820,46 @@ fn lunar_month_from_signs(this_solar_raasi: u32, next_solar_raasi: u32) -> (u32,
     ((this_solar_raasi + 1) % 12, adhika)
 }
 
+/// Shared lunar-month implementation anchored at a known phase anchor
+/// (`anchor_jd_ut`, normally the date's sunrise; callers with no sunrise
+/// may pass the query instant). Nija-maasa needs the previous month: its
+/// sunrise anchor 30 days earlier is looked up with the same rise/set
+/// mode and falls back to the instant anchor when no sunrise exists, and
+/// any failure of that previous-month lookup degrades to `nija = false`
+/// rather than failing the current month.
 #[allow(clippy::too_many_arguments)] // mirrors PyJHora's lunar-month helper
-fn lunar_month_inner<E: Ephemeris>(
+fn lunar_month_from_anchor_inner<E: Ephemeris>(
     eph: &E,
-    jd_ut: f64,
+    anchor_jd_ut: f64,
     lat_deg: f64,
     lon_geo_deg: f64,
     tz_hours: f64,
     mode: AyanamsaMode,
     elevation_m: f64,
-    sunrise_jd_ut: f64,
-    tithi_at_jd: u32,
+    rise_mode: RiseSetMode,
 ) -> Result<LunarMonth, String> {
-    let (index, adhika) = lunar_month_core(eph, sunrise_jd_ut, tithi_at_jd)?;
-    // Nija maasa (drik): not adhika, and the month 30 days earlier had
-    // the same index and was adhika. Only (index, adhika) of the
-    // previous month are needed, so the recursion is one core call.
+    let (index, adhika) = lunar_month_core(eph, anchor_jd_ut)?;
     let nija_maasa = if adhika {
         false
     } else {
-        let prev_jd = jd_ut - 30.0;
-        let prev_sunrise = find_sun_event(
+        let prev_probe = anchor_jd_ut - 30.0;
+        let prev_anchor = find_sun_event(
             eph,
-            prev_jd,
+            prev_probe,
             lat_deg,
             lon_geo_deg,
             tz_hours,
             true,
-            SUNRISE_ALTITUDE_DEG,
+            rise_mode.sun_altitude_deg(),
             mode,
             elevation_m,
-            RiseSetMode::Hindu,
-        )?;
-        let (ps, pm) = sun_moon_longitudes(eph, prev_jd)?;
-        let (pidx, padhika) = lunar_month_core(eph, prev_sunrise, tithi_index(ps, pm))?;
-        pidx == index && padhika
+            rise_mode,
+        )
+        .unwrap_or(prev_probe);
+        match lunar_month_core(eph, prev_anchor) {
+            Ok((pidx, padhika)) => pidx == index && padhika,
+            Err(_) => false,
+        }
     };
     Ok(LunarMonth {
         index,
@@ -2670,51 +2868,8 @@ fn lunar_month_inner<E: Ephemeris>(
     })
 }
 
-/// Amanta lunar month at `jd_ut` (index per [`LunarMonth`], including
-/// the oracle's Phalguna-as-0 quirk), using an ephemeris returning
-/// sidereal longitudes. Mirrors `drik.lunar_month`.
-pub fn lunar_month_at<E: Ephemeris>(
-    eph: &E,
-    jd_ut: f64,
-    lat_deg: f64,
-    lon_geo_deg: f64,
-    tz_hours: f64,
-) -> Result<LunarMonth, String> {
-    lunar_month_at_with_mode(
-        eph,
-        jd_ut,
-        lat_deg,
-        lon_geo_deg,
-        tz_hours,
-        AyanamsaMode::Backend,
-        0.0,
-    )
-}
-
-/// Like [`lunar_month_at`] but with a caller-supplied constant ayanamsa
-/// for the sunrise anchoring (0.0 = ephemeris already tropical). The
-/// lunar-month arithmetic itself uses the ephemeris longitudes as
-/// returned.
-pub fn lunar_month_at_with_ayanamsa<E: Ephemeris>(
-    eph: &E,
-    jd_ut: f64,
-    lat_deg: f64,
-    lon_geo_deg: f64,
-    tz_hours: f64,
-    ayanamsa_deg: f64,
-) -> Result<LunarMonth, String> {
-    lunar_month_at_with_mode(
-        eph,
-        jd_ut,
-        lat_deg,
-        lon_geo_deg,
-        tz_hours,
-        AyanamsaMode::Constant(ayanamsa_deg),
-        0.0,
-    )
-}
-
-fn lunar_month_at_with_mode<E: Ephemeris>(
+#[allow(clippy::too_many_arguments)] // flat JD/place/mode mirror per crate style
+fn lunar_month_at_inner<E: Ephemeris>(
     eph: &E,
     jd_ut: f64,
     lat_deg: f64,
@@ -2722,6 +2877,7 @@ fn lunar_month_at_with_mode<E: Ephemeris>(
     tz_hours: f64,
     mode: AyanamsaMode,
     elevation_m: f64,
+    rise_mode: RiseSetMode,
 ) -> Result<LunarMonth, String> {
     if !jd_ut.is_finite()
         || !lat_deg.is_finite()
@@ -2737,22 +2893,144 @@ fn lunar_month_at_with_mode<E: Ephemeris>(
         lon_geo_deg,
         tz_hours,
         true,
-        SUNRISE_ALTITUDE_DEG,
+        rise_mode.sun_altitude_deg(),
         mode,
         elevation_m,
-        RiseSetMode::Hindu,
+        rise_mode,
     )?;
-    let (sun, moon) = sun_moon_longitudes(eph, jd_ut)?;
-    lunar_month_inner(
+    lunar_month_from_anchor_inner(
         eph,
-        jd_ut,
+        sunrise,
         lat_deg,
         lon_geo_deg,
         tz_hours,
         mode,
         elevation_m,
-        sunrise,
-        tithi_index(sun, moon),
+        rise_mode,
+    )
+}
+
+/// Amanta lunar month at `jd_ut` (index per [`LunarMonth`], including
+/// the oracle's Phalguna-as-0 quirk), using an ephemeris returning
+/// sidereal longitudes. Mirrors `drik.lunar_month` with the crate-default
+/// `Hindu` rise/set convention for the sunrise anchor.
+pub fn lunar_month_at<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    lat_deg: f64,
+    lon_geo_deg: f64,
+    tz_hours: f64,
+) -> Result<LunarMonth, String> {
+    lunar_month_at_inner(
+        eph,
+        jd_ut,
+        lat_deg,
+        lon_geo_deg,
+        tz_hours,
+        AyanamsaMode::Backend,
+        0.0,
+        RiseSetMode::Hindu,
+    )
+}
+
+/// Like [`lunar_month_at`] with an explicit solar rise/set convention for
+/// the sunrise anchor (and the previous-month sunrise anchor used by the
+/// nija-maasa check).
+pub fn lunar_month_at_with_mode<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    lat_deg: f64,
+    lon_geo_deg: f64,
+    tz_hours: f64,
+    rise_mode: RiseSetMode,
+) -> Result<LunarMonth, String> {
+    lunar_month_at_inner(
+        eph,
+        jd_ut,
+        lat_deg,
+        lon_geo_deg,
+        tz_hours,
+        AyanamsaMode::Backend,
+        0.0,
+        rise_mode,
+    )
+}
+
+/// Like [`lunar_month_at`] but with a caller-supplied constant ayanamsa
+/// for the sunrise anchoring (0.0 = ephemeris already tropical). The
+/// lunar-month arithmetic itself uses the ephemeris longitudes as
+/// returned.
+pub fn lunar_month_at_with_ayanamsa<E: Ephemeris>(
+    eph: &E,
+    jd_ut: f64,
+    lat_deg: f64,
+    lon_geo_deg: f64,
+    tz_hours: f64,
+    ayanamsa_deg: f64,
+) -> Result<LunarMonth, String> {
+    lunar_month_at_inner(
+        eph,
+        jd_ut,
+        lat_deg,
+        lon_geo_deg,
+        tz_hours,
+        AyanamsaMode::Constant(ayanamsa_deg),
+        0.0,
+        RiseSetMode::Hindu,
+    )
+}
+
+/// Amanta lunar month computed from an explicit phase anchor
+/// `anchor_jd_ut` (UT JD), without requiring a sunrise lookup on the
+/// anchor date. Pass the already-computed sunrise when available; at
+/// polar dates where no sunrise exists pass the query instant as the
+/// anchor (best-effort degradation). Nija-maasa looks for a sunrise 30
+/// days earlier with the same convention, falls back to the instant
+/// anchor when unavailable, and degrades to `nija_maasa = false` if the
+/// previous month cannot be computed.
+pub fn lunar_month_from_anchor<E: Ephemeris>(
+    eph: &E,
+    anchor_jd_ut: f64,
+    lat_deg: f64,
+    lon_geo_deg: f64,
+    tz_hours: f64,
+) -> Result<LunarMonth, String> {
+    lunar_month_from_anchor_with_mode(
+        eph,
+        anchor_jd_ut,
+        lat_deg,
+        lon_geo_deg,
+        tz_hours,
+        RiseSetMode::Hindu,
+    )
+}
+
+/// Like [`lunar_month_from_anchor`] with an explicit solar rise/set
+/// convention for the previous-month (nija) sunrise probe.
+pub fn lunar_month_from_anchor_with_mode<E: Ephemeris>(
+    eph: &E,
+    anchor_jd_ut: f64,
+    lat_deg: f64,
+    lon_geo_deg: f64,
+    tz_hours: f64,
+    rise_mode: RiseSetMode,
+) -> Result<LunarMonth, String> {
+    if !anchor_jd_ut.is_finite()
+        || !lat_deg.is_finite()
+        || !lon_geo_deg.is_finite()
+        || !tz_hours.is_finite()
+    {
+        return Err("lunar_month_from_anchor: non-finite jd/lat/lon/tz argument".to_string());
+    }
+    lunar_month_from_anchor_inner(
+        eph,
+        anchor_jd_ut,
+        lat_deg,
+        lon_geo_deg,
+        tz_hours,
+        AyanamsaMode::Backend,
+        0.0,
+        rise_mode,
     )
 }
 
@@ -2788,15 +3066,16 @@ fn planet_longitude_at<E: Ephemeris>(eph: &E, jd_ut: f64, planet: u8) -> Result<
 /// Python semantics mirrored: an instant already within 1e-4° of the
 /// target boundary is nudged 0.01 d in the search direction first
 /// (:3180-3182), so exact-boundary inputs resolve to the neighbouring
-/// crossing in the search direction, not `jd_ut` itself. The bracket
-/// scan + bisection replaces Python's kinematic predictive jumps /
-/// false position, with the same crossing bracketed. Return is a UT JD
-/// (Python returns a local JD), per crate convention.
+/// crossing in the search direction, not `jd_ut` itself. A mean-motion
+/// jump seed locates the expected crossing, then a safeguarded
+/// Newton/bisection step on the sign-boundary residual using
+/// `planet_longitude_and_speed` refines it (no fixed-step scan). Return
+/// is a UT JD (Python returns a local JD), per crate convention.
 ///
 /// Direct-motion bodies (Sun, Moon) are the supported pub-API cases;
 /// for other planets the nearest crossing in the search direction is
-/// returned as long as the scan step does not jump over a double
-/// crossing (retrograde stations near a boundary can defeat that).
+/// returned for direct motion (retrograde stations near a boundary can
+/// defeat the direct-motion assumption).
 /// Python's Rahu boundary inversion (:3136-3139) and ascendant entry
 /// (`next_ascendant_entry_date`, houses-based) are not ported.
 fn planet_sign_entry<E: Ephemeris>(
@@ -2828,15 +3107,27 @@ fn planet_sign_entry<E: Ephemeris>(
     });
     let target = entered_sign as f64 * 30.0;
 
-    // Scan step / cap by body (Python bracket_steps/max_speeds table,
-    // :3152-3174, rounded conservatively): a full sign for the Sun is
-    // <= ~32 d (min speed ~0.95°/d), a targeted Sun sign <= one
-    // sidereal year; the Moon crosses a sign in <= ~3 d, any sign
-    // within one sidereal month (27.3 d).
-    let (step, cap): (f64, f64) = match planet {
-        SUN_ID => (0.5, if target_sign.is_some() { 400.0 } else { 45.0 }),
-        MOON_ID => (0.25, if target_sign.is_some() { 40.0 } else { 6.0 }),
-        _ => (0.5, 400.0),
+    // Search cap by body (Python max_speeds table, :3152-3174, rounded
+    // conservatively): a full sign for the Sun is <= ~32 d (min speed
+    // ~0.95°/d), a targeted Sun sign <= one sidereal year; the Moon
+    // crosses a sign in <= ~3 d, any sign within one sidereal month
+    // (27.3 d).
+    let cap: f64 = match planet {
+        SUN_ID => {
+            if target_sign.is_some() {
+                400.0
+            } else {
+                45.0
+            }
+        }
+        MOON_ID => {
+            if target_sign.is_some() {
+                40.0
+            } else {
+                6.0
+            }
+        }
+        _ => 400.0,
     };
 
     // Nudge off an exact-boundary start, as Python (:3180-3182).
@@ -2847,60 +3138,131 @@ fn planet_sign_entry<E: Ephemeris>(
         (jd_ut, lon0)
     };
 
-    let diff_at = |eph: &E, t: f64| -> Result<f64, String> {
-        Ok(angular_diff_deg(
-            planet_longitude_at(eph, t, planet)?,
-            target,
-        ))
-    };
-    let mut prev_t = start_jd;
-    let mut prev_d = angular_diff_deg(start_lon, target);
-    let steps = (cap / step).ceil() as i64;
-    for i in 1..=steps.max(1) {
-        let t = start_jd + direction as f64 * step * i as f64;
-        let d = diff_at(eph, t)?;
-        let crossed = if direction > 0 {
-            prev_d < 0.0 && d >= 0.0
-        } else {
-            prev_d > 0.0 && d <= 0.0
-        };
-        if crossed {
-            if d == 0.0 {
-                return Ok((entered_sign, t));
-            }
-            // Bisect between prev_t and t (absolute-time order),
-            // keeping diff(lo) on the pre-crossing side.
-            let (mut lo, mut hi, mut dlo) = if prev_t < t {
-                (prev_t, t, prev_d)
+    // Mean-motion jump seed in the search direction. The angular travel
+    // is the positive distance to the target boundary in the chosen
+    // direction (full cycle when the start sits on the boundary after
+    // the exact-boundary nudge).
+    let mean_rate = match planet {
+        SUN_ID => 360.0 / SIDEREAL_YEAR_DAYS,
+        MOON_ID => 360.0 / 27.321661,
+        _ => {
+            let (_, speed) = eph.planet_longitude_and_speed(start_jd, planet)?;
+            if speed.is_finite() && speed > 0.0 {
+                speed
             } else {
-                (t, prev_t, d)
-            };
-            for _ in 0..80 {
-                if hi - lo < 1e-9 {
-                    break;
-                }
-                let mid = 0.5 * (lo + hi);
-                let dm = diff_at(eph, mid)?;
-                if dm == 0.0 {
-                    return Ok((entered_sign, mid));
-                }
-                if (dm < 0.0) == (dlo < 0.0) {
-                    lo = mid;
-                    dlo = dm;
-                } else {
-                    hi = mid;
-                }
+                360.0 / SIDEREAL_YEAR_DAYS
             }
-            return Ok((entered_sign, 0.5 * (lo + hi)));
         }
-        prev_t = t;
-        prev_d = d;
+    };
+    let travel_deg = if direction > 0 {
+        if target > start_lon {
+            target - start_lon
+        } else {
+            target + 360.0 - start_lon
+        }
+    } else if target < start_lon {
+        start_lon - target
+    } else {
+        start_lon + 360.0 - target
+    };
+    let s_seed = if mean_rate.is_finite() && mean_rate > 0.0 {
+        (travel_deg / mean_rate).clamp(0.0, cap)
+    } else {
+        0.0
+    };
+
+    // Residual oriented so the target crossing goes negative -> positive
+    // as search distance s increases (direct motion, forward or backward).
+    let residual_g = |jd: f64| -> Result<f64, String> {
+        Ok(direction as f64
+            * angular_diff_deg(planet_longitude_at(eph, jd, planet)?, target))
+    };
+
+    // Bracket around the jump seed, expanding symmetrically up to cap.
+    let mut half = 2.0_f64.min(cap);
+    let (mut lo_s, mut hi_s);
+    loop {
+        lo_s = (s_seed - half).max(0.0);
+        hi_s = (s_seed + half).min(cap);
+        let g_lo = residual_g(start_jd + direction as f64 * lo_s)?;
+        let g_hi = residual_g(start_jd + direction as f64 * hi_s)?;
+        if g_lo < 0.0 && g_hi > 0.0 {
+            break;
+        }
+        if g_lo < 0.0 && g_hi == 0.0 {
+            return Ok((entered_sign, start_jd + direction as f64 * hi_s));
+        }
+        if g_lo == 0.0 && g_hi > 0.0 && lo_s > 0.0 {
+            return Ok((entered_sign, start_jd + direction as f64 * lo_s));
+        }
+        if lo_s <= 0.0 && hi_s >= cap {
+            return Err(format!(
+                "no {} entry into sign {entered_sign} within {cap} days {} JD(UT) {jd_ut}",
+                body_name(planet),
+                if direction > 0 { "after" } else { "before" }
+            ));
+        }
+        let next_half = half * 2.0;
+        if next_half <= half {
+            return Err(format!(
+                "no {} entry into sign {entered_sign} within {cap} days {} JD(UT) {jd_ut}",
+                body_name(planet),
+                if direction > 0 { "after" } else { "before" }
+            ));
+        }
+        half = next_half;
     }
-    Err(format!(
-        "no {} entry into sign {entered_sign} within {cap} days {} JD(UT) {jd_ut}",
-        body_name(planet),
-        if direction > 0 { "after" } else { "before" }
-    ))
+
+    // Safeguarded Newton on the oriented residual; bisection whenever the
+    // Newton step leaves the bracket or speed is non-positive.
+    let mut s = if s_seed > lo_s && s_seed < hi_s {
+        s_seed
+    } else {
+        0.5 * (lo_s + hi_s)
+    };
+    for _ in 0..50 {
+        let jd = start_jd + direction as f64 * s;
+        let (lon, speed) = eph.planet_longitude_and_speed(jd, planet)?;
+        if !lon.is_finite() {
+            return Err(format!(
+                "ephemeris returned non-finite {} longitude {lon} at JD(UT) {jd}",
+                body_name(planet)
+            ));
+        }
+        if !speed.is_finite() {
+            return Err(format!(
+                "ephemeris returned non-finite {} longitude speed {speed} at JD(UT) {jd}",
+                body_name(planet)
+            ));
+        }
+        let g = direction as f64 * angular_diff_deg(lon.rem_euclid(360.0), target);
+        if g == 0.0 || g.abs() <= 1e-9 {
+            return Ok((entered_sign, jd));
+        }
+        if g < 0.0 {
+            lo_s = s;
+        } else {
+            hi_s = s;
+        }
+        if hi_s - lo_s <= 1e-9 {
+            return Ok((
+                entered_sign,
+                start_jd + direction as f64 * (0.5 * (lo_s + hi_s)),
+            ));
+        }
+        // dg/ds = signed longitude speed for direct motion.
+        let newton = if speed > 0.0 {
+            s - g / speed
+        } else {
+            f64::NAN
+        };
+        s = if newton.is_finite() && newton > lo_s && newton < hi_s {
+            newton
+        } else {
+            0.5 * (lo_s + hi_s)
+        };
+    }
+    Ok((entered_sign, start_jd + direction as f64 * s))
 }
 
 /// Next Sun sign entry (sankranti) at/after `jd_ut`: the instant the
@@ -3568,16 +3930,17 @@ fn panchanga_extended_inner<E: Ephemeris>(
     };
 
     let (lunar_month, lunar_month_error) = if sunrise_jd.is_finite() {
-        match lunar_month_inner(
+        // Reuse the already-computed sunrise (same rise/set mode as
+        // basics) as the lunar-month phase anchor.
+        match lunar_month_from_anchor_inner(
             eph,
-            jd_ut,
+            sunrise_jd,
             lat_deg,
             lon_geo_deg,
             tz_hours,
             mode,
             elevation_m,
-            sunrise_jd,
-            basics.tithi_index,
+            rise_mode,
         ) {
             Ok(lm) => (lm, None),
             Err(e) => (
@@ -3642,7 +4005,7 @@ fn panchanga_extended_inner<E: Ephemeris>(
                 lon_geo_deg,
                 tz_hours,
                 false,
-                SUNRISE_ALTITUDE_DEG,
+                rise_mode.sun_altitude_deg(),
                 mode,
                 elevation_m,
                 rise_mode,
@@ -3655,7 +4018,7 @@ fn panchanga_extended_inner<E: Ephemeris>(
                         lon_geo_deg,
                         tz_hours,
                         true,
-                        SUNRISE_ALTITUDE_DEG,
+                        rise_mode.sun_altitude_deg(),
                         mode,
                         elevation_m,
                         rise_mode,
@@ -3784,9 +4147,12 @@ pub fn panchanga_extended_at<E: Ephemeris>(
 }
 
 /// Like [`panchanga_extended_at`] with a selectable solar rise/set
-/// convention. The chosen sunrise/sunset drives every sun-derived limb
-/// (moonrise/set is unaffected; shubha hora and both Choghadiya tables
-/// use the chosen day/night spans).
+/// convention. The chosen sunrise/sunset drives every sun-derived limb,
+/// including the sunrise phase anchor for the lunar month (which uses
+/// the same rise/set mode for its nija-maasa previous-month lookup),
+/// shubha hora and both Choghadiya tables; moonrise/moonset use the same
+/// mode where the backend supports it (otherwise the generic altitude
+/// solver applies its documented crossing altitude).
 pub fn panchanga_extended_at_with_mode<E: Ephemeris>(
     eph: &E,
     jd_ut: f64,
@@ -4462,6 +4828,67 @@ mod tests {
         }
     }
 
+    /// Real Swiss Ephemeris for regression tests: prefers the workspace
+    /// `ephe` directory (same .se1 files as the parity oracle) and falls
+    /// back to `SwissEphemeris::new` (Moshier) if run outside the repo.
+    fn swiss_test_ephemeris() -> jyotish_ephem::SwissEphemeris {
+        let ephe = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ephe");
+        if ephe.is_dir() {
+            jyotish_ephem::SwissEphemeris::with_ephe_path(
+                jyotish_ephem::AyanamsaMode::Lahiri,
+                ephe,
+            )
+        } else {
+            jyotish_ephem::SwissEphemeris::new(jyotish_ephem::AyanamsaMode::Lahiri)
+        }
+    }
+
+    /// Linear ephemeris with a new moon at `jd_new_moon` and a stub
+    /// rise/set backend that returns deliberately different Hindu
+    /// (06:00 local) and Apparent (18:00 local) sunrises. Used to pin
+    /// rise-mode propagation through the lunar-month path.
+    struct ModeSunriseEphemeris {
+        jd_new_moon: f64,
+        sun0: f64,
+        sun_rate: f64,
+        rel_rate: f64,
+    }
+
+    impl Ephemeris for ModeSunriseEphemeris {
+        fn planet_longitude(&self, jd_ut: f64, planet: u8) -> Result<f64, String> {
+            let dt = jd_ut - self.jd_new_moon;
+            let sun = (self.sun0 + self.sun_rate * dt).rem_euclid(360.0);
+            match planet {
+                SUN_ID => Ok(sun),
+                MOON_ID => Ok((sun + self.rel_rate * dt).rem_euclid(360.0)),
+                other => Err(format!("unexpected planet id {other}")),
+            }
+        }
+
+        fn rise_set_hindu(
+            &self,
+            jd_ut_seed: f64,
+            _body: u8,
+            _rising: bool,
+            _lat_deg: f64,
+            _lon_deg: f64,
+            _elevation_m: f64,
+        ) -> Option<Result<Option<f64>, String>> {
+            Some(Ok(Some(jd_ut_seed + 0.25)))
+        }
+
+        fn rise_set_apparent(
+            &self,
+            jd_ut_seed: f64,
+            _rising: bool,
+            _lat_deg: f64,
+            _lon_deg: f64,
+            _elevation_m: f64,
+        ) -> Option<Result<Option<f64>, String>> {
+            Some(Ok(Some(jd_ut_seed + 0.75)))
+        }
+    }
+
     /// Local time-of-day in seconds (0..86400).
     fn local_seconds(jd_ut: f64, tz_hours: f64) -> f64 {
         local_hour(jd_ut, tz_hours) * 3600.0
@@ -4645,6 +5072,138 @@ mod tests {
         assert_eq!(lm3.index, 0);
         assert!(!lm3.adhika_maasa);
         assert!(lm3.nija_maasa);
+    }
+
+    #[test]
+    fn regression_bug30_new_moon_lunar_month_dates() {
+        // Verified failing dates from docs/AUDIT-FIXES.md (BUG-30), on the
+        // real Swiss ephemeris: the old ±2-day scan seeded from
+        // sunrise - tithi-at-query failed lunar_month_at / returned the
+        // sentinel lunar_month in panchanga_extended_at.
+        let eph = swiss_test_ephemeris();
+        let (lat, lon, tz) = (28.6139, 77.209, 5.5);
+        let cases: [(&str, f64, Option<u32>); 3] = [
+            ("Delhi 1990-01-11 12:00 IST", 2447902.7708333335, Some(16)),
+            ("Delhi 2000-01-01 18:30 IST", 2451545.041666667, Some(26)),
+            ("Delhi sunrise-anchored sample", 2452009.5244412455, None),
+        ];
+        for (label, jd_ut, expected_tithi) in cases {
+            let (sun, moon) = sun_moon_longitudes(&eph, jd_ut).unwrap();
+            let tithi = tithi_index(sun, moon);
+            if let Some(expected) = expected_tithi {
+                assert_eq!(tithi, expected, "{label}: tithi");
+            }
+            let lm = lunar_month_at(&eph, jd_ut, lat, lon, tz)
+                .unwrap_or_else(|e| panic!("{label}: lunar_month_at failed: {e}"));
+            assert!(lm.index <= 11, "{label}: impossible lunar index {}", lm.index);
+            let ext = panchanga_extended_at(&eph, jd_ut, lat, lon, tz)
+                .unwrap_or_else(|e| panic!("{label}: panchanga_extended_at failed: {e}"));
+            assert!(
+                ext.lunar_month_error.is_none(),
+                "{label}: lunar_month_error = {:?}",
+                ext.lunar_month_error
+            );
+            assert_eq!(ext.lunar_month, lm, "{label}: extended vs direct month");
+            eprintln!(
+                "{label}: jd={jd_ut} tithi={tithi} lunar_month={lm:?} adhika={} nija={}",
+                lm.adhika_maasa, lm.nija_maasa
+            );
+            if label.contains("2000-01-01") {
+                assert_ne!(lm.index, 0, "{label}: expected non-sentinel month index");
+            }
+        }
+    }
+
+    #[test]
+    fn tithi_and_karana_windows_propagate_rise_mode() {
+        let eph = delhi_linear();
+        let elongation = 49.892698;
+        let degrees_left = 12.0 * 5.0 - elongation;
+        let rel = 13.176358 - 0.98564736;
+        for mode in [RiseSetMode::Hindu, RiseSetMode::Apparent] {
+            let sunrise =
+                sunrise_jd_ut_with_mode(&eph, DELHI_JD0, 28.6139, 77.209, 5.5, mode).unwrap();
+            let next_sunrise =
+                sunrise_jd_ut_with_mode(&eph, DELHI_JD0 + 1.0, 28.6139, 77.209, 5.5, mode)
+                    .unwrap();
+            let one_day_hours = (next_sunrise - sunrise) * 24.0;
+            let end_delta_h = degrees_left / rel * one_day_hours;
+            let frac_left = degrees_left / 12.0;
+            let start_delta_h = end_delta_h - end_delta_h / frac_left;
+            let tw =
+                tithi_window_at_with_mode(&eph, DELHI_JD0, 28.6139, 77.209, 5.5, mode).unwrap();
+            assert_eq!(tw.index, 5);
+            assert_close(tw.end_jd_ut, DELHI_JD0 + end_delta_h / 24.0, 1e-9);
+            assert_close(tw.start_jd_ut, DELHI_JD0 + start_delta_h / 24.0, 1e-9);
+            let kw =
+                karana_window_at_with_mode(&eph, DELHI_JD0, 28.6139, 77.209, 5.5, mode).unwrap();
+            assert_eq!(kw.index, 9);
+            assert_close(kw.start_jd_ut, tw.start_jd_ut, 1e-12);
+            assert_close(kw.end_jd_ut, 0.5 * (tw.start_jd_ut + tw.end_jd_ut), 1e-12);
+        }
+        let tw_h = tithi_window_at(&eph, DELHI_JD0, 28.6139, 77.209, 5.5).unwrap();
+        let tw_a = tithi_window_at_with_mode(
+            &eph,
+            DELHI_JD0,
+            28.6139,
+            77.209,
+            5.5,
+            RiseSetMode::Apparent,
+        )
+        .unwrap();
+        assert_ne!(
+            tw_h.end_jd_ut, tw_a.end_jd_ut,
+            "Apparent mode must use the apparent sunrise-to-sunrise length"
+        );
+        let kw_h = karana_window_at(&eph, DELHI_JD0, 28.6139, 77.209, 5.5).unwrap();
+        let kw_a = karana_window_at_with_mode(
+            &eph,
+            DELHI_JD0,
+            28.6139,
+            77.209,
+            5.5,
+            RiseSetMode::Apparent,
+        )
+        .unwrap();
+        assert_eq!(kw_h.end_jd_ut, 0.5 * (tw_h.start_jd_ut + tw_h.end_jd_ut));
+        assert_eq!(kw_a.end_jd_ut, 0.5 * (tw_a.start_jd_ut + tw_a.end_jd_ut));
+    }
+
+    #[test]
+    fn lunar_month_and_extended_propagate_rise_mode() {
+        // New moon at 2000-01-01 12:00 UT; the stub returns 06:00 as the
+        // Hindu sunrise (before the new moon) and 18:00 as the Apparent
+        // sunrise (after it). The lunar month must therefore switch to
+        // the next month under Apparent, and the extended report must use
+        // the same mode as its basics.
+        let eph = ModeSunriseEphemeris {
+            jd_new_moon: 2451545.0,
+            sun0: 15.0,
+            sun_rate: 0.98564736,
+            rel_rate: 12.19071064,
+        };
+        let jd_ut = 2451545.0;
+        let hindu = lunar_month_at(&eph, jd_ut, 0.0, 0.0, 0.0).unwrap();
+        assert_eq!(hindu.index, 1);
+        assert!(!hindu.adhika_maasa);
+        let apparent =
+            lunar_month_at_with_mode(&eph, jd_ut, 0.0, 0.0, 0.0, RiseSetMode::Apparent).unwrap();
+        assert_eq!(apparent.index, 2);
+        assert!(!apparent.adhika_maasa);
+        let ext_hindu = panchanga_extended_at(&eph, jd_ut, 0.0, 0.0, 0.0).unwrap();
+        assert!(ext_hindu.lunar_month_error.is_none());
+        assert_eq!(ext_hindu.lunar_month, hindu);
+        let ext_apparent = panchanga_extended_at_with_mode(
+            &eph,
+            jd_ut,
+            0.0,
+            0.0,
+            0.0,
+            RiseSetMode::Apparent,
+        )
+        .unwrap();
+        assert!(ext_apparent.lunar_month_error.is_none());
+        assert_eq!(ext_apparent.lunar_month, apparent);
     }
 
     #[test]

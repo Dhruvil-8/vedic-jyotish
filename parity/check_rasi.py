@@ -306,7 +306,9 @@ def main():
 
                 if system in STUBS:
                     expect = f"ERR not yet implemented: {system}"
-                    stub_ok = any(e == expect for e in errs) and not rows
+                    # The crate error appends a " (use rasi_dasha_rows_at_place)"
+                    # hint; accept the documented prefix.
+                    stub_ok = any(e.startswith(expect) for e in errs) and not rows
                     sys_note = f"stub_ok={stub_ok} ({errs})"
                     if not stub_ok:
                         sys_seq_ok = False

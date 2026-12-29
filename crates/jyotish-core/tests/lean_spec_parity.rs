@@ -46,7 +46,7 @@ fn lean_nakshatra_pada_bounds_and_parity() {
 
 #[test]
 fn lean_varga_parity_across_signs_and_segments() {
-    let factors = [3u32, 4, 7, 9, 10, 12, 16, 20, 24, 27, 40, 45, 60];
+    let factors = [2u32, 3, 4, 7, 9, 10, 12, 16, 20, 24, 27, 40, 45, 60];
     for sign in 0..12 {
         for &factor in &factors {
             for deg_milli in [1u64, 5_001, 10_001, 14_999, 15_001, 22_828, 29_999] {
@@ -54,6 +54,18 @@ fn lean_varga_parity_across_signs_and_segments() {
                 let seg = ((deg_milli * factor as u64) / 30_000) as usize;
                 let start = lean_varga_start(sign, factor);
                 let expected = match factor {
+                    // D2 Uma Shambhu (matches current `varga_in_sign` and
+                    // Lean `d2Sign`): even 0-based signs (odd signs) forward,
+                    // odd 0-based signs (even signs) reversed.
+                    2 => {
+                        if sign.is_multiple_of(2) {
+                            (2 * sign + seg) % 12
+                        } else if seg == 0 {
+                            (2 * sign + 1) % 12
+                        } else {
+                            (2 * sign) % 12
+                        }
+                    }
                     3 => (start + [0, 4, 8][seg]) % 12,
                     4 => (start + [0, 3, 6, 9][seg]) % 12,
                     _ => (start + seg) % 12,

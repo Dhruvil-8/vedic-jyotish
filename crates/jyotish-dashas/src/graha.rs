@@ -182,12 +182,129 @@ pub const LAGNA_PLANET_ID: u8 = 9;
 
 /// Python `round(x, ndigits)` (half-to-even) at `digits` decimal
 /// places; negative `digits` unsupported by callers here.
+///
+/// Exact arithmetic implementation matching Python's decimal
+/// round-half-even semantics on the binary value of `x` (and therefore
+/// the previous `format!("{x:.*}", nd).parse()` path): decompose
+/// `x = m * 2^e`, form `m * 5^nd` in `u128`, round the exact quotient
+/// `N / 2^s` to an even integer, then divide by the exact power of ten.
+/// Callers use `digits` in 0..=8; the table covers 0..=22 (all powers
+/// of ten exactly representable in f64 and `5^nd` fitting `u128`
+/// alongside a 53-bit mantissa). Values whose scaled magnitude exceeds
+/// `2^53` are already coarser than the decimal grid at that float's
+/// ulp, so rounding leaves them unchanged, as Python does.
 pub(crate) fn py_round(x: f64, digits: i32) -> f64 {
     if !x.is_finite() {
         return x;
     }
+    const POW5: [u128; 23] = [
+        1,
+        5,
+        25,
+        125,
+        625,
+        3_125,
+        15_625,
+        78_125,
+        390_625,
+        1_953_125,
+        9_765_625,
+        48_828_125,
+        244_140_625,
+        1_220_703_125,
+        6_103_515_625,
+        30_517_578_125,
+        152_587_890_625,
+        762_939_453_125,
+        3_814_697_265_625,
+        19_073_486_328_125,
+        95_367_431_640_625,
+        476_837_158_203_125,
+        2_384_185_791_015_625,
+    ];
+    const POW10: [f64; 23] = [
+        1.0,
+        1.0e1,
+        1.0e2,
+        1.0e3,
+        1.0e4,
+        1.0e5,
+        1.0e6,
+        1.0e7,
+        1.0e8,
+        1.0e9,
+        1.0e10,
+        1.0e11,
+        1.0e12,
+        1.0e13,
+        1.0e14,
+        1.0e15,
+        1.0e16,
+        1.0e17,
+        1.0e18,
+        1.0e19,
+        1.0e20,
+        1.0e21,
+        1.0e22,
+    ];
     let nd = digits.max(0) as usize;
-    format!("{x:.*}", nd).parse::<f64>().unwrap_or(x)
+    if nd > 22 {
+        return x;
+    }
+    if x == 0.0 {
+        return x;
+    }
+    let bits = x.to_bits();
+    let negative = (bits >> 63) != 0;
+    let exp_bits = ((bits >> 52) & 0x7ff) as i32;
+    let frac = bits & ((1u64 << 52) - 1);
+    let (mantissa, exp) = if exp_bits == 0 {
+        (frac as u128, -1074i32)
+    } else {
+        ((frac | (1u64 << 52)) as u128, exp_bits - 1023 - 52)
+    };
+    let Some(n) = mantissa.checked_mul(POW5[nd]) else {
+        return x;
+    };
+    if n == 0 {
+        return if negative { -0.0 } else { 0.0 };
+    }
+    let shift = exp + nd as i32;
+    let q: u128 = if shift >= 0 {
+        if shift >= 128 {
+            return x;
+        }
+        let Some(prod) = n.checked_shl(shift as u32) else {
+            return x;
+        };
+        if prod > (1u128 << 53) {
+            return x;
+        }
+        prod
+    } else {
+        let s = (-shift) as u32;
+        if s >= 128 {
+            // n < 2^105, so n / 2^s < 0.5: rounds to signed zero.
+            0
+        } else {
+            let mut q = n >> s;
+            let rem = n & ((1u128 << s) - 1);
+            let half = 1u128 << (s - 1);
+            if rem > half || (rem == half && (q & 1) == 1) {
+                q += 1;
+            }
+            if q > (1u128 << 53) {
+                return x;
+            }
+            q
+        }
+    };
+    let magnitude = (q as f64) / POW10[nd];
+    if negative {
+        -magnitude
+    } else {
+        magnitude
+    }
 }
 
 /// Push one row with string lords and a UT start JD.
@@ -3750,5 +3867,59 @@ mod tests {
         let chart = chart_from_signs([11, 0, 9, 2, 3, 5, 6, 7, 8, 4]);
         assert_eq!(chart.stronger_planet(0, 4), 0, "Sun via Rule-4");
         assert_eq!(chart.stronger_planet(4, 0), 4, "Jupiter via live Rule-3");
+    }
+
+    #[test]
+    fn py_round_matches_python_half_even_edge_cases() {
+        let cases: &[(f64, i32, f64)] = &[
+            (2.5, 0, 2.0),
+            (3.5, 0, 4.0),
+            (-2.5, 0, -2.0),
+            (-1.5, 0, -2.0),
+            (-0.5, 0, -0.0),
+            (-0.4, 0, -0.0),
+            (-0.4, 2, -0.4),
+            (1.25, 1, 1.2),
+            (1.35, 1, 1.4),
+            (1.005, 2, 1.0),
+            (2.675, 2, 2.67),
+            (2.685, 2, 2.69),
+            (123.456789012345, 8, 123.45678901),
+            (0.1, 2, 0.1),
+            (1e16, 2, 1e16),
+            (5.0, 2, 5.0),
+            (0.0, 2, 0.0),
+            (-0.0, 2, -0.0),
+        ];
+        for &(x, digits, expected) in cases {
+            let got = py_round(x, digits);
+            assert_eq!(
+                got.to_bits(),
+                expected.to_bits(),
+                "py_round({x:?}, {digits}) = {got:?}, expected {expected:?}"
+            );
+        }
+        assert_eq!(py_round(f64::NAN, 2).is_nan(), true);
+        assert_eq!(py_round(f64::INFINITY, 2), f64::INFINITY);
+        assert_eq!(py_round(f64::NEG_INFINITY, 2), f64::NEG_INFINITY);
+
+        // Broad sweep against the exact decimal-formatting path the
+        // arithmetic implementation replaces (digits used by callers).
+        let mut state: u64 = 0x9e3779b97f4a7c15;
+        for i in 0..2000 {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            let raw = ((state >> 11) as f64 / (1u64 << 53) as f64) * 240.0 - 40.0;
+            let x = if i % 17 == 0 { raw * 1e-4 } else { raw };
+            let digits = (i % 9) as i32;
+            let expected: f64 = format!("{x:.*}", digits as usize).parse().unwrap();
+            let got = py_round(x, digits);
+            assert_eq!(
+                got.to_bits(),
+                expected.to_bits(),
+                "py_round({x:?}, {digits}) = {got:?}, format expected {expected:?}"
+            );
+        }
     }
 }

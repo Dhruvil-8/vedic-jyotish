@@ -88,7 +88,7 @@ current builds may key on the socket identity, so pacing is the
 primary guard.) Hosted calls use the harness machine's own IP as usual.
 
 MCP tools: the core 13 tools must be present on both transports, and
-the wave-4 Rust build is expected to advertise exactly 44 tools (14
+the current Rust build is expected to advertise exactly 49 tools (19
 core + 3 hosted-parity add-ons + 27 extension tools). Hosted-only tools
 (search_city, deliberate API-side 501) are recorded as the
 `mcp-hosted-extra-tools` divergence.
@@ -138,15 +138,17 @@ MUMBAI = {"date": "29/02/2000", "time": "23:59", "city": "Mumbai",
 SYDNEY = {"date": "31/12/2025", "time": "18:45", "city": "Sydney",
           "lat": -33.8688, "lon": 151.2093, "timezone_offset_hours": 11.0}
 FACTORS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16, 20, 24, 27, 30, 40, 45, 60]
-EXPECTED_TOOLS = ["calculate_full_chart", "get_dasha_periods", "calculate_transits",
-                  "get_panchanga", "get_bhava_chalit_chart", "match_compatibility",
+EXPECTED_TOOLS = ["calculate_full_chart", "get_complete_chart", "get_rasi_chart",
+                  "get_varga_chart", "get_muhurta_windows", "get_dasha_periods",
+                  "calculate_transits", "get_panchanga", "evaluate_muhurtha",
+                  "get_bhava_chalit_chart", "match_compatibility",
                   "get_sphutas", "get_doshas", "get_argala", "get_yogas",
                   "get_longevity_classification", "get_strengths", "get_annual_dasha",
                   "search_city"]
 # Additive tools landed with wave-3c (MCP parity with the hosted list).
 TOOL_EXTRAS = ["get_tajaka_annual_chart", "get_next_eclipse", "list_eclipses"]
 # Wave-4 extension tools (27; beyond hosted parity). Total advertised
-# by the Rust build: 14 core (incl. search_city) + 3 add-ons + 27 ext = 44.
+# by the Rust build: 19 core (incl. search_city) + 3 add-ons + 27 ext = 49.
 EXT_TOOLS = [
     "get_exact_rise_set", "get_sign_entries", "get_panchanga_windows",
     "get_nakshatra_pada", "get_vratha_observances", "get_vratha_festivals",
@@ -1199,22 +1201,22 @@ def search_city_compare(hb, rb, hs, rs, ctx):
 # ------------------------------------------------------------------- MCP --
 
 def classify_tools(rust_names, hosted_names):
-    """Rust must advertise exactly 44 tools (14 core + 3 add-ons + 27
+    """Rust must advertise exactly 49 tools (19 core + 3 add-ons + 27
     extension); hosted must still carry the core 14. Hosted-only extras
     are the documented divergence."""
     core = set(EXPECTED_TOOLS)
     expected_rust = core | set(TOOL_EXTRAS) | set(EXT_TOOLS)
     r, h = set(rust_names), set(hosted_names)
     if r != expected_rust:
-        return "fail", (f"rust tool set != expected 44: missing={sorted(expected_rust - r)} "
+        return "fail", (f"rust tool set != expected 49: missing={sorted(expected_rust - r)} "
                         f"unexpected={sorted(r - expected_rust)} (n={len(r)})")
     if core - h:
         return "fail", f"hosted missing core tools: {sorted(core - h)}"
     hosted_only = sorted(h - r)
     if hosted_only:
-        return "divergence", (f"[mcp-hosted-extra-tools] rust=44 (14 core + 3 add-on + 27 ext); "
+        return "divergence", (f"[mcp-hosted-extra-tools] rust=49 (19 core + 3 add-on + 27 ext); "
                               f"hosted-only tools={hosted_only} (deliberate API-side 501s on the REST side)")
-    return "pass", f"rust 44 tools; hosted carries all 44 (hosted n={len(h)})"
+    return "pass", f"rust 49 tools; hosted carries all 49 (hosted n={len(h)})"
 
 
 def mcp_http_tools(base, is_rust=False):
@@ -1385,7 +1387,7 @@ def run_mcp_cases(rust_base, hosted_base, offline, baseline, exe):
         extras = sorted(set(names) - expected_std)
         if not missing and not extras and ping_ok and t_idx == 5:
             record("MCP stdio", "tools/list+ping+get_panchanga", "pass",
-                   f"44 tools (14 core + 3 add-on + 27 ext), ping ok, tithi=5")
+                   f"49 tools (19 core + 3 add-on + 27 ext), ping ok, tithi=5")
         else:
             record("MCP stdio", "tools/list+ping+get_panchanga", "fail",
                    f"missing={missing} unexpected={extras} n={len(names)} ping={ping_ok} "
@@ -1723,6 +1725,8 @@ def main():
                     det = det + f" (offline invariant ok; baseline class={base_cls})"
                 else:
                     cls, det = "fail", det + " (offline: no baseline row)"
+                if c["path"] == "/api/v1/chart/sphutas" and isinstance(rb, dict):
+                    ctx.shared["sphutas_core"] = rb.get("sphutas") or {}
                 record(c["endpoint"], c["case"], cls, det)
                 continue
             hs, _hh, hb = http(HOSTED, c["method"], c["path"], c["body"], timeout=300)

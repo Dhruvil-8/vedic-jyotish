@@ -56,6 +56,8 @@ pub struct ProfileInput {
     pub house_system: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dasha_year: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dasha_start: Option<String>,
 }
 
 /// Chart request (`POST /api/v1/chart/full|rasi|varga`).
@@ -80,10 +82,12 @@ pub struct PlaceRequest {
     pub timezone_offset_hours: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub place_name: Option<String>,
-    /// `apparent` (service default, hosted-compatible) or `hindu`
-    /// (PyJHora/JHora disc-centre convention).
+    /// `hindu` (service/REST default, PyJHora/JHora disc-centre
+    /// convention) or `apparent` (civil upper-limb sunrise).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rise_set_mode: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub task: Option<String>,
 }
 
 /// Dasha request (`POST /api/v1/chart/dasha`).
@@ -98,6 +102,12 @@ pub struct DashaRequest {
     pub level: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub depth: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub years_completed: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seed_star: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub antardhasa_option: Option<u32>,
 }
 
 /// The pure endpoint names accepted by [`Engine::dispatch`]. Aliases
@@ -260,6 +270,13 @@ pub fn normalize_endpoint(endpoint: &str) -> String {
     }
     match s.as_str() {
         "match-compatibility" => "match/compatibility".to_string(),
+        "muhurtha/evaluate"
+        | "muhurtha-evaluate"
+        | "muhurta-evaluate"
+        | "chart/muhurtha/evaluate"
+        | "chart/muhurta/evaluate"
+        | "calculate-muhurtha"
+        | "calculate-muhurtha-evaluate" => "muhurta/evaluate".to_string(),
         other => other.to_string(),
     }
 }
@@ -331,6 +348,9 @@ mod tests {
             system: Some("Vimshottari".to_string()),
             level: Some(1),
             depth: None,
+            years_completed: None,
+            seed_star: None,
+            antardhasa_option: None,
         };
         let out = engine.dasha(&dasha).unwrap();
         assert!(out.get("dashas").is_some() || out.get("periods").is_some());
@@ -347,6 +367,7 @@ mod tests {
             timezone_offset_hours: 5.5,
             place_name: Some("Ujjain".to_string()),
             rise_set_mode: Some("apparent".to_string()),
+            task: None,
         };
         let clock = engine.vedic_clock(&request).unwrap();
         assert!(clock.get("ghati").and_then(Value::as_u64).is_some());
@@ -358,6 +379,21 @@ mod tests {
     fn endpoint_normalization_and_unknown_errors() {
         assert_eq!(normalize_endpoint("/api/v1/chart/full/"), "chart/full");
         assert_eq!(normalize_endpoint("CHART_FULL"), "chart/full");
+        for alias in [
+            "muhurtha/evaluate",
+            "muhurtha_evaluate",
+            "/api/v1/chart/muhurtha/evaluate",
+            "/api/v1/chart/muhurta/evaluate",
+            "calculate_muhurtha",
+            "/calculate_muhurtha",
+            "muhurta/evaluate",
+        ] {
+            assert_eq!(
+                normalize_endpoint(alias),
+                "muhurta/evaluate",
+                "alias {alias}"
+            );
+        }
         assert_eq!(
             normalize_endpoint("/api/v1/match/compatibility"),
             "match/compatibility"

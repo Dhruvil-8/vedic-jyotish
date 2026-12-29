@@ -1172,23 +1172,24 @@ impl SwissEphemeris {
     /// For parity-critical callers that must not silently accept
     /// Moshier-precision positions.
     pub fn planet_longitude_strict(&self, jd_ut: f64, planet: u8) -> Result<f64, String> {
-        let longitude = self.planet_longitude(jd_ut, planet)?;
-        match self.last_source() {
-            Some(EphemerisSource::SwissEph) => Ok(longitude),
-            Some(EphemerisSource::Moshier) => Err(format!(
+        // Capture the source atomically with the calculation: reading the
+        // shared `last_source` cell after `calc_sidereal` releases the
+        // process-wide lock would allow another thread using this same
+        // instance to overwrite it between the calculation and this check.
+        let (xx, source) = self.calc_body_with_source(jd_ut, planet)?;
+        let longitude = xx[0].rem_euclid(360.0);
+        match source {
+            EphemerisSource::SwissEph => Ok(longitude),
+            EphemerisSource::Moshier => Err(format!(
                 "Moshier fallback detected for planet {planet} at JD {jd_ut}: \
                  Swiss Ephemeris .se1 files were not used (configured ephe_path={:?}); \
                  refusing to return the Moshier-precision longitude in strict mode",
                 self.ephe_path
             )),
-            Some(EphemerisSource::Other(bits)) => Err(format!(
+            EphemerisSource::Other(bits) => Err(format!(
                 "unexpected ephemeris source for planet {planet} at JD {jd_ut}: \
                  source bits {bits:#06x} (SEFLG_EPHMASK) are not SEFLG_SWIEPH; \
                  refusing to return the longitude in strict mode"
-            )),
-            None => Err(format!(
-                "no ephemeris source recorded for planet {planet} at JD {jd_ut} \
-                 after a successful calculation; refusing to return the longitude in strict mode"
             )),
         }
     }
@@ -2219,7 +2220,19 @@ impl SwissEphemeris {
     /// to full-array return does not change any longitude result.
     /// Despite its historical name, this returns tropical positions
     /// when the instance's mode is [`AyanamsaMode::Tropical`].
+    #[cfg(test)]
     fn calc_sidereal(&self, jd_ut: f64, body: i32) -> Result<([f64; 6], i32), String> {
+        let (xx, rc, _source) = self.calc_sidereal_with_source(jd_ut, body)?;
+        Ok((xx, rc))
+    }
+
+    /// Shared C calculation returning the decoded source atomically
+    /// alongside the raw result under the same global-lock guard.
+    fn calc_sidereal_with_source(
+        &self,
+        jd_ut: f64,
+        body: i32,
+    ) -> Result<([f64; 6], i32, EphemerisSource), String> {
         let _guard = lock_global();
         self.apply_locked()?;
 
@@ -2279,8 +2292,9 @@ impl SwissEphemeris {
         // Record the source actually used (still under the global
         // lock) so `last_source`/`planet_longitude_strict` can surface
         // a silent Moshier fallback to the caller.
-        *lock_source(&self.last_source) = Some(EphemerisSource::from_returned_iflag(rc));
-        Ok((xx, rc))
+        let source = EphemerisSource::from_returned_iflag(rc);
+        *lock_source(&self.last_source) = Some(source);
+        Ok((xx, rc, source))
     }
 
     /// Full position array `[lon, lat, dist, ...]` for an engine
@@ -2297,15 +2311,27 @@ impl SwissEphemeris {
     /// in the oracle both node latitudes are exactly 0.0, so the
     /// negation is exact there.
     fn calc_body(&self, jd_ut: f64, planet: u8) -> Result<[f64; 6], String> {
+        Ok(self.calc_body_with_source(jd_ut, planet)?.0)
+    }
+
+    /// Like [`SwissEphemeris::calc_body`], but also returns the
+    /// ephemeris source from the same locked `swe_calc_ut` call so
+    /// strict-mode checks are atomic even when one instance is shared
+    /// across threads.
+    fn calc_body_with_source(
+        &self,
+        jd_ut: f64,
+        planet: u8,
+    ) -> Result<([f64; 6], EphemerisSource), String> {
         if !jd_ut.is_finite() {
             return Err(format!("jd_ut must be finite, got {jd_ut}"));
         }
         if planet == 8 {
-            let mut xx = self.calc_body(jd_ut, 7)?;
+            let (mut xx, source) = self.calc_body_with_source(jd_ut, 7)?;
             xx[0] = (xx[0].rem_euclid(360.0) + 180.0).rem_euclid(360.0);
             xx[1] = -xx[1];
             xx[4] = -xx[4];
-            return Ok(xx);
+            return Ok((xx, source));
         }
         // Rahu body by node mode, mirroring the service: `_node_longitude`
         // selects `swe.TRUE_NODE` vs `swe.MEAN_NODE` by profile
@@ -2327,7 +2353,8 @@ impl SwissEphemeris {
             },
             _ => return Err(format!("unknown planet id {planet} (expected 0..=8)")),
         };
-        Ok(self.calc_sidereal(jd_ut, body)?.0)
+        let (xx, _rc, source) = self.calc_sidereal_with_source(jd_ut, body)?;
+        Ok((xx, source))
     }
 }
 
@@ -4307,5 +4334,104 @@ mod tests {
             let via_inherent = eph.planet_longitude_speed_deg_day(JD, planet).unwrap();
             assert_eq!(via_trait, via_inherent, "planet {planet}");
         }
+    }
+    #[test]
+    fn concurrent_strict_source_is_atomic_on_shared_instance() {
+        // CONC-1: a pathless shared instance inherits the process-global
+        // ephemeris path, so concurrent calculations through it can hit
+        // either the Swiss files or the Moshier fallback depending on
+        // which explicit-path instance ran last. `planet_longitude_strict`
+        // must decide from the source of its own locked C call, never from
+        // a `last_source` cell another thread may have overwritten.
+        let Some(dir) = resolve_ephe_dir_for_test().or_else(|| {
+            let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ephe");
+            p.is_dir().then_some(p)
+        }) else {
+            return;
+        };
+        let missing = std::env::temp_dir().join("jyotish-ephem-conc1-missing-dir");
+        assert!(!missing.exists());
+        let swiss_ref = SwissEphemeris::with_ephe_path(AyanamsaMode::Lahiri, &dir);
+        let mosh_ref = SwissEphemeris::with_ephe_path(AyanamsaMode::Lahiri, &missing);
+        let swiss_val = swiss_ref.planet_longitude(JD, 0).unwrap();
+        let mosh_val = mosh_ref.planet_longitude(JD, 0).unwrap();
+        assert!(
+            (swiss_val - mosh_val).abs() > 1e-7,
+            "Swiss vs Moshier Sun must differ for this test: {swiss_val} vs {mosh_val}"
+        );
+        let shared = std::sync::Arc::new(SwissEphemeris::new(AyanamsaMode::Lahiri));
+        std::thread::scope(|scope| {
+            for _ in 0..2 {
+                let (swiss_ref, mosh_ref) = (&swiss_ref, &mosh_ref);
+                scope.spawn(move || {
+                    for i in 0..120 {
+                        if i % 2 == 0 {
+                            let _ = swiss_ref.planet_longitude(JD, 0);
+                        } else {
+                            let _ = mosh_ref.planet_longitude(JD, 0);
+                        }
+                    }
+                });
+            }
+            for _ in 0..4 {
+                let shared = std::sync::Arc::clone(&shared);
+                scope.spawn(move || {
+                    for _ in 0..120 {
+                        match shared.planet_longitude_strict(JD, 0) {
+                            Ok(v) => {
+                                assert!(
+                                    v.to_bits() == swiss_val.to_bits(),
+                                    "strict accepted Moshier-call value {v} as Swiss (expected {swiss_val}; mosh {mosh_val})"
+                                );
+                            }
+                            Err(e) => {
+                                assert!(
+                                    e.contains("Moshier"),
+                                    "strict failed for a Swiss call: {e}"
+                                );
+                            }
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    #[test]
+    fn concurrent_different_ayanamsa_instances_keep_own_frame() {
+        let Some(dir) = resolve_ephe_dir_for_test().or_else(|| {
+            let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ephe");
+            p.is_dir().then_some(p)
+        }) else {
+            return;
+        };
+        let lahiri = SwissEphemeris::with_ephe_path(AyanamsaMode::Lahiri, &dir);
+        let raman = SwissEphemeris::with_ephe_path(AyanamsaMode::Raman, &dir);
+        let base_l = lahiri.planet_longitude(JD, 0).unwrap();
+        let base_r = raman.planet_longitude(JD, 0).unwrap();
+        let base_l_moon = lahiri.planet_longitude(JD, 1).unwrap();
+        let base_r_moon = raman.planet_longitude(JD, 1).unwrap();
+        assert!((base_l - base_r).abs() > 0.1, "frames must differ");
+        std::thread::scope(|scope| {
+            for _ in 0..4 {
+                let (l, r) = (&lahiri, &raman);
+                scope.spawn(move || {
+                    for _ in 0..60 {
+                        assert_eq!(l.planet_longitude(JD, 0).unwrap(), base_l);
+                        assert_eq!(r.planet_longitude(JD, 0).unwrap(), base_r);
+                        assert_eq!(l.last_source(), Some(EphemerisSource::SwissEph));
+                    }
+                });
+            }
+            for _ in 0..4 {
+                let (l, r) = (&lahiri, &raman);
+                scope.spawn(move || {
+                    for _ in 0..60 {
+                        assert_eq!(r.planet_longitude(JD, 1).unwrap(), base_r_moon);
+                        assert_eq!(l.planet_longitude(JD, 1).unwrap(), base_l_moon);
+                    }
+                });
+            }
+        });
     }
 }

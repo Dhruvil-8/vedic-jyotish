@@ -257,7 +257,11 @@ def main():
                     rust_set.append(ln.split()[1])
                 elif ln.startswith("ERR"):
                     issues.append(f"{label}: harness C error {ln}")
-            rust_set_s = set(rust_set)
+            # PORTED is the legacy 53-yoga fresh-call subset this checker
+            # compares; the current Rust detector also emits the expanded
+            # classical catalogue variants (checked by check_yogas_extra.py).
+            extra_rust = sorted(set(rust_set) - set(PORTED))
+            rust_set_s = set(rust_set) & set(PORTED)
 
             # ---- classical: oracle fresh-call direct checkers ----
             positions_py = copy.deepcopy(s["positions"])

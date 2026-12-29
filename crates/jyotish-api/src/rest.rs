@@ -89,6 +89,7 @@ impl ChartCache {
             Some(e) if now.duration_since(e.inserted) < self.ttl => Some(e.value.clone()),
             Some(_) => {
                 self.entries.remove(key);
+                self.order.retain(|k| k != key);
                 None
             }
             None => None,
@@ -175,8 +176,20 @@ struct IpBucket {
 
 pub struct RateLimiter {
     buckets: Mutex<HashMap<String, IpBucket>>,
+    /// Over-limit timestamps per IP (hosted `_strikes`): five strikes in
+    /// ten minutes trigger a ten-minute block.
+    strikes: Mutex<HashMap<String, Vec<Instant>>>,
+    /// Active temporary blocks per IP (hosted `_bans`).
+    bans: Mutex<HashMap<String, Instant>>,
     default_per_min: usize,
     tiers: bool,
+}
+
+/// Outcome of one rate-limit check.
+enum RateDecision {
+    Allow,
+    TooMany { retry_after_secs: u64 },
+    Banned { retry_after_secs: u64 },
 }
 
 impl RateLimiter {
@@ -190,18 +203,21 @@ impl RateLimiter {
     pub fn with_tiers(default_per_min: usize, tiers: bool) -> Self {
         RateLimiter {
             buckets: Mutex::new(HashMap::new()),
+            strikes: Mutex::new(HashMap::new()),
+            bans: Mutex::new(HashMap::new()),
             default_per_min,
             tiers,
         }
     }
 
     /// Hosted tier table (`app/main.py:_TIER_RULES`), path-prefix based.
-    /// `/mcp` is counted in the dasha tier (30/min) per the wave-3 brief.
+    /// `/api/v1/chart/dasha` and `/api/v1/match` are 30/min; `/mcp` and
+    /// `/api/v1/chart/muhurta` are 60/min.
     fn limit_for(&self, path: &str) -> usize {
         if !self.tiers {
             return self.default_per_min;
         }
-        const TIERS: [(&str, usize); 13] = [
+        const TIERS: [(&str, usize); 14] = [
             ("/search_city", 60),
             ("/api/v1/chart/full", 20),
             ("/api/v1/chart/complete", 20),
@@ -210,10 +226,11 @@ impl RateLimiter {
             ("/api/v1/chart/tajaka", 20),
             ("/api/v1/chart/dasha", 30),
             ("/api/v1/match", 30),
-            ("/mcp", 30),
+            ("/mcp", 60),
             ("/calculate_transits", 60),
             ("/api/v1/chart/eclipse", 60),
             ("/api/v1/chart/panchanga", 60),
+            ("/api/v1/chart/muhurta", 60),
             ("/api/v1/chart/muhurtha", 60),
         ];
         for (prefix, limit) in TIERS {
@@ -224,36 +241,78 @@ impl RateLimiter {
         self.default_per_min
     }
 
-    /// Returns `Err(retry_after_secs)` when over the limit for `path`.
-    fn check(&self, ip: &str, path: &str) -> Result<(), u64> {
+    /// Check/record one request for `ip`/`path` with the hosted strike
+    /// policy: five 429 hits within ten minutes produce a 403 block for
+    /// ten minutes (`app/main.py:abuse_control`).
+    fn check(&self, ip: &str, path: &str) -> RateDecision {
         let now = Instant::now();
-        let limit = self.limit_for(path);
-        let mut buckets = self.buckets.lock().unwrap_or_else(|p| p.into_inner());
-        // Opportunistic pruning so the store stays bounded (hosted does
-        // the same at >5000 keys; here we prune emptied buckets on access).
-        if buckets.len() > 5000 {
-            buckets.retain(|_, b| !b.hits.is_empty());
-        }
-        let bucket = buckets.entry(ip.to_string()).or_insert(IpBucket {
-            hits: VecDeque::new(),
-        });
-        while bucket
-            .hits
-            .front()
-            .is_some_and(|t| now.duration_since(*t) > Duration::from_secs(60))
         {
-            bucket.hits.pop_front();
+            let mut bans = self.bans.lock().unwrap_or_else(|p| p.into_inner());
+            if bans.len() > 5000 {
+                bans.retain(|_, until| *until > now);
+            }
+            if let Some(until) = bans.get(ip).copied() {
+                if until > now {
+                    let retry = until.duration_since(now).as_secs().max(1);
+                    return RateDecision::Banned {
+                        retry_after_secs: retry,
+                    };
+                }
+                bans.remove(ip);
+            }
         }
-        if bucket.hits.len() >= limit {
-            let retry_after = bucket
+        let limit = self.limit_for(path);
+        let over = {
+            let mut buckets = self.buckets.lock().unwrap_or_else(|p| p.into_inner());
+            // Opportunistic pruning so the store stays bounded (hosted does
+            // the same at >5000 keys; here we prune emptied buckets on access).
+            if buckets.len() > 5000 {
+                buckets.retain(|_, b| !b.hits.is_empty());
+            }
+            let bucket = buckets.entry(ip.to_string()).or_insert(IpBucket {
+                hits: VecDeque::new(),
+            });
+            while bucket
                 .hits
                 .front()
-                .map(|t| 60u64.saturating_sub(now.duration_since(*t).as_secs()) + 1)
-                .unwrap_or(60);
-            return Err(retry_after.max(1));
+                .is_some_and(|t| now.duration_since(*t) > Duration::from_secs(60))
+            {
+                bucket.hits.pop_front();
+            }
+            if bucket.hits.len() >= limit {
+                let retry_after = bucket
+                    .hits
+                    .front()
+                    .map(|t| 60u64.saturating_sub(now.duration_since(*t).as_secs()) + 1)
+                    .unwrap_or(60);
+                Some(retry_after.max(1))
+            } else {
+                bucket.hits.push_back(now);
+                None
+            }
+        };
+        let Some(retry_after_secs) = over else {
+            return RateDecision::Allow;
+        };
+        let mut strikes = self.strikes.lock().unwrap_or_else(|p| p.into_inner());
+        if strikes.len() > 5000 {
+            strikes.retain(|_, v| !v.is_empty());
         }
-        bucket.hits.push_back(now);
-        Ok(())
+        let entry = strikes.entry(ip.to_string()).or_default();
+        entry.retain(|t| now.duration_since(*t) <= Duration::from_secs(600));
+        entry.push(now);
+        if entry.len() >= 5 {
+            entry.clear();
+            let mut bans = self.bans.lock().unwrap_or_else(|p| p.into_inner());
+            bans.insert(ip.to_string(), now + Duration::from_secs(600));
+            drop(bans);
+            return RateDecision::Banned {
+                retry_after_secs: 600,
+            };
+        }
+        RateDecision::TooMany {
+            retry_after_secs,
+        }
     }
 }
 
@@ -347,11 +406,17 @@ async fn rate_limit_mw(State(state): State<Arc<AppState>>, req: Request, next: N
         .map(|c| c.0);
     let ip = client_ip(req.headers(), peer, state.config.trusted_proxy);
     match state.limiter.check(&ip, &path) {
-        Ok(()) => next.run(req).await,
-        Err(retry_after) => (
+        RateDecision::Allow => next.run(req).await,
+        RateDecision::TooMany { retry_after_secs } => (
             StatusCode::TOO_MANY_REQUESTS,
-            [(axum::http::header::RETRY_AFTER, retry_after.to_string())],
+            [(axum::http::header::RETRY_AFTER, retry_after_secs.to_string())],
             Json(json!({"detail": "Rate limit exceeded (free-tier fair use); retry shortly"})),
+        )
+            .into_response(),
+        RateDecision::Banned { retry_after_secs } => (
+            StatusCode::FORBIDDEN,
+            [(axum::http::header::RETRY_AFTER, retry_after_secs.to_string())],
+            Json(json!({"detail": "Temporarily blocked due to abusive traffic; retry later"})),
         )
             .into_response(),
     }
@@ -401,6 +466,20 @@ fn panic_response(payload: Box<dyn std::any::Any + Send + 'static>) -> Response 
 
 type ApiResult = Result<Json<Value>, ApiError>;
 
+/// Map axum's JSON extractor rejection: body-size cap -> 413 (hosted
+/// FastAPI shape), all other malformed JSON -> 422 validation.
+fn json_rejection(e: axum::extract::rejection::JsonRejection) -> ApiError {
+    if e.status() == StatusCode::PAYLOAD_TOO_LARGE {
+        ApiError::payload_too_large("Request body capped at 1MB")
+    } else {
+        ApiError::validation(format!("invalid JSON body: {e}"))
+    }
+}
+
+fn query_rejection(e: axum::extract::rejection::QueryRejection) -> ApiError {
+    ApiError::validation(format!("invalid query parameters: {e}"))
+}
+
 fn profile_and_eph(
     state: &AppState,
     req: &Value,
@@ -428,7 +507,7 @@ macro_rules! birth_handler {
             // Hosted parity: malformed JSON is a 422 validation detail,
             // not axum's default plain-text 400.
             let Json(req) =
-                req.map_err(|e| ApiError::validation(format!("invalid JSON body: {e}")))?;
+                req.map_err(json_rejection)?;
             let out = run_blocking(move || {
                 let eph = ($ephemeris)(&state, &req)?;
                 service::$service_fn(&eph, &req)
@@ -458,7 +537,7 @@ async fn chart_full_h(
     State(state): State<Arc<AppState>>,
     req: Result<Json<Value>, axum::extract::rejection::JsonRejection>,
 ) -> Result<Response, ApiError> {
-    let Json(req) = req.map_err(|e| ApiError::validation(format!("invalid JSON body: {e}")))?;
+    let Json(req) = req.map_err(json_rejection)?;
     if wants_transits(&req) {
         let out = run_blocking(move || {
             let eph = profile_and_eph(&state, &req)?;
@@ -494,8 +573,24 @@ async fn chart_full_h(
     Ok(chart_json_response(bytes))
 }
 
-fn normalize_web_birth_payload(req: &Value) -> Value {
-    let mut wrapped = if req.get("birth_data").is_some() {
+fn parse_ddmmyyyy(date: &str) -> Option<(i32, u32, u32)> {
+    let parts: Vec<&str> = date.split('/').collect();
+    if parts.len() != 3 {
+        return None;
+    }
+    let d: u32 = parts[0].trim().parse().ok()?;
+    let m: u32 = parts[1].trim().parse().ok()?;
+    let y: i32 = parts[2].trim().parse().ok()?;
+    Some((y, m, d))
+}
+
+/// Normalize web-compatibility birth payloads (wrap flat birth objects in
+/// `birth_data`, move `profile` outward). Timezone auto-lookup is opt-in
+/// via `allow_auto_tz`; when used it is date-aware and never silently
+/// falls back to IST. Hosted-parity routes pass `false` so a missing
+/// timezone produces the hosted 422 validation error.
+fn normalize_web_birth_payload(req: &Value, allow_auto_tz: bool) -> Result<Value, ApiError> {
+    let wrapped = if req.get("birth_data").is_some() {
         req.clone()
     } else {
         let mut outer = Map::new();
@@ -505,27 +600,37 @@ fn normalize_web_birth_payload(req: &Value) -> Value {
         }
         Value::Object(outer)
     };
+    let mut wrapped = wrapped;
     if let Some(bd) = wrapped.get_mut("birth_data").and_then(Value::as_object_mut) {
         let has_tz = bd.get("timezone_offset_hours").and_then(Value::as_f64).is_some()
             || bd.get("timezone").and_then(Value::as_f64).is_some();
-        if !has_tz {
+        if allow_auto_tz && !has_tz {
             if let (Some(lat), Some(lon)) = (
                 bd.get("lat").and_then(Value::as_f64),
                 bd.get("lon").and_then(Value::as_f64),
             ) {
-                let tz = crate::photon::timezone_offset_hours(lon, lat).unwrap_or(5.5);
-                bd.insert("timezone_offset_hours".to_string(), json!(tz));
+                if let Some(date) = bd.get("date").and_then(Value::as_str) {
+                    if let Some((y, m, d)) = parse_ddmmyyyy(date) {
+                        let tz = crate::photon::timezone_offset_hours_for_date(lon, lat, y, m, d)
+                            .ok_or_else(|| {
+                                ApiError::validation(
+                                    "timezone_offset_hours is required (could not resolve timezone from coordinates)",
+                                )
+                            })?;
+                        bd.insert("timezone_offset_hours".to_string(), json!(tz));
+                    }
+                }
             }
         }
     }
-    wrapped
+    Ok(wrapped)
 }
 
 async fn match_web_h(
     State(state): State<Arc<AppState>>,
     req: Result<Json<Value>, axum::extract::rejection::JsonRejection>,
 ) -> Result<Response, ApiError> {
-    let Json(mut raw_req) = req.map_err(|e| ApiError::validation(format!("invalid JSON body: {e}")))?;
+    let Json(mut raw_req) = req.map_err(json_rejection)?;
     if let Some(obj) = raw_req.as_object_mut() {
         for side in ["boy", "girl"] {
             if let Some(val) = obj.get(side).cloned() {
@@ -535,7 +640,7 @@ async fn match_web_h(
                         || o.contains_key("time")
                 });
                 if is_birth_side {
-                    let norm = normalize_web_birth_payload(&val);
+                    let norm = normalize_web_birth_payload(&val, false)?;
                     obj.insert(side.to_string(), norm);
                 }
             }
@@ -552,17 +657,53 @@ async fn match_web_h(
 async fn interpret_h(
     req: Result<Json<Value>, axum::extract::rejection::JsonRejection>,
 ) -> Result<Response, ApiError> {
-    let Json(raw_req) = req.map_err(|e| ApiError::validation(format!("invalid JSON body: {e}")))?;
+    let Json(raw_req) = req.map_err(json_rejection)?;
     let out = service::interpret_handler(&raw_req)?;
     Ok(Json(out).into_response())
+}
+
+/// Build a D1 divisional block from a completed chart payload (the
+/// hosted chart payload only stores D2..D150 in `divisional_charts`);
+/// used by `/calculate_chart` for its legacy `chart_data` field.
+fn synthesize_d1_from_complete(obj: &Map<String, Value>) -> Value {
+    let Some(asc) = obj.get("ascendant").and_then(Value::as_object) else {
+        return Value::Null;
+    };
+    let planets: Vec<Value> = obj
+        .get("planetary_table")
+        .and_then(Value::as_array)
+        .map(|rows| {
+            rows.iter()
+                .filter_map(|r| {
+                    let o = r.as_object()?;
+                    Some(json!({
+                        "name": o.get("name").cloned().unwrap_or(Value::Null),
+                        "sign": o.get("sign").cloned().unwrap_or(Value::Null),
+                        "sign_degree": o.get("sign_degree").cloned().unwrap_or(Value::Null),
+                        "full_degree": o.get("full_degree").cloned().unwrap_or(Value::Null),
+                        "deg_in_sign": o.get("sign_degree").cloned().unwrap_or(Value::Null),
+                        "house": o.get("house").cloned().unwrap_or(Value::Null),
+                    }))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    json!({
+        "lagna": {
+            "sign": asc.get("sign").cloned().unwrap_or(Value::Null),
+            "sign_degree": asc.get("sign_degree").cloned().unwrap_or(Value::Null),
+            "longitude_deg": asc.get("degree").cloned().unwrap_or(Value::Null),
+        },
+        "planets": planets,
+    })
 }
 
 async fn calculate_chart_h(
     State(state): State<Arc<AppState>>,
     req: Result<Json<Value>, axum::extract::rejection::JsonRejection>,
 ) -> Result<Response, ApiError> {
-    let Json(raw_req) = req.map_err(|e| ApiError::validation(format!("invalid JSON body: {e}")))?;
-    let req = normalize_web_birth_payload(&raw_req);
+    let Json(raw_req) = req.map_err(json_rejection)?;
+    let req = normalize_web_birth_payload(&raw_req, true)?;
     let out = run_blocking(move || {
         let eph = profile_and_eph(&state, &req)?;
         let mut result = service::chart_complete(&eph, &req)?;
@@ -571,7 +712,8 @@ async fn calculate_chart_h(
                 .get("divisional_charts")
                 .and_then(|d| d.get("D1"))
                 .cloned()
-                .unwrap_or(Value::Null);
+                .filter(|v| !v.is_null())
+                .unwrap_or_else(|| synthesize_d1_from_complete(obj));
             let d9 = obj
                 .get("divisional_charts")
                 .and_then(|d| d.get("D9"))
@@ -623,7 +765,7 @@ async fn calendar_h(
     State(state): State<Arc<AppState>>,
     req: Result<Json<Value>, axum::extract::rejection::JsonRejection>,
 ) -> Result<Response, ApiError> {
-    let Json(mut raw_req) = req.map_err(|e| ApiError::validation(format!("invalid JSON body: {e}")))?;
+    let Json(mut raw_req) = req.map_err(json_rejection)?;
     if let Some(obj) = raw_req.as_object_mut() {
         let has_tz = obj.get("timezone_offset_hours").and_then(Value::as_f64).is_some()
             || obj.get("timezone").and_then(Value::as_f64).is_some();
@@ -632,8 +774,14 @@ async fn calendar_h(
                 obj.get("lat").and_then(Value::as_f64),
                 obj.get("lon").and_then(Value::as_f64),
             ) {
-                let tz = crate::photon::timezone_offset_hours(lon, lat).unwrap_or(5.5);
-                obj.insert("timezone_offset_hours".to_string(), json!(tz));
+                if let (Some(y), Some(m)) = (
+                    obj.get("year").and_then(Value::as_i64).and_then(|v| i32::try_from(v).ok()),
+                    obj.get("month").and_then(Value::as_u64).and_then(|v| u32::try_from(v).ok()),
+                ) {
+                    if let Some(tz) = crate::photon::timezone_offset_hours_for_date(lon, lat, y, m, 15) {
+                        obj.insert("timezone_offset_hours".to_string(), json!(tz));
+                    }
+                }
             }
         }
     }
@@ -649,8 +797,8 @@ async fn transits_h(
     State(state): State<Arc<AppState>>,
     req: Result<Json<Value>, axum::extract::rejection::JsonRejection>,
 ) -> Result<Response, ApiError> {
-    let Json(raw_req) = req.map_err(|e| ApiError::validation(format!("invalid JSON body: {e}")))?;
-    let req = normalize_web_birth_payload(&raw_req);
+    let Json(raw_req) = req.map_err(json_rejection)?;
+    let req = normalize_web_birth_payload(&raw_req, false)?;
     let out = run_blocking(move || {
         let eph = profile_and_eph(&state, &req)?;
         service::transits_at(&eph, &req)
@@ -718,7 +866,7 @@ macro_rules! ext_handler {
             req: Result<Json<Value>, axum::extract::rejection::JsonRejection>,
         ) -> ApiResult {
             let Json(req) =
-                req.map_err(|e| ApiError::validation(format!("invalid JSON body: {e}")))?;
+                req.map_err(json_rejection)?;
             let out = run_blocking(move || $f(&state.config, &req)).await?;
             Ok(Json(out))
         }
@@ -731,7 +879,7 @@ macro_rules! ext_pure {
             req: Result<Json<Value>, axum::extract::rejection::JsonRejection>,
         ) -> ApiResult {
             let Json(req) =
-                req.map_err(|e| ApiError::validation(format!("invalid JSON body: {e}")))?;
+                req.map_err(json_rejection)?;
             Ok(Json($f(&req)?))
         }
     };
@@ -785,10 +933,11 @@ struct VargaQuery {
 
 async fn chart_varga_h(
     State(state): State<Arc<AppState>>,
-    Query(q): Query<VargaQuery>,
+    q: Result<Query<VargaQuery>, axum::extract::rejection::QueryRejection>,
     req: Result<Json<Value>, axum::extract::rejection::JsonRejection>,
 ) -> ApiResult {
-    let Json(mut req) = req.map_err(|e| ApiError::validation(format!("invalid JSON body: {e}")))?;
+    let Query(q) = q.map_err(query_rejection)?;
+    let Json(mut req) = req.map_err(json_rejection)?;
     let VargaQuery {
         division,
         method,
@@ -892,9 +1041,9 @@ pub fn capabilities_value(config: &Config) -> Value {
             "note": "When the gate is enabled, non-exempt routes (including POST /mcp/) require a valid x-api-key and return 401 {detail} otherwise; unset/empty env = open.",
         },
         "security": [
-            "Chart endpoints are the hosted service core re-exported over REST (stdio MCP in `mcp` mode); calculation only, no AI interpretation endpoints.",
-            "Request body capped at 1MB; simplified per-IP tiered rate limits apply (expensive chart endpoints capped tighter: chart/full|rashi|varga|tajaka 20/min, chart/dasha|match|mcp 30/min, search_city|calculate_transits|chart/eclipse(+s)|chart/panchanga 60/min; all other routes — chart/bhava-chalit, chart/annual-dasha, chart/muhurta, chart/strength, chart/sphutas, chart/doshas, chart/argala, chart/yogas, chart/longevity, samples — fall in the default tier, 120/min via RATE_LIMIT_PER_MIN).",
-            "CORS allows any origin for GET/POST in this build (hosted restricts via FRONTEND_URL). API-key gate is off by default (open); set API_KEYS (comma list) or hosted REQUIRE_API_KEY=true + API_SECRET_KEY to require the x-api-key header on non-exempt routes (exempt: / and /api/v1/capabilities; /mcp/ is gated, as hosted).",
+            "Chart endpoints are the hosted service core re-exported over REST (stdio MCP in `mcp` mode), plus deterministic interpretation and extension endpoints.",
+            "Request body capped at 1MB; simplified per-IP tiered rate limits apply with hosted 5-strikes/10-min -> 403 block (expensive chart endpoints capped tighter: chart/full|rashi|varga|tajaka 20/min, chart/dasha|match 30/min, search_city|calculate_transits|chart/eclipse(+s)|chart/panchanga|chart/muhurta|mcp 60/min; all other routes — chart/bhava-chalit, chart/annual-dasha, chart/strength, chart/sphutas, chart/doshas, chart/argala, chart/yogas, chart/longevity, samples — fall in the default tier, 120/min via RATE_LIMIT_PER_MIN).",
+            "CORS allows any origin unless FRONTEND_URL is set (single allowed origin, hosted pattern). API-key gate is off by default (open); set API_KEYS (comma list) or hosted REQUIRE_API_KEY=true + API_SECRET_KEY to require the x-api-key header on non-exempt routes (exempt: / and /api/v1/capabilities; /mcp/ is gated, as hosted).",
             "Rate-limit identity is the socket peer address; X-Forwarded-For / X-Real-IP are honored only when TRUSTED_PROXY=true (set it only behind a proxy you control that sanitizes those headers), so client-supplied forwarding headers cannot spoof buckets by default.",
             "Fair use: free public calculation service for personal/educational use; do not present dosha/longevity flags as verdicts.",
         ],
@@ -950,7 +1099,7 @@ pub fn capabilities_value(config: &Config) -> Value {
             implemented_entry("muhurtha_verdict", "/api/v1/chart/muhurtha/evaluate, /api/v1/muhurtha/evaluate, /calculate_muhurtha",
                 "Electional verdict from the pure jyotish-muhurta engine: score/quality, Tarabala, Chandrabala, Disha Shoola, positive/negative factors and recommendation. Uses the same rise_set_mode as panchanga (default hindu for PyJHora/JHora parity; apparent for civil upper-limb sunrise)."),
             implemented_entry("vimshottari_dasha", "/api/v1/chart/dasha",
-                "Vimshottari (+Tribhagi) mahadasha/antardasha/pratyantardasha (level 1-3) and the jyotish-dashas graha dispatcher for the other graha systems. profile.dasha_year is applied to Vimshottari and graha systems via DashaYearMode (Sidereal365.256363004 default, Savana360, Tropical365.2422, MeanSidereal365.256364, Lunar354.36707); the default alias is bit-identical to the previous Sidereal behaviour."),
+                "Vimshottari (+Tribhagi) mahadasha/antardasha/pratyantardasha (level 1-3) and the jyotish-dashas graha dispatcher for the other graha systems. profile.dasha_year is applied to Vimshottari and graha systems via DashaYearMode (Sidereal365.256363004 default, Savana360, Tropical365.2422, MeanSidereal365.256364, Lunar354.36707); omitted level defaults to 3 (maha/antar/pratyantar), and depth>3 is rejected 422. profile.dasha_start=birth (default) clamps starts to birth; pre_birth retains theoretical starts. engine_balance_raw preserves hosted tuple/int shapes; generic system names use hosted module basenames."),
             implemented_entry("panchanga", "/api/v1/chart/panchanga",
                 "Tithi, nakshatra, yoga, karana (raw + named), sunrise/sunset, Abhijit, vara, moonrise/moonset, lunar month, samvatsara, kaala windows, durmuhurtam, shubha hora (jyotish-panchanga extended), Gauri Choghadiya (16 segments) and North Indian Choghadiya ({convention,day[8],night[8],current}; per-limb *_error fields when unavailable, e.g. polar)."),
             implemented_entry("muhurta", "/api/v1/chart/muhurta",
@@ -980,7 +1129,7 @@ pub fn capabilities_value(config: &Config) -> Value {
             implemented_entry("place_search", "/search_city",
                 "Photon (OpenStreetMap) place search with the hosted response shape (name/city/state/country/label/lat/lon/timezone_offset_hours). PHOTON_URL overrides the endpoint; queries leave the server to Photon. The skill contract still prefers an explicit user-provided UTC offset."),
             implemented_entry("mcp", "POST /mcp/ (HTTP), stdio (binary `mcp` mode)",
-                "Hand-rolled JSON-RPC MCP sharing one pure core over both transports, with tools backed by the implemented endpoints (see tools/list). HTTP is plain request/response JSON-RPC 2.0 (no SSE streaming, no session ids; notifications -> 202 empty) — a simplification vs hosted FastMCP streamable HTTP. /mcp/ is rate-limited in the dasha tier (30/min)."),
+                "Hand-rolled JSON-RPC MCP sharing one pure core over both transports, with tools backed by the implemented endpoints (see tools/list). HTTP is plain request/response JSON-RPC 2.0 (no SSE streaming, no session ids; notifications -> 202 empty) — a simplification vs hosted FastMCP streamable HTTP. /mcp/ is rate-limited at 60/min (hosted tier); 5 over-limit strikes in 10 minutes return 403 for 10 minutes."),
         ],
         "planned": [],
         "profiles": {
@@ -988,6 +1137,7 @@ pub fn capabilities_value(config: &Config) -> Value {
             "node_type": ["Mean", "True"],
             "house_system": ["WholeSign"],
             "dasha_year": ["Sidereal365.256363004", "Savana360", "Tropical365.2422", "MeanSidereal365.256364", "Lunar354.36707"],
+            "dasha_start": ["birth", "pre_birth"],
         },
         "ephemeris": {
             "backend": "SwissEphemeris (sweph-sys), sidereal longitudes, mean/true node per profile node_type",
@@ -1023,7 +1173,7 @@ async fn mcp_post_h(
     State(state): State<Arc<AppState>>,
     req: Result<Json<Value>, axum::extract::rejection::JsonRejection>,
 ) -> Result<Response, ApiError> {
-    let Json(req) = req.map_err(|e| ApiError::validation(format!("invalid JSON body: {e}")))?;
+    let Json(req) = req.map_err(json_rejection)?;
     match run_blocking(move || Ok(crate::mcp::handle_mcp_request(&req, &state.config))).await? {
         Some(resp) => Ok((StatusCode::OK, Json(resp)).into_response()),
         None => Ok(StatusCode::ACCEPTED.into_response()),
@@ -1054,7 +1204,10 @@ struct SearchQuery {
     limit: Option<i64>,
 }
 
-async fn search_city_h(Query(q): Query<SearchQuery>) -> Result<Json<Value>, ApiError> {
+async fn search_city_h(
+    q: Result<Query<SearchQuery>, axum::extract::rejection::QueryRejection>,
+) -> Result<Json<Value>, ApiError> {
+    let Query(q) = q.map_err(query_rejection)?;
     let query = q.q.unwrap_or_default();
     if query.trim().chars().count() < 2 {
         // Hosted REST enforces `Query(min_length=2)` -> 422.
@@ -1080,8 +1233,9 @@ struct EclipsesQuery {
 
 async fn eclipses_h(
     State(state): State<Arc<AppState>>,
-    Query(q): Query<EclipsesQuery>,
+    q: Result<Query<EclipsesQuery>, axum::extract::rejection::QueryRejection>,
 ) -> Result<Json<Value>, ApiError> {
+    let Query(q) = q.map_err(query_rejection)?;
     let year = q
         .year
         .ok_or_else(|| ApiError::validation("year is required"))?;
@@ -1304,12 +1458,23 @@ pub fn build_router(config: Config) -> Router {
     router
         .fallback(not_found_h)
         .layer(DefaultBodyLimit::max(1_000_000))
-        .layer(
-            CorsLayer::new()
-                .allow_origin(tower_http::cors::Any)
+        .layer({
+            // Optional deployment CORS restriction (`FRONTEND_URL`,
+            // hosted parity). Unset/empty keeps the open CORS default of
+            // this release.
+            let cors = CorsLayer::new()
                 .allow_methods([axum::http::Method::GET, axum::http::Method::POST])
-                .allow_headers(tower_http::cors::Any),
-        )
+                .allow_headers(tower_http::cors::Any);
+            match std::env::var("FRONTEND_URL")
+                .ok()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .and_then(|s| axum::http::HeaderValue::from_str(&s).ok())
+            {
+                Some(origin) => cors.allow_origin(origin),
+                None => cors.allow_origin(tower_http::cors::Any),
+            }
+        })
         .layer(middleware::from_fn_with_state(state.clone(), rate_limit_mw))
         // Panic isolation: a handler panic becomes a logged JSON 500
         // instead of a dropped connection; the process keeps serving.
@@ -1957,9 +2122,299 @@ mod tests {
     fn rate_limiter_tiers_toggle() {
         let tiered = RateLimiter::new(120);
         assert_eq!(tiered.limit_for("/api/v1/chart/full"), 20);
+        assert_eq!(tiered.limit_for("/api/v1/chart/dasha"), 30);
+        assert_eq!(tiered.limit_for("/mcp"), 60);
+        assert_eq!(tiered.limit_for("/api/v1/chart/muhurta"), 60);
+        assert_eq!(tiered.limit_for("/api/v1/chart/muhurtha/evaluate"), 60);
         assert_eq!(tiered.limit_for("/api/v1/other"), 120);
         let flat = RateLimiter::with_tiers(500, false);
         assert_eq!(flat.limit_for("/api/v1/chart/full"), 500);
         assert_eq!(flat.limit_for("/anything"), 500);
+    }
+    #[tokio::test]
+    async fn oversized_body_is_413_and_bad_query_is_422_json() {
+        let huge = format!("{{\"x\":\"{}\"}}", "a".repeat(1_000_100));
+        let resp = test_app()
+            .oneshot(
+                HttpRequest::builder()
+                    .method("POST")
+                    .uri("/api/v1/chart/full")
+                    .header(axum::http::header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(huge))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::PAYLOAD_TOO_LARGE);
+        assert!(
+            resp.headers()
+                .get(axum::http::header::CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok())
+                .is_some_and(|v| v.starts_with("application/json"))
+        );
+        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let v: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(v["detail"], "Request body capped at 1MB");
+
+        // Bad query params: hosted FastAPI query validation shape is 422
+        // JSON, not axum's 400 text/plain.
+        for (method, uri, body) in [
+            ("GET", "/search_city?q=Delhi&limit=abc", None),
+            (
+                "GET",
+                "/api/v1/chart/eclipses?year=abc&lat=28&lon=77&timezone_offset_hours=5.5",
+                None,
+            ),
+            ("POST", "/api/v1/chart/varga?base_rasi=abc", Some("{}")),
+        ] {
+            let mut req = HttpRequest::builder().method(method).uri(uri);
+            if body.is_some() {
+                req = req.header(axum::http::header::CONTENT_TYPE, "application/json");
+            }
+            let resp = test_app()
+                .oneshot(req.body(Body::from(body.unwrap_or(""))).unwrap())
+                .await
+                .unwrap();
+            assert_eq!(
+                resp.status(),
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "{method} {uri}"
+            );
+            assert!(
+                resp.headers()
+                    .get(axum::http::header::CONTENT_TYPE)
+                    .and_then(|v| v.to_str().ok())
+                    .is_some_and(|v| v.starts_with("application/json")),
+                "{method} {uri}"
+            );
+            let bytes = axum::body::to_bytes(resp.into_body(), 4096)
+                .await
+                .unwrap();
+            let v: Value = serde_json::from_slice(&bytes).unwrap();
+            assert!(v["detail"].as_str().is_some(), "{method} {uri}: {v}");
+        }
+    }
+
+    #[tokio::test]
+    async fn missing_timezone_is_rejected_on_hosted_parity_routes() {
+        let birth_no_tz = json!({
+            "date": "01/01/1990", "time": "12:34", "city": "Delhi",
+            "lat": 28.6139, "lon": 77.209
+        });
+        let full = json!({"birth_data": birth_no_tz});
+        let resp = test_app()
+            .oneshot(
+                HttpRequest::builder()
+                    .method("POST")
+                    .uri("/api/v1/chart/full")
+                    .header(axum::http::header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(full.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+        let m = json!({
+            "boy": {"date": "01/01/1990", "time": "12:34", "lat": 28.6139, "lon": 77.209},
+            "girl": {"date": "01/01/1990", "time": "12:34", "lat": 28.6139, "lon": 77.209},
+            "method": "North"
+        });
+        let resp = test_app()
+            .oneshot(
+                HttpRequest::builder()
+                    .method("POST")
+                    .uri("/api/v1/match/compatibility")
+                    .header(axum::http::header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(m.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+        let transits = json!({
+            "birth_data": birth_no_tz,
+            "transit_date": "01/01/2026"
+        });
+        let resp = test_app()
+            .oneshot(
+                HttpRequest::builder()
+                    .method("POST")
+                    .uri("/calculate_transits")
+                    .header(axum::http::header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(transits.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    }
+
+    #[tokio::test]
+    async fn rate_limit_blocks_after_five_strikes_in_ten_minutes() {
+        let app = build_router(Config {
+            rate_limit_per_min: 1,
+            rate_limit_tiers: false,
+            ..Config::for_tests()
+        });
+        let get = || {
+            HttpRequest::builder()
+                .uri("/api/v1/samples")
+                .body(Body::empty())
+                .unwrap()
+        };
+        assert_eq!(app.clone().oneshot(get()).await.unwrap().status(), StatusCode::OK);
+        for i in 0..4 {
+            let resp = app.clone().oneshot(get()).await.unwrap();
+            assert_eq!(
+                resp.status(),
+                StatusCode::TOO_MANY_REQUESTS,
+                "strike {}",
+                i + 1
+            );
+        }
+        // 5th over-limit hit in 10 minutes -> 403 block.
+        let resp = app.clone().oneshot(get()).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+        assert_eq!(resp.headers().get(axum::http::header::RETRY_AFTER).unwrap(), "600");
+        // Block persists for subsequent requests.
+        let resp = app.oneshot(get()).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+    }
+
+    #[test]
+    fn chart_cache_expired_reinsert_survives_fifo_eviction() {
+        // CONC-3: expiring a key must remove its stale FIFO position so a
+        // later reinsert is not evicted by its own old order entry.
+        let mut cache = ChartCache {
+            entries: HashMap::new(),
+            order: VecDeque::new(),
+            ttl: Duration::from_millis(20),
+            max: 2,
+        };
+        cache.put("a".into(), axum::body::Bytes::from_static(b"old"));
+        std::thread::sleep(Duration::from_millis(30));
+        assert_eq!(cache.get("a"), None, "a must expire");
+        assert!(cache.order.is_empty(), "expired key removed from FIFO order");
+        cache.put("a".into(), axum::body::Bytes::from_static(b"new"));
+        cache.put("b".into(), axum::body::Bytes::from_static(b"b"));
+        cache.put("c".into(), axum::body::Bytes::from_static(b"c"));
+        assert_eq!(cache.get("a"), None, "a is the oldest live entry");
+        assert_eq!(cache.get("b").as_deref(), Some(&b"b"[..]));
+        assert_eq!(cache.get("c").as_deref(), Some(&b"c"[..]));
+        // Also: refreshing an existing key must not duplicate its order slot.
+        cache.put("b".into(), axum::body::Bytes::from_static(b"b2"));
+        assert_eq!(cache.order.iter().filter(|k| k.as_str() == "b").count(), 1);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn concurrent_rest_profiles_never_mix() {
+        use std::collections::HashMap;
+        let app = build_router(Config {
+            rate_limit_per_min: 10000,
+            rate_limit_tiers: false,
+            ..Config::for_tests()
+        });
+        let births = [
+            ("Delhi", 28.6139, 77.209, 5.5, "01/01/1990", "12:34"),
+            ("Sydney", -33.8688, 151.2093, 11.0, "31/12/2025", "18:45"),
+            ("London", 51.5074, -0.1278, 0.0, "15/06/1985", "08:15"),
+        ];
+        let profiles = [
+            json!({"ayanamsa": "Lahiri", "node_type": "Mean"}),
+            json!({"ayanamsa": "Raman", "node_type": "Mean"}),
+            json!({"ayanamsa": "KP", "node_type": "True"}),
+            json!({"ayanamsa": "Fagan", "node_type": "True"}),
+        ];
+        let mut bodies = Vec::new();
+        for (_, lat, lon, tz, date, time) in births {
+            for profile in &profiles {
+                bodies.push(json!({
+                    "birth_data": {
+                        "date": date, "time": time, "lat": lat, "lon": lon,
+                        "timezone_offset_hours": tz
+                    },
+                    "profile": profile,
+                    "modules": ["core", "vargas"]
+                }));
+            }
+        }
+        let post = |body: Value| {
+            HttpRequest::builder()
+                .method("POST")
+                .uri("/api/v1/chart/full")
+                .header(axum::http::header::CONTENT_TYPE, "application/json")
+                .body(Body::from(body.to_string()))
+                .unwrap()
+        };
+        let mut baseline: HashMap<String, Value> = HashMap::new();
+        for body in &bodies {
+            let resp = app.clone().oneshot(post(body.clone())).await.unwrap();
+            assert_eq!(resp.status(), StatusCode::OK, "baseline {body}");
+            let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+                .await
+                .unwrap();
+            baseline.insert(
+                body.to_string(),
+                serde_json::from_slice(&bytes).unwrap(),
+            );
+        }
+        let mut set = tokio::task::JoinSet::new();
+        for round in 0..3 {
+            for body in &bodies {
+                let app = app.clone();
+                let body = body.clone();
+                set.spawn(async move {
+                    let resp = app.oneshot(post(body.clone())).await.unwrap();
+                    let status = resp.status();
+                    let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+                        .await
+                        .unwrap();
+                    let value: Value = serde_json::from_slice(&bytes).unwrap();
+                    (round, body.to_string(), status, value)
+                });
+            }
+        }
+        let mut checked = 0;
+        while let Some(joined) = set.join_next().await {
+            let (_round, key, status, value) = joined.unwrap();
+            assert_eq!(status, StatusCode::OK, "{key}");
+            assert_eq!(&value, baseline.get(&key).unwrap(), "mixed response for {key}");
+            checked += 1;
+        }
+        assert_eq!(checked, bodies.len() * 3);
+    }
+    #[tokio::test]
+    async fn calculate_chart_synthesizes_d1_chart_data() {
+        let body = json!({
+            "date": "01/01/1990", "time": "12:34", "city": "Delhi",
+            "lat": 28.6139, "lon": 77.209, "timezone_offset_hours": 5.5
+        });
+        let resp = test_app()
+            .oneshot(
+                HttpRequest::builder()
+                    .method("POST")
+                    .uri("/calculate_chart")
+                    .header(axum::http::header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let out: Value = serde_json::from_slice(&bytes).unwrap();
+        // BUG-17: chart_data is a synthesized D1 block, never null.
+        assert!(!out["chart_data"].is_null(), "chart_data missing: {:?}", out.get("chart_data"));
+        assert!(out["chart_data"]["lagna"]["sign"].is_string());
+        assert_eq!(out["chart_data"]["planets"].as_array().unwrap().len(), 9);
+        assert!(out["chart_data"]["planets"][0]["name"].is_string());
+        assert!(out["navamsa_chart"].is_object());
+        assert!(out["moon_intelligence"].is_object());
     }
 }

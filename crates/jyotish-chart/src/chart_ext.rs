@@ -385,6 +385,32 @@ fn modality_rank(sign: usize) -> u8 {
     }
 }
 
+/// Rule-2 witness score for `sign_p`: conjunction + rasi aspect from
+/// Mercury, Jupiter and `dispositor`, counting each unique planet once
+/// (the classical correction; Python's `[MERCURY, JUPITER, dispositor]`
+/// list double-counts a Mercury/Jupiter dispositor).
+fn stronger_planet_rule2_count(maps: &Maps, sign_p: usize, dispositor: u8) -> usize {
+    let witnesses: [u8; 3] = [3, 4, dispositor];
+    let mut unique: Vec<u8> = Vec::with_capacity(3);
+    for &w in &witnesses {
+        if !unique.contains(&w) {
+            unique.push(w);
+        }
+    }
+    let mut n = 0usize;
+    for &q in &unique {
+        if maps.sign[q as usize] == Some(sign_p) {
+            n += 1;
+        }
+        if let Some(sq) = maps.sign[q as usize] {
+            if raasi_drishti(sq).contains(&sign_p) {
+                n += 1;
+            }
+        }
+    }
+    n
+}
+
 /// `house._stronger_planet_new`: Rules basic, 1-4 (co-occupancy,
 /// Mercury/Jupiter/dispositor conjunction+aspect, exaltation,
 /// modality). Returns `None` when no rule decides (Rule 5b decides).
@@ -446,24 +472,10 @@ fn stronger_planet_new(maps: &Maps, p1: u8, p2: u8) -> Option<u8> {
 
     // Rule 2: conjunctions/aspects by Mercury, Jupiter and the
     // dispositor (fixed lord of the sign the planet sits in).
-    let rule2_count = |sign_p: usize, dispositor: u8| -> usize {
-        let mut n = [maps.sign[3], maps.sign[4], Some(dispositor as usize)]
-            .iter()
-            .filter(|o| **o == Some(sign_p))
-            .count();
-        for q in 0..=8u8 {
-            if q == 3 || q == 4 || q == dispositor {
-                if let Some(sq) = maps.sign[q as usize] {
-                    if raasi_drishti(sq).contains(&sign_p) {
-                        n += 1;
-                    }
-                }
-            }
-        }
-        n
-    };
-    let c1 = rule2_count(s1, FIXED_SIGN_LORDS[s1]);
-    let c2 = rule2_count(s2, FIXED_SIGN_LORDS[s2]);
+    // Classical rule counts each planet once: if the dispositor is
+    // Mercury or Jupiter it must not be counted twice.
+    let c1 = stronger_planet_rule2_count(maps, s1, FIXED_SIGN_LORDS[s1]);
+    let c2 = stronger_planet_rule2_count(maps, s2, FIXED_SIGN_LORDS[s2]);
     if c1 != c2 {
         return Some(if c1 > c2 { p1 } else { p2 });
     }
@@ -1961,7 +1973,9 @@ pub struct ExtendedSpecialLagnas {
 }
 
 fn local_clock_hours(jd_ut_plus_tz: f64) -> f64 {
-    jd_ut_plus_tz.rem_euclid(1.0) * 24.0
+    // JD fraction .5 is civil midnight; convert to civil local hours
+    // (0..24) rather than the raw JD fraction (which is noon-based).
+    (jd_ut_plus_tz + 0.5).rem_euclid(1.0) * 24.0
 }
 
 /// All extended special lagnas at jd_ut/place, mirroring the
@@ -4159,6 +4173,14 @@ mod tests {
         assert_eq!(karakamsa_sign(&[]), None);
     }
 
+    #[test]
+    fn local_clock_hours_uses_civil_midnight() {
+        // BUG-35: civil local hours, not raw JD fraction (which is noon-based).
+        assert!((local_clock_hours(2451545.0) - 12.0).abs() < 1e-9);
+        assert!(local_clock_hours(2451544.5).abs() < 1e-9);
+        assert!((local_clock_hours(2451544.5 + 6.5 / 24.0) - 6.5).abs() < 1e-7);
+    }
+
     /// Live-ephemeris oracle test (ignored by default; run with
     /// `cargo test -- --ignored` and JHORA_EPHE_DIR set). Compares
     /// `extended_special_lagnas_at` (mean-node instance, matching
@@ -4203,5 +4225,41 @@ mod tests {
         check("VL", &all.vighati, 1, 36.177970, 0.05);
         check("PP", &all.pranapada, 5, 156.177970, 0.05);
         check("BBL", &all.bhrigu_bindhu, 9, 299.963816, 0.01);
+    }
+    #[test]
+    fn rule2_witness_list_deduplicates_mercury_and_jupiter_dispositors() {
+        // BUG-31 classical rule: when the sign dispositor is Mercury (or
+        // Jupiter), it must count once for conjunction and once for aspect,
+        // not twice as Python's 3-element witness list does.
+        let mut maps = Maps {
+            sign: [None; 10],
+            degree: [Some(10.0); 10],
+        };
+        // Mercury (3) in Gemini (2): conjunction with Gemini itself.
+        maps.sign[3] = Some(2);
+        // Jupiter (4) in Pisces (11): dual sign aspects Gemini (2) and Virgo (5).
+        maps.sign[4] = Some(11);
+        // Gemini dispositor is Mercury (3): unique witnesses [3,4].
+        let gemini = stronger_planet_rule2_count(&maps, 2, FIXED_SIGN_LORDS[2]);
+        // Mercury conjunction (+1); Jupiter in Pisces aspects Gemini (+1).
+        assert_eq!(gemini, 2, "deduplicated witness count");
+        // The old duplicate list [3,4,3] would have returned 3 here.
+        let mut old = 0usize;
+        for q in [3u8, 4, 3] {
+            if maps.sign[q as usize] == Some(2) {
+                old += 1;
+            }
+            if let Some(sq) = maps.sign[q as usize] {
+                if raasi_drishti(sq).contains(&2) {
+                    old += 1;
+                }
+            }
+        }
+        assert_eq!(old, 3, "test premise: duplicate witness would add one more");
+
+        // Virgo (5) dispositor Mercury: Mercury in Gemini aspects Virgo
+        // (dual aspects other duals); Jupiter in Pisces also aspects Virgo.
+        let virgo = stronger_planet_rule2_count(&maps, 5, FIXED_SIGN_LORDS[5]);
+        assert_eq!(virgo, 2);
     }
 }

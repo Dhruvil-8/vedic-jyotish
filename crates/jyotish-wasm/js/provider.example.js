@@ -50,6 +50,8 @@ export function createSwissProvider(ephePath) {
   }
 
   return {
+    ayanamsa: 'Lahiri',
+    nodeType: 'Mean',
     planetLongitude: calc,
 
     planetLongitudeAndSpeed(jdUt, planet) {

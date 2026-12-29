@@ -5,8 +5,8 @@
     {
       "longitude": 0.0,
       "factor": 2,
-      "sign": "Le",
-      "sign_index": 4,
+      "sign": "Ar",
+      "sign_index": 0,
       "degree_in_part": 0.0
     },
     {
@@ -138,8 +138,8 @@
     {
       "longitude": 0.001,
       "factor": 2,
-      "sign": "Le",
-      "sign_index": 4,
+      "sign": "Ar",
+      "sign_index": 0,
       "degree_in_part": 0.002
     },
     {
@@ -271,8 +271,8 @@
     {
       "longitude": 13.3333,
       "factor": 2,
-      "sign": "Le",
-      "sign_index": 4,
+      "sign": "Ar",
+      "sign_index": 0,
       "degree_in_part": 26.6666
     },
     {
@@ -404,8 +404,8 @@
     {
       "longitude": 29.9999,
       "factor": 2,
-      "sign": "Cn",
-      "sign_index": 3,
+      "sign": "Ta",
+      "sign_index": 1,
       "degree_in_part": 29.9998
     },
     {
@@ -670,9 +670,9 @@
     {
       "longitude": 59.9999,
       "factor": 2,
-      "sign": "Le",
-      "sign_index": 4,
-      "degree_in_part": 29.9998
+      "sign": "Ge",
+      "sign_index": 2,
+      "degree_in_part": 0.0002
     },
     {
       "longitude": 59.9999,
@@ -803,8 +803,8 @@
     {
       "longitude": 90.0,
       "factor": 2,
-      "sign": "Cn",
-      "sign_index": 3,
+      "sign": "Sc",
+      "sign_index": 7,
       "degree_in_part": 0.0
     },
     {
@@ -936,8 +936,8 @@
     {
       "longitude": 180.0,
       "factor": 2,
-      "sign": "Le",
-      "sign_index": 4,
+      "sign": "Ar",
+      "sign_index": 0,
       "degree_in_part": 0.0
     },
     {
@@ -1069,8 +1069,8 @@
     {
       "longitude": 256.889783,
       "factor": 2,
-      "sign": "Cn",
-      "sign_index": 3,
+      "sign": "Vi",
+      "sign_index": 5,
       "degree_in_part": 3.779566
     },
     {
@@ -1202,8 +1202,8 @@
     {
       "longitude": 306.782481,
       "factor": 2,
-      "sign": "Le",
-      "sign_index": 4,
+      "sign": "Sg",
+      "sign_index": 8,
       "degree_in_part": 13.564962
     },
     {
@@ -1335,9 +1335,9 @@
     {
       "longitude": 355.888558,
       "factor": 2,
-      "sign": "Le",
-      "sign_index": 4,
-      "degree_in_part": 21.777116
+      "sign": "Aq",
+      "sign_index": 10,
+      "degree_in_part": 8.222884
     },
     {
       "longitude": 355.888558,
@@ -1468,9 +1468,9 @@
     {
       "longitude": 359.9999,
       "factor": 2,
-      "sign": "Le",
-      "sign_index": 4,
-      "degree_in_part": 29.9998
+      "sign": "Aq",
+      "sign_index": 10,
+      "degree_in_part": 0.0002
     },
     {
       "longitude": 359.9999,

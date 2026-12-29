@@ -200,17 +200,24 @@ fn solve_sun_crossing<E: Ephemeris>(
 ///   used by `true_sidereal_year`.
 ///
 /// The scan watches the smallest-signed delta
-/// `((target − sun_lon + 540) mod 360) − 180`: going forward the Sun's
+/// `((target − sun_lon + 540) mod 360) − 180`. Going forward the Sun's
 /// longitude increases, so a genuine crossing is a sign change
-/// positive → negative; a jump of ~±360° in the delta is the ±180°
-/// wrap discontinuity (Sun opposite the target) and is ignored, as is
-/// any sign change spanning such a jump. The first probe jumps most of
-/// the way to the crossing using the mean solar motion (~0.9856°/day)
-/// and a 2-day safety cushion, then the remaining bracket is narrowed
-/// with [`solve_sun_crossing`] (safeguarded Newton) to well below
-/// < 1e-7 day (typically 1e-9 day or better). Errors on non-finite
-/// input, an out-of-range
-/// `direction`, ephemeris failure, or no crossing within ±400 days.
+/// positive → negative; the ±180° wrap discontinuity (Sun opposite the
+/// target) goes negative → positive and cannot be mistaken for a
+/// crossing. Going backward the direction is reversed (genuine crossing
+/// negative → positive; wrap positive → negative), so the sign
+/// direction alone suffices and an interval spanning a large arc (for
+/// example a target near opposition) is never falsely rejected.
+///
+/// The first probe jumps most of the way to the crossing using mean
+/// solar motion (~0.9856°/day), with a 12-day cushion to absorb the
+/// ±3% eccentricity variation of the Sun's true speed. If the probe
+/// lands on the far side of the crossing the sign change is caught
+/// immediately; otherwise a short 2-day scan finishes the bracket. The
+/// bracket is narrowed with [`solve_sun_crossing`] (safeguarded Newton)
+/// to well below < 1e-7 day (typically 1e-9 day or better). Errors on
+/// non-finite input, an out-of-range `direction`, ephemeris failure, or
+/// no crossing within ±400 days.
 pub fn sun_crossing_jd<E: Ephemeris>(
     eph: &E,
     target_lon_deg: f64,
@@ -234,14 +241,20 @@ pub fn sun_crossing_jd<E: Ephemeris>(
     }
     const STEP_DAYS: f64 = 2.0;
     const MAX_DAYS: f64 = 400.0;
+    /// A 12-day cushion is comfortably larger than the accumulated
+    /// difference between mean and true solar motion over a season
+    /// (up to ~6 days for real solar eccentricity), so the seeded probe
+    /// lands before the root in the forward direction and after it in
+    /// the backward direction without ever skipping a full crossing.
+    const CUSHION_DAYS: f64 = 12.0;
     /// Mean tropical/sidereal solar motion in degrees per day; only
     /// used to place the first probe, never as the answer.
     const MEAN_SUN_DEG_PER_DAY: f64 = 0.98564736;
     if direction >= 0 {
-        // Delta is positive while the target is still ahead; the mean
-        // motion puts the probe within a couple of days of the root.
-        let jump = (delta0 / MEAN_SUN_DEG_PER_DAY).clamp(0.0, MAX_DAYS);
-        let probe = jd_approx + (jump - STEP_DAYS).max(0.0);
+        // Distance forward around the circle to the target: in (0, 360).
+        let ahead_deg = delta0.rem_euclid(360.0);
+        let jump = (ahead_deg / MEAN_SUN_DEG_PER_DAY).clamp(0.0, MAX_DAYS);
+        let probe = jd_approx + (jump - CUSHION_DAYS).max(0.0);
         let mut prev_jd = jd_approx;
         let mut prev_delta = delta0;
         if probe > jd_approx {
@@ -249,7 +262,9 @@ pub fn sun_crossing_jd<E: Ephemeris>(
             if d == 0.0 {
                 return Ok(probe);
             }
-            if prev_delta > 0.0 && d < 0.0 && (d - prev_delta).abs() < 180.0 {
+            // Forward genuine crossing: positive -> negative. A wrap is
+            // negative -> positive, so no |delta| guard is needed.
+            if prev_delta > 0.0 && d < 0.0 {
                 return solve_sun_crossing(eph, target_norm, prev_jd, probe);
             }
             prev_jd = probe;
@@ -262,7 +277,7 @@ pub fn sun_crossing_jd<E: Ephemeris>(
             if cur_delta == 0.0 {
                 return Ok(cur_jd);
             }
-            if prev_delta > 0.0 && cur_delta < 0.0 && (cur_delta - prev_delta).abs() < 180.0 {
+            if prev_delta > 0.0 && cur_delta < 0.0 {
                 return solve_sun_crossing(eph, target_norm, prev_jd, cur_jd);
             }
             prev_jd = cur_jd;
@@ -273,8 +288,10 @@ pub fn sun_crossing_jd<E: Ephemeris>(
             "sun_crossing_jd: no forward Sun crossing of {target_norm} deg within {MAX_DAYS} days after JD(UT) {jd_approx}"
         ))
     } else {
-        let jump = (-delta0 / MEAN_SUN_DEG_PER_DAY).clamp(0.0, MAX_DAYS);
-        let probe = jd_approx - (jump - STEP_DAYS).max(0.0);
+        // Distance backward around the circle to the target: in (0, 360).
+        let behind_deg = (-delta0).rem_euclid(360.0);
+        let jump = (behind_deg / MEAN_SUN_DEG_PER_DAY).clamp(0.0, MAX_DAYS);
+        let probe = jd_approx - (jump - CUSHION_DAYS).max(0.0);
         let mut prev_jd = jd_approx;
         let mut prev_delta = delta0;
         if probe < jd_approx {
@@ -284,7 +301,8 @@ pub fn sun_crossing_jd<E: Ephemeris>(
             }
             // Scanning backward: genuine crossing is delta < 0 at the
             // later JD (prev) to delta > 0 at the earlier JD (probe).
-            if prev_delta < 0.0 && d > 0.0 && (d - prev_delta).abs() < 180.0 {
+            // The backward wrap is positive -> negative.
+            if prev_delta < 0.0 && d > 0.0 {
                 return solve_sun_crossing(eph, target_norm, probe, prev_jd);
             }
             prev_jd = probe;
@@ -297,7 +315,7 @@ pub fn sun_crossing_jd<E: Ephemeris>(
             if cur_delta == 0.0 {
                 return Ok(cur_jd);
             }
-            if prev_delta < 0.0 && cur_delta > 0.0 && (cur_delta - prev_delta).abs() < 180.0 {
+            if prev_delta < 0.0 && cur_delta > 0.0 {
                 return solve_sun_crossing(eph, target_norm, cur_jd, prev_jd);
             }
             prev_jd = cur_jd;
@@ -368,6 +386,55 @@ mod tests {
             ((next - prev) - expected).abs() < 1e-9,
             "year span: expected {expected}, got {}",
             next - prev
+        );
+    }
+
+    #[test]
+    fn near_opposition_target_with_faster_sun_is_found() {
+        // Regression: the old |delta diff| < 180 guard rejected this
+        // genuine positive->negative sign change because the probe
+        // overshot the true crossing by a few days.
+        let eph = LinearEphemeris {
+            j0: 2_451_545.0,
+            lon0: 0.0,
+            rate_deg_per_day: 1.02,
+        };
+        let forward = sun_crossing_jd(&eph, 179.5, eph.j0, 1).unwrap();
+        let expected = eph.j0 + 179.5 / 1.02;
+        assert!(
+            (forward - expected).abs() < 1e-8,
+            "expected {expected}, got {forward}"
+        );
+    }
+
+    #[test]
+    fn wrap_distance_jumps_cover_both_circle_halves() {
+        // Forward when target is just behind Sun (delta0 negative;
+        // target 0, Sun 100): next crossing is ~263.8 days ahead.
+        let forward_eph = LinearEphemeris {
+            j0: 2_451_545.0,
+            lon0: 100.0,
+            rate_deg_per_day: RATE,
+        };
+        let forward = sun_crossing_jd(&forward_eph, 0.0, forward_eph.j0, 1).unwrap();
+        let expected_forward = forward_eph.j0 + (360.0 - 100.0) / RATE;
+        assert!(
+            (forward - expected_forward).abs() < 1e-8,
+            "forward expected {expected_forward}, got {forward}"
+        );
+
+        // Backward when target is ahead of Sun (delta0 positive;
+        // target 100, Sun 0): previous crossing is ~263.8 days back.
+        let backward_eph = LinearEphemeris {
+            j0: 2_451_545.0,
+            lon0: 0.0,
+            rate_deg_per_day: RATE,
+        };
+        let backward = sun_crossing_jd(&backward_eph, 100.0, backward_eph.j0, -1).unwrap();
+        let expected_backward = backward_eph.j0 + (100.0 - 360.0) / RATE;
+        assert!(
+            (backward - expected_backward).abs() < 1e-8,
+            "backward expected {expected_backward}, got {backward}"
         );
     }
 }

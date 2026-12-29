@@ -296,19 +296,44 @@ fn planet_lon_norm<E: Ephemeris>(eph: &E, jd_ut: f64, id: u8, who: &str) -> Resu
     Ok(lon.rem_euclid(360.0))
 }
 
+fn no_sun_crossing_error(e: &str) -> bool {
+    e.starts_with("sun_crossing_jd: no forward Sun crossing")
+        || e.starts_with("sun_crossing_jd: no backward Sun crossing")
+}
+
+fn sun_is_stationary<E: Ephemeris>(eph: &E, jd_ut: f64, who: &str) -> Result<bool, String> {
+    let a = planet_lon_norm(eph, jd_ut - 1.0, SUN_ID, who)?;
+    let b = planet_lon_norm(eph, jd_ut + 1.0, SUN_ID, who)?;
+    let moved = (b - a).rem_euclid(360.0);
+    Ok(moved < 1e-12 || (360.0 - moved).abs() < 1e-12)
+}
+
 /// Resolved `drik.dhasa_year_duration` default (true sidereal year
-/// bracketing `jd_ut`) via [`sun_crossing_jd`]; falls back to
-/// `const.sidereal_year` when no Aries-entry bracket is found.
-fn resolved_year_days<E: Ephemeris>(eph: &E, jd_ut: f64) -> f64 {
+/// bracketing `jd_ut`) via [`sun_crossing_jd`]. Backend ephemeris
+/// errors propagate; only the documented fixed-Sun stub fallback
+/// (`const.sidereal_year`) applies when the Sun is stationary / has no
+/// Aries bracket.
+fn resolved_year_days<E: Ephemeris>(eph: &E, jd_ut: f64) -> Result<f64, String> {
     let prev = sun_crossing_jd(eph, 0.0, jd_ut - 1e-7, -1);
     let next = sun_crossing_jd(eph, 0.0, jd_ut + 1e-7, 1);
-    if let (Ok(prev), Ok(next)) = (prev, next) {
-        let span = next - prev;
-        if span.is_finite() && span > 300.0 && span < 430.0 {
-            return span;
+    match (prev, next) {
+        (Ok(prev), Ok(next)) => {
+            let span = next - prev;
+            if span.is_finite() && span > 300.0 && span < 430.0 {
+                return Ok(span);
+            }
         }
+        (Err(e), _) if !no_sun_crossing_error(&e) => return Err(e),
+        (_, Err(e)) if !no_sun_crossing_error(&e) => return Err(e),
+        _ => {}
     }
-    SIDEREAL_YEAR_DAYS
+    if sun_is_stationary(eph, jd_ut, "resolved_year_days")? {
+        Ok(SIDEREAL_YEAR_DAYS)
+    } else {
+        Err(format!(
+            "resolved_year_days: invalid/no sidereal-year bracket at JD(UT) {jd_ut}"
+        ))
+    }
 }
 
 /// Port of `drik.next_solar_date(jd, place, years, 1, 1)`
@@ -326,9 +351,26 @@ fn next_solar_date_ut<E: Ephemeris>(eph: &E, jd_birth_ut: f64, years: i64) -> Re
     let frac = (years as f64) - 1.0;
     let target = (sun_lon + 360.0 * frac).rem_euclid(360.0);
     let guess = jd_birth_ut + TROPICAL_YEAR_DAYS * frac;
-    match sun_crossing_jd(eph, target, guess - 10.0, 1) {
-        Ok(jd) => Ok(jd),
-        Err(_) => Ok(guess),
+    let seed = guess - 10.0;
+    match sun_crossing_jd(eph, target, seed, 1) {
+        Ok(jd) => {
+            // `sun_crossing_jd` returns the seed when delta0 == 0. For a
+            // stationary fixed-Sun stub that is not an actual solar
+            // return; return the documented guess fallback explicitly.
+            if (jd - seed).abs() < 1e-12 && sun_is_stationary(eph, guess, "next_solar_date")? {
+                Ok(guess)
+            } else {
+                Ok(jd)
+            }
+        }
+        Err(e) if no_sun_crossing_error(&e) => {
+            if sun_is_stationary(eph, guess, "next_solar_date")? {
+                Ok(guess)
+            } else {
+                Err(e)
+            }
+        }
+        Err(e) => Err(e),
     }
 }
 
@@ -379,7 +421,7 @@ fn mudda_rows<E: Ephemeris>(
     let seed_lord = VAR_LIST[mapped_idx];
     let seed_pos = VAR_LIST.iter().position(|&g| g == seed_lord).unwrap();
 
-    let year_duration = resolved_year_days(eph, jd_ut);
+    let year_duration = resolved_year_days(eph, jd_ut)?;
     let period_elapsed_days = fraction_elapsed * VAR_DAYS[seed_lord as usize];
     let seed_start_ut = jd_ut + years as f64 * year_duration - period_elapsed_days;
 
@@ -508,7 +550,7 @@ fn patyayini_rows<E: Ephemeris>(
     depth: u32,
 ) -> Result<Vec<DashaRow>, String> {
     let epoch_ut = next_solar_date_ut(eph, jd_ut, years_completed)?;
-    let avg_year_days = resolved_year_days(eph, epoch_ut);
+    let avg_year_days = resolved_year_days(eph, epoch_ut)?;
 
     // Chart at the epoch: 'L' first, then Sun..Saturn (Rahu/Ketu
     // excluded), keyed by degree-in-sign for the arc sort. The 'L'
@@ -1099,7 +1141,7 @@ fn varsha_narayana_rows<E: Ephemeris>(
         mds.push((s, (12.0 - cycle1[i]).max(0.0)));
     }
 
-    let year_days_birth = resolved_year_days(eph, jd_ut);
+    let year_days_birth = resolved_year_days(eph, jd_ut)?;
     let dhasa_factor = year_days_birth / 360.0; // days per varsha unit
                                                 // Python `prec = dhasa_level_index + 1` for emitted durations.
     let prec = depth as i32 + 1;
@@ -2441,5 +2483,45 @@ mod tests {
         for line in report {
             eprintln!("{line}");
         }
+    }
+    struct FixedSun {
+        lon: f64,
+    }
+    impl Ephemeris for FixedSun {
+        fn planet_longitude(&self, _jd_ut: f64, planet: u8) -> Result<f64, String> {
+            match planet {
+                0 => Ok(self.lon),
+                p if p <= 8 => Ok(FIXED_LONS[p as usize]),
+                _ => Err(format!("unknown planet id {planet}")),
+            }
+        }
+    }
+
+    struct FailingSun;
+    impl Ephemeris for FailingSun {
+        fn planet_longitude(&self, _jd_ut: f64, _planet: u8) -> Result<f64, String> {
+            Err("backend down".to_string())
+        }
+    }
+
+    #[test]
+    fn fixed_sun_falls_back_to_guess_and_backend_errors_propagate() {
+        let jd = birth_jd_ut();
+        for lon in [0.0, 123.45] {
+            let eph = FixedSun { lon };
+            // Integer completed years always target the same normalized
+            // longitude; the fixed-Sun stub must return the documented
+            // guess (not guess-10 from delta0==0 at the search seed).
+            for years in [2i64, 3, 33] {
+                let got = next_solar_date_ut(&eph, jd, years).unwrap();
+                let expected = jd + TROPICAL_YEAR_DAYS * (years as f64 - 1.0);
+                assert!((got - expected).abs() < 1e-9, "lon={lon} years={years}: {got} vs {expected}");
+            }
+            let yd = resolved_year_days(&eph, jd).unwrap();
+            assert_eq!(yd, SIDEREAL_YEAR_DAYS);
+        }
+        // Backend errors must not be swallowed as fabricated successes.
+        assert!(next_solar_date_ut(&FailingSun, jd, 2).unwrap_err().contains("backend down"));
+        assert!(resolved_year_days(&FailingSun, jd).unwrap_err().contains("backend down"));
     }
 }

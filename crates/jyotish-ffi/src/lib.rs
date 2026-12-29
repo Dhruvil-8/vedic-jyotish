@@ -22,8 +22,8 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 
-use jyotish_api::config::Config;
-use jyotish_api::service;
+use jyotish_api::config::{ephemeris_for_profile, Config};
+use jyotish_api::service::{self, ProfileParsed};
 use jyotish_engine::{normalize_endpoint, Engine};
 use jyotish_ephem::{AyanamsaMode, NodeMode, SwissEphemeris};
 
@@ -89,11 +89,38 @@ fn parse_node(value: &str) -> NodeMode {
     }
 }
 
-/// One engine instance bound to a Swiss ephemeris directory.
+/// One engine instance bound to a Swiss ephemeris directory. The
+/// constructor's ayanamsa/node are the defaults for requests that omit
+/// `profile`; each dispatch merges any request profile and builds a
+/// matching backend (so per-request profile switches are honoured just
+/// like the REST/MCP service, never silently computed with stale state).
 #[derive(uniffi::Object)]
 pub struct JyotishEngine {
-    inner: Engine<SwissEphemeris>,
+    default_profile: ProfileParsed,
     config: Config,
+}
+
+fn ayanamsa_name(mode: AyanamsaMode) -> &'static str {
+    match mode {
+        AyanamsaMode::Lahiri => "Lahiri",
+        AyanamsaMode::Raman => "Raman",
+        AyanamsaMode::Kp => "KP",
+        AyanamsaMode::Yukteshwar => "Yukteshwar",
+        AyanamsaMode::TrueChitra => "TrueChitra",
+        AyanamsaMode::TruePushya => "TruePushya",
+        AyanamsaMode::FaganBradley => "Fagan",
+        AyanamsaMode::Tropical => "Tropical",
+        AyanamsaMode::SuryaSiddhanta => "SuryaSiddhanta",
+        AyanamsaMode::SsCitra => "SsCitra",
+        AyanamsaMode::Ushashashi => "Ushashashi",
+        AyanamsaMode::SuryaSiddhantaMsun => "SuryaSiddhanta-Msun",
+        AyanamsaMode::Aryabhata => "Aryabhata",
+        AyanamsaMode::AryabhataMsun => "Aryabhata-Msun",
+        AyanamsaMode::SsRevati => "SS-Revati",
+        AyanamsaMode::TrueRevati => "TrueRevati",
+        AyanamsaMode::TrueMula => "TrueMula",
+        AyanamsaMode::KpSenthil => "KP-Senthil",
+    }
 }
 
 #[uniffi::export]
@@ -110,11 +137,12 @@ impl JyotishEngine {
         let mode = parse_ayanamsa(&ayanamsa)?;
         let node = parse_node(&node_type);
         let path = ephe_path.trim();
-        let eph = if path.is_empty() {
-            SwissEphemeris::new(mode).with_node_mode(node)
-        } else {
-            SwissEphemeris::with_ephe_path_checked(mode, path)?.with_node_mode(node)
-        };
+        if !path.is_empty() {
+            // Validate the ephemeris directory now (same check as the
+            // previous constructor); the actual backend is built per
+            // dispatch from the merged profile.
+            let _ = SwissEphemeris::with_ephe_path_checked(mode, path)?;
+        }
         let config = Config {
             port: 0,
             ephe_path: (!path.is_empty()).then(|| PathBuf::from(path)),
@@ -126,8 +154,11 @@ impl JyotishEngine {
             api_keys: Vec::new(),
             trusted_proxy: false,
         };
+        let mut default_profile = service::parse_profile(None)?;
+        default_profile.ayanamsa = ayanamsa_name(mode).to_string();
+        default_profile.node_type = if node == NodeMode::True { "True" } else { "Mean" }.to_string();
         Ok(std::sync::Arc::new(Self {
-            inner: Engine::new(eph),
+            default_profile,
             config,
         }))
     }
@@ -155,15 +186,32 @@ impl JyotishEngine {
     /// Dispatch any endpoint with a JSON request, returning JSON.
     pub fn dispatch(&self, endpoint: String, request_json: String) -> Result<String, FfiError> {
         let request: Value = serde_json::from_str(&request_json)?;
+        let profile = self.resolve_profile(&request)?;
+        let mut request = request;
+        if let Some(obj) = request.as_object_mut() {
+            // Echo the merged profile so service-level echo/dasha_year
+            // and extension helpers all see the same resolved profile.
+            obj.insert("profile".to_string(), profile.echo());
+        }
+        let eph = ephemeris_for_profile(&self.config, &profile)?;
+        let engine = Engine::new(eph);
         let name = normalize_endpoint(&endpoint);
         let value =
             match name.as_str() {
-                "chart/eclipse" => service::eclipse_handler(self.inner.ephemeris(), &request)?,
+                "chart/eclipse" => service::eclipse_handler(engine.ephemeris(), &request)?,
                 "chart/eclipses" => {
                     let year = request.get("year").and_then(Value::as_i64).ok_or_else(|| {
                         FfiError::Engine {
                             message: "year is required for chart/eclipses".to_string(),
                         }
+                    })?;
+                    if !(1800..=2600).contains(&year) {
+                        return Err(FfiError::Engine {
+                            message: "year must be between 1800 and 2600".to_string(),
+                        });
+                    }
+                    let year = i32::try_from(year).map_err(|_| FfiError::Engine {
+                        message: "year out of range".to_string(),
                     })?;
                     let lat = request.get("lat").and_then(Value::as_f64).ok_or_else(|| {
                         FfiError::Engine {
@@ -182,18 +230,12 @@ impl JyotishEngine {
                             message: "timezone_offset_hours is required for chart/eclipses"
                                 .to_string(),
                         })?;
-                    service::eclipses_in_year_handler(
-                        self.inner.ephemeris(),
-                        year as i32,
-                        lat,
-                        lon,
-                        tz,
-                    )?
+                    service::eclipses_in_year_handler(engine.ephemeris(), year, lat, lon, tz)?
                 }
                 other if other.starts_with("ext/") => {
                     self.ext_dispatch(other.trim_start_matches("ext/"), &request)?
                 }
-                _ => self.inner.dispatch(&name, &request)?,
+                _ => engine.dispatch(&name, &request)?,
             };
         Ok(serde_json::to_string(&value)?)
     }
@@ -267,6 +309,23 @@ const EXT_ENDPOINTS: &[&str] = &[
 ];
 
 impl JyotishEngine {
+    fn resolve_profile(&self, request: &Value) -> Result<ProfileParsed, FfiError> {
+        let mut merged = self.default_profile.echo();
+        if let Some(profile) = request.get("profile") {
+            if !profile.is_null() {
+                let obj = profile.as_object().ok_or_else(|| FfiError::Engine {
+                    message: "profile must be an object".to_string(),
+                })?;
+                if let Some(m) = merged.as_object_mut() {
+                    for (k, v) in obj {
+                        m.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+        }
+        Ok(service::parse_profile(Some(&merged))?)
+    }
+
     fn ext_dispatch(&self, name: &str, request: &Value) -> Result<Value, FfiError> {
         use jyotish_api::ext;
         let cfg = &self.config;
@@ -305,5 +364,110 @@ impl JyotishEngine {
             }
         };
         Ok(value)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn full_req(profile: Option<Value>) -> String {
+        let mut req = serde_json::json!({
+            "birth_data": {
+                "date": "01/01/1990", "time": "12:34", "city": "Delhi",
+                "lat": 28.6139, "lon": 77.209, "timezone_offset_hours": 5.5
+            },
+            "modules": ["core"]
+        });
+        if let Some(p) = profile {
+            req["profile"] = p;
+        }
+        req.to_string()
+    }
+
+    #[test]
+    fn per_request_profile_is_honoured_not_just_echoed() {
+        // CONC-2: engine constructed Lahiri/Mean, request asks Raman/True.
+        let engine = JyotishEngine::new(String::new(), "Lahiri".into(), "Mean".into())
+            .expect("construct FFI engine");
+        let default_out: Value =
+            serde_json::from_str(&engine.dispatch("chart/full".into(), full_req(None)).unwrap())
+                .unwrap();
+        let switched_json = engine
+            .dispatch(
+                "chart/full".into(),
+                full_req(Some(serde_json::json!({"ayanamsa": "Raman", "node_type": "True"}))),
+            )
+            .unwrap();
+        let switched: Value = serde_json::from_str(&switched_json).unwrap();
+        assert_eq!(switched["profile"]["ayanamsa"], "Raman");
+        assert_eq!(switched["profile"]["node_type"], "True");
+        let asc_default = default_out["ascendant"]["degree"].as_f64().unwrap();
+        let asc_raman = switched["ascendant"]["degree"].as_f64().unwrap();
+        let diff = ((asc_raman - asc_default + 540.0).rem_euclid(360.0)) - 180.0;
+        assert!(
+            diff.abs() > 1.0,
+            "Raman request returned Lahiri ascendant (diff {diff})"
+        );
+        // True node differs from mean node at this date.
+        let rahu_default = default_out["planetary_table"][7]["full_degree"].as_f64().unwrap();
+        let rahu_true = switched["planetary_table"][7]["full_degree"].as_f64().unwrap();
+        assert_ne!(rahu_default, rahu_true);
+
+        // Request profile absent uses constructor-bound default and echo.
+        assert_eq!(default_out["profile"]["ayanamsa"], "Lahiri");
+        assert_eq!(default_out["profile"]["node_type"], "Mean");
+    }
+
+    #[test]
+    fn eclipse_year_is_validated_not_truncated() {
+        let engine = JyotishEngine::new(String::new(), "Lahiri".into(), "Mean".into()).unwrap();
+        let req = serde_json::json!({
+            "year": 4_294_969_096u64,
+            "lat": 28.6139, "lon": 77.209, "timezone_offset_hours": 5.5
+        });
+        let err = engine
+            .dispatch("chart/eclipses".into(), req.to_string())
+            .unwrap_err();
+        assert!(err.to_string().contains("year"), "{err}");
+    }
+
+    #[test]
+    fn concurrent_dispatches_with_different_profiles_do_not_mix() {
+        let engine = JyotishEngine::new(String::new(), "Lahiri".into(), "Mean".into()).unwrap();
+        let profiles = [
+            None,
+            Some(serde_json::json!({"ayanamsa": "Raman", "node_type": "Mean"})),
+            Some(serde_json::json!({"ayanamsa": "KP", "node_type": "True"})),
+        ];
+        let baseline: Vec<Value> = profiles
+            .iter()
+            .map(|p| {
+                serde_json::from_str(
+                    &engine.dispatch("chart/full".into(), full_req(p.clone())).unwrap(),
+                )
+                .unwrap()
+            })
+            .collect();
+        std::thread::scope(|scope| {
+            let mut handles = Vec::new();
+            for _ in 0..3 {
+                for i in 0..profiles.len() {
+                    let engine = &engine;
+                    let req = full_req(profiles[i].clone());
+                    let expected = baseline[i].clone();
+                    handles.push(scope.spawn(move || {
+                        let got: Value = serde_json::from_str(
+                            &engine.dispatch("chart/full".into(), req).unwrap(),
+                        )
+                        .unwrap();
+                        assert_eq!(got, expected, "profile {i} mixed in FFI dispatch");
+                    }));
+                }
+            }
+            for h in handles {
+                h.join().unwrap();
+            }
+        });
     }
 }

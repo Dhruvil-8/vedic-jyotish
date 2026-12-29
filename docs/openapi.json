@@ -3,7 +3,7 @@
   "info": {
     "title": "vedic-jyotish API",
     "version": "0.1.0",
-    "description": "REST API of the vedic-jyotish engine, a PyJHora-compatible Vedic astrology calculation engine in Rust. Hosted-parity endpoints mirror the PyJHora hosted payloads; endpoints under /api/v1/ext/ are additive extensions beyond the hosted surface. MCP is served separately over JSON-RPC 2.0 at POST /mcp/ and GET /mcp/ and is not described by this OpenAPI document. License: AGPL-3.0-or-later.",
+    "description": "REST API of the vedic-jyotish engine, a PyJHora-compatible Vedic astrology calculation engine in Rust. Hosted-parity endpoints mirror the PyJHora hosted payloads; endpoints under /api/v1/ext/ and /calculate_chart,/api/v1/chart/calendar,/api/v1/chart/interpret are additive extensions beyond the hosted surface. Errors are JSON {\"detail\": \"...\"}: 413 body >1MB, 422 validation/bad JSON/query, 429 rate limit, 403 strike block, 502 upstream geocoder, 500 internal. MCP is served over JSON-RPC 2.0 at POST /mcp/ and GET /mcp/ (stdio binary mode also exists); the MCP entry points are listed here, while the full tool schema is exposed by JSON-RPC tools/list and documented in docs/API.md. License: AGPL-3.0-or-later.",
     "license": {
       "name": "AGPL-3.0-or-later",
       "identifier": "AGPL-3.0-or-later"
@@ -192,7 +192,7 @@
     "/api/v1/chart/full": {
       "post": {
         "summary": "Full chart",
-        "description": "Complete chart: planetary positions with sign/degree/nakshatra/house, ascendant, houses, divisional charts D2-D60, ashtakavarga (BAV/SAV/sodhana), jaimini block (arudhas, varnada, 11 special lagnas, chara_karakas, karakamsa), upagrahas, panchanga summary, Vimshottari timeline and live transits.",
+        "description": "Complete chart: planetary positions with sign/degree/nakshatra/house, ascendant, houses, divisional charts D2-D150 when modules include vargas, ashtakavarga, jaimini block (arudhas, varnada, special lagnas, chara_karakas, karakamsa), upagrahas, panchanga summary, Vimshottari timeline and live transits. Chart-only requests (modules without transits) are cached FIFO-1h; requests including transits bypass the cache. Default profile: Lahiri/Mean/WholeSign/Sidereal365.256363004/dasha_start=birth.",
         "tags": [
           "chart"
         ],
@@ -338,7 +338,7 @@
     "/api/v1/chart/varga": {
       "post": {
         "summary": "Divisional chart",
-        "description": "One divisional chart (D2-D60) for the requested division factor.",
+        "description": "One divisional chart (D1-D150) for the requested division factor; supports method-aware PyJHora rules, base_rasi and count_from_end_of_sign.",
         "tags": [
           "chart"
         ],
@@ -405,7 +405,55 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "division",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "D10"
+            },
+            "description": "Division factor like D9 or D10 (D1..D150)."
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Alias of chart_method."
+          },
+          {
+            "name": "chart_method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "base_rasi",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "count_from_end_of_sign",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ]
       }
     },
     "/api/v1/chart/bhava-chalit": {
@@ -484,7 +532,7 @@
     "/api/v1/chart/dasha": {
       "post": {
         "summary": "Dasha periods",
-        "description": "Vimshottari and every graha/rasi system (including Varnada/Chakra place-aware and Sudarsana). `level` selects 1-6; `depth` is accepted for graha systems.",
+        "description": "Vimshottari and every graha/rasi system (including Varnada/Chakra place-aware and Sudarsana). level defaults to 3 (1..3); depth is capped at 1..3 (>3 returns 422). Hosted module basenames are reported in system; engine_balance_raw preserves tuple/int return shapes. profile.dasha_year and profile.dasha_start apply as documented on Profile.",
         "tags": [
           "chart"
         ],
@@ -557,7 +605,7 @@
     "/api/v1/chart/annual-dasha": {
       "post": {
         "summary": "Annual dasha periods",
-        "description": "Mudda, Patyayini, Varsha Narayana and Varsha Vimsottari at depth 1-6. `years_completed` must be 1..=1000 (422 otherwise).",
+        "description": "Mudda, Patyayini, Varsha Narayana and Varsha Vimsottari at depth 1-3 (depth >3 returns 422). years_completed must be 1..=1000 (0 is 422).",
         "tags": [
           "chart"
         ],
@@ -703,7 +751,7 @@
     "/api/v1/chart/eclipse": {
       "post": {
         "summary": "Next eclipse",
-        "description": "Next solar (local visibility) or lunar (global) eclipse after the given date. Event times are ISO local datetimes plus `raw_valid_times_local`; `direction` is forward or previous. `magnitude` is an additive extension (local solar IMCCE + `magnitude_nasa`; lunar umbral + `magnitude_penumbral`; global solar null).",
+        "description": "Next solar (local visibility) or lunar (global) eclipse after the given date. Event times are ISO local datetimes plus `raw_valid_times_local`; `direction` is forward or previous. `magnitude` is an additive extension (local solar IMCCE + `magnitude_nasa`; lunar umbral + `magnitude_penumbral`; global solar null). Direction is forward or previous; ISO local contacts and raw_valid_times_local are returned. Polar/error cases return explicit fields rather than fabricated times.",
         "tags": [
           "eclipse"
         ],
@@ -776,7 +824,7 @@
     "/api/v1/chart/eclipses": {
       "get": {
         "summary": "Eclipses in a year",
-        "description": "Solar events visible from the place plus lunar events for the year. Lunar `maximum_local` is the true peak (the hosted service returns null). `magnitude` is an additive extension: local solar IMCCE with `magnitude_nasa`; lunar umbral with `magnitude_penumbral`; global solar stays null.",
+        "description": "Solar events visible from the place plus lunar events for the year. Lunar maximum_local is the true peak (hosted returns null). Magnitude is additive: local solar IMCCE with magnitude_nasa; lunar umbral with magnitude_penumbral; global solar null. Requires year (1800..2600), lat, lon, timezone_offset_hours.",
         "tags": [
           "eclipse"
         ],
@@ -848,25 +896,39 @@
           {
             "name": "lat",
             "in": "query",
-            "required": false,
+            "required": true,
             "schema": {
-              "type": "number"
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
             }
           },
           {
             "name": "lon",
             "in": "query",
-            "required": false,
+            "required": true,
             "schema": {
-              "type": "number"
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
             }
           },
           {
             "name": "timezone_offset_hours",
             "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "minimum": -12,
+              "maximum": 14
+            }
+          },
+          {
+            "name": "place_name",
+            "in": "query",
             "required": false,
             "schema": {
-              "type": "number"
+              "type": "string"
             }
           }
         ]
@@ -875,7 +937,7 @@
     "/api/v1/chart/panchanga": {
       "post": {
         "summary": "Panchanga",
-        "description": "Five limbs plus sunrise/sunset/moonrise/moonset, Gauri Choghadiya (16 segments), North Choghadiya (8+8 with current period), Durmuhurtam, Shubha Hora, Abhijit, Amrit Kaalam, samvatsara and lunar month.",
+        "description": "Panchanga limbs: tithi (30 names, Amavasya corrected), nakshatra, yoga, karana + karana_raw [index,start_local_hours,end_local_hours], sunrise/sunset/moonrise/moonset, Vedic clock, Gauri and North Choghadiya, Durmuhurtam, Shubha Hora, Abhijit, samvatsara, lunar month. rise_set_mode propagates to lunar-month anchoring and tithi/karana windows. Polar dates emit null values with explicit *_error keys (sunrise_error, sunset_error, moonrise_error, moonset_error, abhijit_error, kaala_windows_error, durmuhurtam_error, shubha_hora_error, vedic_time_error, karana_error, lunar_month_error).",
         "tags": [
           "panchanga"
         ],
@@ -948,7 +1010,7 @@
     "/api/v1/chart/muhurta": {
       "post": {
         "summary": "Muhurta",
-        "description": "Panchanga essentials plus amrit kaalam windows.",
+        "description": "Panchanga payload plus amrit_kaalam windows (with error fields on polar dates) and optional task echo; rise_set_mode is accepted and propagated.",
         "tags": [
           "panchanga"
         ],
@@ -1605,7 +1667,7 @@
     "/search_city": {
       "get": {
         "summary": "City search",
-        "description": "Photon (OpenStreetMap) place search. Returns a JSON array of {name, city, state, country, label, latitude, longitude, timezone_offset_hours, source}. `timezone_offset_hours` is resolved offline at a 2024-06-01 reference date and may be null. The query leaves the server to Photon; set PHOTON_URL to use a self-hosted instance. The skill contract still prefers an explicit user-provided UTC offset.",
+        "description": "Photon (OpenStreetMap) place search. Returns a JSON array of {name, city, state, country, label, latitude, longitude, timezone_offset_hours, source}. timezone_offset_hours is resolved offline at a 2024-06-01 reference date and may be null. The query leaves the server to Photon; set PHOTON_URL to use a self-hosted instance. q/query min length 2 -> 422 otherwise.",
         "tags": [
           "search"
         ],
@@ -1680,9 +1742,30 @@
           {
             "name": "q",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string"
+            },
+            "description": "Place query (min 2 chars)."
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Hosted alias of q (min 2 chars)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10,
+              "default": 5
             }
           }
         ]
@@ -1982,7 +2065,7 @@
     "/api/v1/ext/panchanga/windows": {
       "post": {
         "summary": "Panchanga windows",
-        "description": "Tithi and karana windows, Gauri and North Choghadiya windows, and the next Mesha boundary.",
+        "description": "Tithi and karana windows (one shared tithi solve), Gauri and North Choghadiya windows, and the next Mesha boundary. Optional rise_set_mode (hindu default or apparent) propagates to the tithi/karana windows and is echoed when supplied.",
         "tags": [
           "extension"
         ],
@@ -3223,7 +3306,7 @@
     "/api/v1/ext/dasha/sudarsana": {
       "post": {
         "summary": "Sudarsana chakra",
-        "description": "Sudarsana rows (1296 triples at the default depth).",
+        "description": "Sudarsana Chakra rows (1296 triples at fixed depth 2) with ISO local start timestamps and start_tuple.",
         "tags": [
           "extension"
         ],
@@ -3296,7 +3379,7 @@
     "/api/v1/ext/sphuta/exact": {
       "post": {
         "summary": "Exact sphutas",
-        "description": "All 14 sphutas computed through the exact Swiss event path (ExactSwiss).",
+        "description": "14 sphuta points at the ExactSwiss Gulika tier; Maandi/Gulika-dependent points use true-night intervals (documented truth-side divergence from PyJHora night quirk).",
         "tags": [
           "extension"
         ],
@@ -3369,7 +3452,7 @@
     "/api/v1/ext/sphuta/upagrahas-exact": {
       "post": {
         "summary": "Exact upagrahas",
-        "description": "Maandi and Gulika computed through the exact Swiss event path (ExactSwiss).",
+        "description": "Exact-tier upagrahas: Maandi and Gulika plus additive drik_upagrahas (Kaala, Mrityu, Artha Praharaka, Yama Ghantaka, Gulika, Maandi) and solar_upagrahas (Dhuma, Vyatipaata, Parivesha, Indrachaapa, Upaketu). Optional vyatipada_method 1 or 2.",
         "tags": [
           "extension"
         ],
@@ -3515,7 +3598,7 @@
     "/api/v1/ext/yogas/classical": {
       "post": {
         "summary": "Classical yogas",
-        "description": "Full classical yoga catalogue (283 of 284 message keys; the remaining key is never emitted by Python either).",
+        "description": "Full classical yoga catalogue (283 of 284 keys) including explicit Maandi-dependent branches where the birth place is available.",
         "tags": [
           "extension"
         ],
@@ -3803,6 +3886,1048 @@
           }
         }
       }
+    },
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "description": "Liveness check; never touches disk or ephemeris backend.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body larger than 1MB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/healthz": {
+      "get": {
+        "summary": "Health",
+        "description": "Liveness check; alias of /health.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body larger than 1MB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/readyz": {
+      "get": {
+        "summary": "Readiness",
+        "description": "Readiness + ephemeris mode: files when a configured .se1 directory exists, otherwise moshier-fallback; 503 when a configured directory is missing.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body larger than 1MB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Ephemeris directory missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/v1/chart/complete": {
+      "post": {
+        "summary": "Complete chart aggregate",
+        "description": "Canonical aggregate: core chart + rich panchanga + strength + doshas + yogas + sphutas + bhava-chalit + Chara dasha + Moon block + interpretations; schema vedic-jyotish/chart-complete/1.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body larger than 1MB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "chart"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChartRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/calculate_chart": {
+      "post": {
+        "summary": "Web compatibility complete chart",
+        "description": "Web-compatibility wrapper around chart/complete. Accepts birth_data+profile or a flat birth object (date/time/lat/lon/timezone + optional profile). Returns chart_complete plus synthesized D1 chart_data, navamsa_chart and moon_intelligence; timezone may be auto-resolved for the birth date when omitted.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body larger than 1MB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "chart"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlatChartRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chart/calendar": {
+      "post": {
+        "summary": "Monthly Hindu calendar",
+        "description": "Monthly lunar/solar Panchanga calendar with festivals, vrats, samvatsara, available masas and consistent primary masa index/masa_id. Lunar view follows the selected amanta/gujarat or purnimanta/north lunar month; Gregorian view returns civil month days. Implemented in jyotish-api + jyotish-panchanga/vratha (extension beyond hosted).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body larger than 1MB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "panchanga"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/calculate_calendar": {
+      "post": {
+        "summary": "Monthly Hindu calendar",
+        "description": "Monthly lunar/solar Panchanga calendar with festivals, vrats, samvatsara, available masas and consistent primary masa index/masa_id. Lunar view follows the selected amanta/gujarat or purnimanta/north lunar month; Gregorian view returns civil month days. Implemented in jyotish-api + jyotish-panchanga/vratha (extension beyond hosted).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body larger than 1MB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "panchanga"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chart/muhurtha/evaluate": {
+      "post": {
+        "summary": "Evaluate muhurtha",
+        "description": "Electional verdict from the pure jyotish-muhurta engine: score/quality, Tarabala, Chandrabala, Disha Shoola, positive/negative factors and recommendation. Optional birth Moon nakshatra/sign enable personal limbs; rise_set_mode defaults to hindu.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body larger than 1MB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "panchanga"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MuhurthaEvaluateRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/muhurtha/evaluate": {
+      "post": {
+        "summary": "Evaluate muhurtha",
+        "description": "Electional verdict from the pure jyotish-muhurta engine: score/quality, Tarabala, Chandrabala, Disha Shoola, positive/negative factors and recommendation. Optional birth Moon nakshatra/sign enable personal limbs; rise_set_mode defaults to hindu.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body larger than 1MB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "panchanga"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MuhurthaEvaluateRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/calculate_muhurtha": {
+      "post": {
+        "summary": "Evaluate muhurtha",
+        "description": "Electional verdict from the pure jyotish-muhurta engine: score/quality, Tarabala, Chandrabala, Disha Shoola, positive/negative factors and recommendation. Optional birth Moon nakshatra/sign enable personal limbs; rise_set_mode defaults to hindu.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body larger than 1MB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "panchanga"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MuhurthaEvaluateRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chart/interpret": {
+      "post": {
+        "summary": "Deterministic interpretation lookup",
+        "description": "Deterministic classical interpretation text/card for a planet placement, house card, varga house meaning, yoga, dosha, or dasha period. No AI/model call. Invalid varga house (not 1..12) returns 422.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request body larger than 1MB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "chart"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterpretRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mcp": {
+      "post": {
+        "summary": "MCP JSON-RPC endpoint",
+        "description": "Plain JSON-RPC 2.0 request/response MCP transport (49 tools; notifications return 202 with empty body). Use method initialize, tools/list, tools/call or ping. Rate-limited at 60/min; optional x-api-key gate applies.",
+        "tags": [
+          "mcp"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "JSON-RPC 2.0 request object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "JSON-RPC response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Notification accepted"
+          },
+          "401": {
+            "description": "Missing/invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mcp/": {
+      "get": {
+        "summary": "MCP transport info",
+        "description": "Returns HTTP MCP transport metadata and the live tool count. (The hosted FastMCP server may use this path for SSE; the Rust server is plain JSON-RPC request/response.)",
+        "tags": [
+          "mcp"
+        ],
+        "responses": {
+          "200": {
+            "description": "Transport info",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "MCP JSON-RPC endpoint",
+        "description": "Plain JSON-RPC 2.0 request/response MCP transport (49 tools; notifications return 202 with empty body). Use method initialize, tools/list, tools/call or ping. Rate-limited at 60/min; optional x-api-key gate applies.",
+        "tags": [
+          "mcp"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "JSON-RPC 2.0 request object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "JSON-RPC response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Notification accepted"
+          },
+          "401": {
+            "description": "Missing/invalid API key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3849,7 +4974,8 @@
             "type": "string"
           },
           "place_name": {
-            "type": "string"
+            "type": "string",
+            "description": "Optional place label (city preferred when set)."
           },
           "lat": {
             "type": "number",
@@ -3864,13 +4990,26 @@
           "timezone_offset_hours": {
             "type": "number",
             "minimum": -12,
-            "maximum": 14
+            "maximum": 14,
+            "description": "UTC offset in hours (-12..14); required unless timezone alias is supplied. Hosted-parity routes return 422 when both are missing."
           },
           "timezone": {
             "type": "number",
-            "description": "Alias of timezone_offset_hours"
+            "description": "Alias of timezone_offset_hours (a JSON null falls back to the other field)."
           }
-        }
+        },
+        "anyOf": [
+          {
+            "required": [
+              "timezone_offset_hours"
+            ]
+          },
+          {
+            "required": [
+              "timezone"
+            ]
+          }
+        ]
       },
       "Profile": {
         "type": "object",
@@ -3878,7 +5017,7 @@
           "ayanamsa": {
             "type": "string",
             "default": "Lahiri",
-            "description": "Lahiri, Raman, KP, Yukteshwar, TrueChitra, TruePushya, Fagan, Tropical, SuryaSiddhanta, SsCitra (SS-Citra); True-Lahiri/TrueLahiri is an alias of TrueChitra."
+            "description": "Lahiri, Raman, KP/Krishnamurti, Yukteshwar, TrueChitra, TruePushya/Pushyapaksha, Fagan/FaganBradley, Tropical, SuryaSiddhanta, SsCitra/SS-Citra, Ushashashi, SuryaSiddhanta-Msun, Aryabhata, Aryabhata-Msun, SS-Revati, TrueRevati, TrueMula, KP-Senthil (case/space/hyphen/underscore insensitive); True-Lahiri/TrueLahiri is an alias of TrueChitra."
           },
           "node_type": {
             "type": "string",
@@ -3890,16 +5029,33 @@
           },
           "house_system": {
             "type": "string",
-            "enum": [
-              "WholeSign"
-            ],
-            "default": "WholeSign"
+            "default": "WholeSign",
+            "description": "Accepted and echoed for hosted compatibility; chart_core/bhava-chalit remain whole-sign in this response. Alternate bhava systems are computed per request via /api/v1/ext/chart/bhava-spans."
           },
           "dasha_year": {
             "type": "string",
-            "description": "Sidereal365.256363004 (default), Savana360, Tropical365.2422, MeanSidereal365.256364, Lunar354.36707. Applied to Vimshottari and graha systems; rasi/annual keep their fixed year model in this release."
+            "default": "Sidereal365.256363004",
+            "enum": [
+              "Sidereal365.256363004",
+              "Savana360",
+              "Tropical365.2422",
+              "MeanSidereal365.256364",
+              "Lunar354.36707"
+            ],
+            "description": "Applied to Vimshottari and graha dasha systems; rasi/annual crates keep their fixed year model. Anything else is 422."
+          },
+          "dasha_start": {
+            "type": "string",
+            "default": "birth",
+            "enum": [
+              "birth",
+              "pre_birth",
+              "theoretical"
+            ],
+            "description": "birth clamps dasha starts to the birth instant; pre_birth/theoretical retains the theoretical pre-birth start (hosted/JHora parity). Validated for every dasha family including annual and Sudarsana."
           }
-        }
+        },
+        "description": "All fields optional. Defaults: Lahiri / Mean / WholeSign / Sidereal365.256363004 / dasha_start=birth."
       },
       "ChartRequest": {
         "type": "object",
@@ -3948,18 +5104,29 @@
             "type": "number"
           },
           "timezone": {
-            "type": "number"
+            "type": "number",
+            "description": "Alias of timezone_offset_hours."
           },
           "place_name": {
-            "type": "string"
+            "type": "string",
+            "default": "Custom"
+          },
+          "rise_set_mode": {
+            "type": "string",
+            "enum": [
+              "hindu",
+              "apparent"
+            ],
+            "default": "hindu",
+            "description": "hindu = PyJHora/Hora disc-centre no-refraction (default); apparent = civil upper-limb with standard refraction. Invalid values are 422."
           }
-        }
+        },
+        "description": "Place-moment input; timezone_offset_hours (or timezone alias) is required."
       },
       "VargaRequest": {
         "type": "object",
         "required": [
-          "birth_data",
-          "division"
+          "birth_data"
         ],
         "properties": {
           "birth_data": {
@@ -3968,17 +5135,32 @@
           "profile": {
             "$ref": "#/components/schemas/Profile"
           },
-          "division": {
+          "chart_method": {
             "type": "integer",
-            "description": "Varga factor (e.g. 9 for D9)"
+            "minimum": 1,
+            "description": "Optional PyJHora varga chart method."
+          },
+          "method": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Alias of chart_method."
+          },
+          "base_rasi": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Optional base sign index (0=Aries..11=Pisces)."
+          },
+          "count_from_end_of_sign": {
+            "type": "boolean",
+            "default": false
           }
-        }
+        },
+        "description": "Birth data/profile for one divisional chart; division/method/chart_method/base_rasi/count_from_end_of_sign may be supplied as query parameters (or method/base_rasi/count_from_end_of_sign in the body)."
       },
       "DashaRequest": {
         "type": "object",
         "required": [
-          "birth_data",
-          "system"
+          "birth_data"
         ],
         "properties": {
           "birth_data": {
@@ -3989,19 +5171,42 @@
           },
           "system": {
             "type": "string",
+            "default": "Vimshottari",
             "example": "Vimshottari"
           },
           "level": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 6
+            "maximum": 3,
+            "default": 3
           },
           "depth": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 6
+            "maximum": 3,
+            "description": "Optional alias/extension for the pivoted depth (1..3); >3 returns 422."
+          },
+          "years_completed": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "default": 1,
+            "description": "Used by annual systems when dispatched via /chart/dasha."
+          },
+          "seed_star": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 27,
+            "description": "Vimshottari seed nakshatra (default 3)."
+          },
+          "antardhasa_option": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6,
+            "description": "Vimshottari antardasha start/direction option (default 1)."
           }
-        }
+        },
+        "description": "Vimshottari and every graha/rasi system; system defaults to Vimshottari. level defaults to 3 (hosted depth); depth is capped at 3 because pivoted responses represent three levels."
       },
       "AnnualDashaRequest": {
         "type": "object",
@@ -4024,15 +5229,17 @@
           "years_completed": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 1000
+            "maximum": 1000,
+            "default": 1
           },
           "depth": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 6,
+            "maximum": 3,
             "default": 2
           }
-        }
+        },
+        "description": "Mudda, Patyayini, Varsha Narayana and Varsha Vimsottari at depth 1-3 (depth >3 is 422); years_completed must be 1..=1000 (0 is 422)."
       },
       "TajakaRequest": {
         "type": "object",
@@ -4096,7 +5303,8 @@
       "TransitsRequest": {
         "type": "object",
         "required": [
-          "birth_data"
+          "birth_data",
+          "transit_date"
         ],
         "properties": {
           "birth_data": {
@@ -4105,11 +5313,23 @@
           "profile": {
             "$ref": "#/components/schemas/Profile"
           },
-          "date": {
+          "transit_date": {
             "type": "string",
-            "description": "Transit date DD/MM/YYYY (defaults to today)"
+            "description": "Transit date DD/MM/YYYY (required)."
+          },
+          "transit_time": {
+            "type": "string",
+            "default": "12:00",
+            "description": "HH:MM or HH:MM:SS local transit time."
+          },
+          "transit_tz_offset_hours": {
+            "type": "number",
+            "minimum": -12,
+            "maximum": 14,
+            "description": "Transit timezone offset; defaults to the birth timezone."
           }
-        }
+        },
+        "description": "Nine transit planets plus Sade Sati phase for the requested transit moment. Hosted-parity /calculate_transits requires birth timezone_offset_hours."
       },
       "MatchRequest": {
         "type": "object",
@@ -4123,8 +5343,22 @@
           "classical_south": {
             "type": "boolean",
             "default": false
+          },
+          "method": {
+            "type": "string",
+            "default": "North",
+            "description": "North (Ashtakoota) or South (Porutham)."
+          },
+          "use_astroyogi_method": {
+            "type": "boolean",
+            "default": false,
+            "description": "North only: use PyJHora AstroYogi vashya table."
           }
-        }
+        },
+        "required": [
+          "boy",
+          "girl"
+        ]
       },
       "Party": {
         "type": "object",
@@ -4132,13 +5366,21 @@
           "birth_data": {
             "$ref": "#/components/schemas/BirthData"
           },
-          "nakshatra": {
-            "type": "integer"
-          },
           "pada": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          "nakshatra_index": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 27
+          },
+          "profile": {
+            "$ref": "#/components/schemas/Profile"
           }
-        }
+        },
+        "description": "Either a full birth_data object or shorthand {nakshatra_index: 1..27, pada: 1..4}."
       },
       "LongevityRequest": {
         "type": "object",
@@ -4157,7 +5399,8 @@
             "enum": [
               "Intended",
               "OracleError"
-            ]
+            ],
+            "description": "Optional engine mode; omit for default Intended classification."
           }
         }
       },
@@ -4479,6 +5722,199 @@
           },
           "source": {
             "type": "string"
+          }
+        }
+      },
+      "CalendarRequest": {
+        "type": "object",
+        "required": [
+          "year",
+          "month",
+          "lat",
+          "lon"
+        ],
+        "properties": {
+          "year": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9999
+          },
+          "month": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lon": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "timezone_offset_hours": {
+            "type": "number",
+            "minimum": -12,
+            "maximum": 14,
+            "description": "Required unless timezone alias is supplied; web-compat /calculate_calendar and /api/v1/chart/calendar may resolve it from coordinates for the date."
+          },
+          "timezone": {
+            "type": "number",
+            "minimum": -12,
+            "maximum": 14,
+            "description": "Alias of timezone_offset_hours."
+          },
+          "place_name": {
+            "type": "string"
+          },
+          "tradition": {
+            "type": "string",
+            "default": "gujarat",
+            "description": "gujarat/amanta (default) or purnimanta/north."
+          },
+          "view_mode": {
+            "type": "string",
+            "enum": [
+              "lunar",
+              "gregorian"
+            ],
+            "default": "lunar"
+          },
+          "lunar_masa": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 11
+          },
+          "masa_type": {
+            "type": "string",
+            "description": "adhik / nija / regular filter (alternative to is_adhik)."
+          },
+          "is_adhik": {
+            "type": "boolean"
+          },
+          "rise_set_mode": {
+            "type": "string",
+            "enum": [
+              "hindu",
+              "apparent"
+            ],
+            "default": "hindu"
+          }
+        }
+      },
+      "MuhurthaEvaluateRequest": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PlaceRequest"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "activity": {
+                "type": "string",
+                "default": "general"
+              },
+              "direction": {
+                "type": "string"
+              },
+              "birth_moon_nakshatra": {
+                "type": "string"
+              },
+              "birth_moon_sign": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "FlatChartRequest": {
+        "description": "Web-compatible flat birth payload (wrapped internally as birth_data; profile moved outward).",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/BirthData"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "profile": {
+                "$ref": "#/components/schemas/Profile"
+              }
+            }
+          }
+        ]
+      },
+      "InterpretRequest": {
+        "type": "object",
+        "description": "Deterministic interpretation lookup. Supply one mode: planet_placement, house_card, varga (+ optional house 1..12), yoga (+ planets/description/planet_briefs), dosha (+ present/moon_nakshatra/house/exceptions/conditions), or md_lord (+ ad_lord/md_brief/ad_brief).",
+        "properties": {
+          "planet_placement": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "house_card": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "varga": {
+            "type": "string",
+            "description": "e.g. D1, D9, D10"
+          },
+          "house": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "yoga": {
+            "type": "string"
+          },
+          "planets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": {
+            "type": "string"
+          },
+          "planet_briefs": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "dosha": {
+            "type": "string"
+          },
+          "present": {
+            "type": "boolean",
+            "default": true
+          },
+          "moon_nakshatra": {
+            "type": "string"
+          },
+          "exceptions": {
+            "type": "boolean",
+            "default": false
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "md_lord": {
+            "type": "string"
+          },
+          "ad_lord": {
+            "type": "string"
+          },
+          "md_brief": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "ad_brief": {
+            "type": "object",
+            "additionalProperties": true
           }
         }
       }

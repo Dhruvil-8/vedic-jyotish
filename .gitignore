@@ -36,3 +36,10 @@ crates/jyotish-ffi/generated-python/
 # Transient parity harness logs
 parity/_check_all_server_stderr*.txt
 parity/*_regen.json
+
+# Internal audit/fix plan (local working document)
+docs/AUDIT-FIXES.md
+
+# Aeneas refinement Lean project build cache & machine-local dependency manifest
+/lean-aeneas/.lake/
+/lean-aeneas/lake-manifest.json

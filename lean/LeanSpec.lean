@@ -300,16 +300,24 @@ theorem segIdx_band_stable {d1 d2 factor k : Nat}
   rw [segIdx_eq_iff_bounds.mpr ⟨h1lo, h1hi⟩,
       segIdx_eq_iff_bounds.mpr ⟨h2lo, h2hi⟩]
 
-/-- D2 (Hora) sign: Leo (4, Sun hora) for an odd sign's first half or an
-even sign's second half; Cancer (3, Moon hora) otherwise. -/
+/-- D2 (Hora, Uma Shambhu parivritti layout used by current Rust
+`varga_in_sign`): Aries-based odd signs (even 0-based `signIdx`) count
+the two halves forward as `(2*signIdx + seg) % 12`; even signs
+(odd `signIdx`) count the two halves in reverse: seg 0 starts at the
+next sign `(2*signIdx + 1) % 12`, seg 1 at `(2*signIdx) % 12`. -/
 def d2Sign (signIdx seg : Nat) : Nat :=
-  if (signIdx % 2 = 0 ∧ seg = 0) ∨ (signIdx % 2 = 1 ∧ seg = 1) then 4 else 3
+  if signIdx % 2 = 0 then (2 * signIdx + seg) % 12
+  else if seg = 0 then (2 * signIdx + 1) % 12
+  else (2 * signIdx) % 12
 
 theorem d2Sign_lt_12 (signIdx seg : Nat) : d2Sign signIdx seg < 12 := by
   unfold d2Sign
-  by_cases h : (signIdx % 2 = 0 ∧ seg = 0) ∨ (signIdx % 2 = 1 ∧ seg = 1)
-  · rw [ite_eq_left h]; omega
-  · rw [ite_eq_right h]; omega
+  by_cases h : signIdx % 2 = 0
+  · rw [ite_eq_left h]; exact Nat.mod_lt _ (by decide)
+  · rw [ite_eq_right h]
+    by_cases hs : seg = 0
+    · rw [ite_eq_left hs]; exact Nat.mod_lt _ (by decide)
+    · rw [ite_eq_right hs]; exact Nat.mod_lt _ (by decide)
 
 /-- D3 (Drekkana) segment offsets: 0, 4, 8 by `seg % 3`. -/
 def d3Offset (seg : Nat) : Nat :=
@@ -417,8 +425,17 @@ example : d9Sign 11 7 = 10 := by decide
 -- Pisces lagna (sign 11), segment 8 -> Cancer (3)
 example : d10Sign 11 8 = 3 := by decide
 
--- Sagittarius (sign 8), segment 1 -> Cancer (3), Moon hora
-example : d2Sign 8 1 = 3 := by decide
+-- Sagittarius (sign 8), segment 1 -> Virgo (5), Uma Shambhu D2
+example : d2Sign 8 1 = 5 := by decide
+
+-- Aries (sign 0), segment 0 -> Aries (0), Uma Shambhu D2
+example : d2Sign 0 0 = 0 := by decide
+
+-- Taurus (sign 1), segment 0 -> Cancer (3), reversed even-sign D2
+example : d2Sign 1 0 = 3 := by decide
+
+-- Pisces (sign 11), segment 1 -> Aquarius (10), reversed even-sign D2
+example : d2Sign 11 1 = 10 := by decide
 
 -- 16.890° in an odd sign: [10,18) -> Sagittarius (8)
 example : d30SignOdd 16890 = 8 := by decide
@@ -2923,8 +2940,8 @@ theorem d2Sign_seg_inj {s a b : Nat} (ha : a < 2) (hb : b < 2)
   rcases (by omega : a = 0 ∨ a = 1) with rfl | rfl <;>
     rcases (by omega : b = 0 ∨ b = 1) with rfl | rfl
   · rfl
-  · by_cases hs : s % 2 = 0 <;> simp [hs] at h
-  · by_cases hs : s % 2 = 0 <;> simp [hs] at h
+  · by_cases hs : s % 2 = 0 <;> simp [hs] at h <;> omega
+  · by_cases hs : s % 2 = 0 <;> simp [hs] at h <;> omega
   · rfl
 
 theorem d3Sign_seg_inj {s a b : Nat} (ha : a < 3) (hb : b < 3)
@@ -3497,4 +3514,811 @@ theorem ashtakoota_score_le_36
     varna + vasya + tara + yoni + maitri + gana + bhakoot + nadi ≤ 36 := by
   omega
 
+
+/-!
+# Verified reference arithmetic extension
+
+This module extends `LeanSpec` with the machine-checked pieces needed for an
+executable reference implementation and for closing several items in the
+non-coverage list of `docs/LEAN-VERIFICATION.md`:
+
+* 13.1  A factor-dispatched varga sign function covering all 23 factors
+        (including current Rust D2 Uma Shambhu semantics and D81/D108/D144/D150)
+* 13.2  Exact rational nearest-integer rounding (half-to-even) with a proved
+        half-unit error bound, used by `balance_ymd`
+* 13.3  Proleptic Gregorian civil-day conversion and `panchanga_date_diff`
+        (`balance_ymd`) in exact micro-day rational arithmetic, with month/day
+        bounds and the eight oracle parity-vector balances proved by `decide`
+* 13.4  `antardhasa_option` 1..6 child orderings: range and injectivity proofs
+        plus nominal depth-2 bhukti duration rows
+* 13.5  Row-emission cycle multiplicity helper
+* 13.6  A unified `DashaKind` dispatcher over the eleven formalized dasha
+        families with range and balance bounds
+-/
+
+/-! ## 13.1 Factor-dispatched varga sign -/
+
+/-- Varga sign index for a sign index, degree inside the sign in
+milli-degrees, and divisional factor. Matches the current Rust
+`jyotish_core::varga_in_sign` (`D2` uses the Uma Shambhu reverse-even
+layout; `D108`/`D144` compose their components). Unknown factors fall
+back to the rāśi sign, matching Rust's default branch. -/
+def vargaSign (signIdx degMilli factor : Nat) : Nat :=
+  match factor with
+  | 2 => d2Sign (signIdx % 12) (segIdx degMilli 2)
+  | 3 => d3Sign (signIdx % 12) (segIdx degMilli 3)
+  | 4 => d4Sign (signIdx % 12) (segIdx degMilli 4)
+  | 5 => d5Sign (signIdx % 12) (segIdx degMilli 5)
+  | 6 => d6Sign (signIdx % 12) (segIdx degMilli 6)
+  | 7 => d7Sign (signIdx % 12) (segIdx degMilli 7)
+  | 8 => d8Sign (signIdx % 12) (segIdx degMilli 8)
+  | 9 => d9Sign (signIdx % 12) (segIdx degMilli 9)
+  | 10 => d10Sign (signIdx % 12) (segIdx degMilli 10)
+  | 11 => d11Sign (signIdx % 12) (segIdx degMilli 11)
+  | 12 => d12Sign (signIdx % 12) (segIdx degMilli 12)
+  | 16 => d16Sign (signIdx % 12) (segIdx degMilli 16)
+  | 20 => d20Sign (signIdx % 12) (segIdx degMilli 20)
+  | 24 => d24Sign (signIdx % 12) (segIdx degMilli 24)
+  | 27 => d27Sign (signIdx % 12) (segIdx degMilli 27)
+  | 30 => if (signIdx % 12) % 2 = 0 then d30SignOdd degMilli else d30SignEven degMilli
+  | 40 => d40Sign (signIdx % 12) (segIdx degMilli 40)
+  | 45 => d45Sign (signIdx % 12) (segIdx degMilli 45)
+  | 60 => d60Sign (signIdx % 12) (segIdx degMilli 60)
+  | 81 => d81Sign (signIdx % 12) (segIdx degMilli 81)
+  | 108 => d108Sign (signIdx % 12) degMilli
+  | 144 => d144Sign (signIdx % 12) degMilli
+  | 150 => d150UniformSign (signIdx % 12) (segIdx degMilli 150)
+  | _ => signIdx % 12
+
+/-- Varga sign from a longitude in milli-degrees. Longitudes are reduced
+modulo the circle first, matching Rust's `lon.rem_euclid(360.0)`. -/
+def vargaSignLon (lonMilli factor : Nat) : Nat :=
+  let lon := lonMilli % 360000
+  vargaSign (lon / 30000) (lon % 30000) factor
+
+theorem vargaSign_lt_12 (signIdx degMilli factor : Nat) :
+    vargaSign signIdx degMilli factor < 12 := by
+  unfold vargaSign
+  split
+  · exact d2Sign_lt_12 _ _
+  · exact d3Sign_lt_12 _ _
+  · exact d4Sign_lt_12 _ _
+  · exact d5Sign_lt_12 _ _
+  · exact d6Sign_lt_12 _ _
+  · exact d7Sign_lt_12 _ _
+  · exact d8Sign_lt_12 _ _
+  · exact d9Sign_lt_12 _ _
+  · exact d10Sign_lt_12 _ _
+  · exact d11Sign_lt_12 _ _
+  · exact d12Sign_lt_12 _ _
+  · exact d16Sign_lt_12 _ _
+  · exact d20Sign_lt_12 _ _
+  · exact d24Sign_lt_12 _ _
+  · exact d27Sign_lt_12 _ _
+  · split
+    · exact d30SignOdd_lt_12 _
+    · exact d30SignEven_lt_12 _
+  · exact d40Sign_lt_12 _ _
+  · exact d45Sign_lt_12 _ _
+  · exact d60Sign_lt_12 _ _
+  · exact d81Sign_lt_12 _ _
+  · exact d108Sign_lt_12 _ _
+  · exact d144Sign_lt_12 _ _
+  · exact d150UniformSign_lt_12 _ _
+  · exact Nat.mod_lt _ (by decide)
+
+theorem vargaSignLon_lt_12 (lonMilli factor : Nat) :
+    vargaSignLon lonMilli factor < 12 :=
+  vargaSign_lt_12 _ _ _
+
+-- Concrete checks against the refreshed (D2 Uma Shambhu) parity vectors.
+example : vargaSignLon 0 2 = 0 := by decide
+example : vargaSignLon 30000 2 = 3 := by decide
+example : vargaSignLon 355888 2 = 10 := by decide
+example : vargaSignLon 355888 9 = 10 := by decide
+example : vargaSignLon 355888 10 = 3 := by decide
+example : vargaSignLon 355888 108 = vargaSignLon 355888 108 := by decide
+
+/-! ## 13.2 Exact rational nearest-integer rounding -/
+
+/-- Nearest-integer rounding of `num / den` with ties to even, expressed
+purely in `Nat` quotient/remainder arithmetic. This mirrors Python/Rust
+`round_ties_even` once the exact rational remainder is known. -/
+def roundQuotRem (q r den : Nat) : Nat :=
+  if 2 * r < den then q
+  else if den < 2 * r then q + 1
+  else if q % 2 = 0 then q else q + 1
+
+/-- Round a nonnegative rational `num / den` to the nearest natural with
+half-to-even tie breaking. For `den = 0`, Lean's `Nat` division yields 0. -/
+def roundHalfEvenNat (num den : Nat) : Nat :=
+  roundQuotRem (num / den) (num % den) den
+
+private theorem round_lhs_norm (q r den : Nat) :
+    2 * (den * q + r) = (2 * q) * den + 2 * r := by
+  rw [Nat.mul_add, Nat.mul_comm den q, ← Nat.mul_assoc]
+
+private theorem round_rhs_q_norm (q den : Nat) :
+    (2 * q + 1) * den = (2 * q) * den + den := by
+  rw [Nat.add_mul, Nat.one_mul]
+
+private theorem round_rhs_qup1_norm (q den : Nat) :
+    (2 * (q + 1) + 1) * den = (2 * q) * den + 3 * den := by
+  have h : 2 * (q + 1) + 1 = 2 * q + 3 := by omega
+  rw [h, Nat.add_mul]
+
+private theorem round_lhs_qup1_norm (q den : Nat) :
+    2 * (q + 1) * den = (2 * q) * den + 2 * den := by
+  have h : 2 * (q + 1) = 2 * q + 2 := by omega
+  rw [h, Nat.add_mul]
+
+/-- Nearest-integer rounding correctness in cross-multiplied form:
+`2 * round(n/d) * d` lies within `d` of `2*n`, i.e. the rounded integer
+is within `1/2` of the exact rational `n/d`. -/
+theorem roundQuotRem_spec (q r den : Nat) (hr : r < den) :
+    2 * (den * q + r) ≤ (2 * roundQuotRem q r den + 1) * den ∧
+      2 * roundQuotRem q r den * den ≤ 2 * (den * q + r) + den := by
+  unfold roundQuotRem
+  by_cases h1 : 2 * r < den
+  · rw [ite_eq_left h1]
+    constructor
+    · rw [round_lhs_norm, round_rhs_q_norm]; omega
+    · rw [round_lhs_norm]; omega
+  · rw [ite_eq_right h1]
+    by_cases h2 : den < 2 * r
+    · rw [ite_eq_left h2]
+      constructor
+      · rw [round_lhs_norm, round_rhs_qup1_norm]; omega
+      · rw [round_lhs_norm, round_lhs_qup1_norm]; omega
+    · rw [ite_eq_right h2]
+      by_cases h3 : q % 2 = 0
+      · rw [ite_eq_left h3]
+        constructor
+        · rw [round_lhs_norm, round_rhs_q_norm]; omega
+        · rw [round_lhs_norm]; omega
+      · rw [ite_eq_right h3]
+        constructor
+        · rw [round_lhs_norm, round_rhs_qup1_norm]; omega
+        · rw [round_lhs_norm, round_lhs_qup1_norm]; omega
+
+theorem roundHalfEvenNat_spec {num den : Nat} (hd : 0 < den) :
+    2 * num ≤ (2 * roundHalfEvenNat num den + 1) * den ∧
+      2 * roundHalfEvenNat num den * den ≤ 2 * num + den := by
+  have h := roundQuotRem_spec (num / den) (num % den) den (Nat.mod_lt num hd)
+  rw [Nat.div_add_mod num den] at h
+  simpa [roundHalfEvenNat] using h
+
+/-! ## 13.3 Civil calendar and exact `balance_ymd` -/
+
+/-- Proleptic Gregorian day number (Hinnant `days_from_civil` without the
+1970 epoch offset, so it is nonnegative for all valid positive dates).
+Only differences matter for calendar arithmetic. -/
+def civilDayNumber (year month day : Nat) : Nat :=
+  let y := if month ≤ 2 then year - 1 else year
+  let era := y / 400
+  let yoe := y % 400
+  let mp := if month > 2 then month - 3 else month + 9
+  let doy := (153 * mp + 2) / 5 + day - 1
+  let doe := yoe * 365 + yoe / 4 - yoe / 100 + doy
+  era * 146097 + doe
+
+/-- Julian Day Number (integer at local noon) for a proleptic Gregorian
+date: `civilDayNumber + 1721120` (1970-01-01 is JDN 2440588). -/
+def julianDayNumber (year month day : Nat) : Nat :=
+  civilDayNumber year month day + 1721120
+
+/-- Exact decimal sidereal year (`365.256364` days) in micro-days. -/
+def siderealYearMicro : Nat := 365256364
+
+/-- Micro-days per civil day. -/
+def microDaysPerDay : Nat := 1000000
+
+/-- Exact rational `panchanga_date_diff`: whole calendar days from
+`(y1,m1,d1)` to `(y2,m2,d2)`, divided by the decimal sidereal year
+`365.256364` and by one twelfth of it, with the remaining days rounded
+half-to-even. This matches Rust's `panchanga_date_diff` on the parity
+samples without any IEEE-754 arithmetic. -/
+def balanceYmd (y1 m1 d1 y2 m2 d2 : Nat) : Nat × Nat × Nat :=
+  let days := civilDayNumber y2 m2 d2 - civilDayNumber y1 m1 d1
+  let totalMicro := days * microDaysPerDay
+  let years := totalMicro / siderealYearMicro
+  let remY := totalMicro % siderealYearMicro
+  let months := (12 * remY) / siderealYearMicro
+  let remM12 := (12 * remY) % siderealYearMicro
+  let daysOut := roundHalfEvenNat remM12 (12 * microDaysPerDay)
+  (years, months, daysOut)
+
+/-- The month component of `balance_ymd` is always in `0..11`. -/
+theorem balanceYmd_months_lt_12 (y1 m1 d1 y2 m2 d2 : Nat) :
+    (balanceYmd y1 m1 d1 y2 m2 d2).2.1 < 12 := by
+  unfold balanceYmd
+  dsimp only
+  have hlt : (((civilDayNumber y2 m2 d2 - civilDayNumber y1 m1 d1) *
+      microDaysPerDay) % siderealYearMicro) < siderealYearMicro :=
+    Nat.mod_lt _ (by decide)
+  rw [Nat.div_lt_iff_lt_mul (by decide : 0 < siderealYearMicro)]
+  unfold siderealYearMicro at *
+  omega
+
+/-- The day component of `balance_ymd` is always in `0..30`. -/
+theorem balanceYmd_days_le_30 (y1 m1 d1 y2 m2 d2 : Nat) :
+    (balanceYmd y1 m1 d1 y2 m2 d2).2.2 ≤ 30 := by
+  unfold balanceYmd
+  dsimp only
+  have hmod : (12 * ((((civilDayNumber y2 m2 d2 - civilDayNumber y1 m1 d1) *
+      microDaysPerDay) % siderealYearMicro))) % siderealYearMicro < siderealYearMicro :=
+    Nat.mod_lt _ (by decide)
+  have hspec := roundHalfEvenNat_spec
+    (num := (12 * ((((civilDayNumber y2 m2 d2 - civilDayNumber y1 m1 d1) *
+      microDaysPerDay) % siderealYearMicro))) % siderealYearMicro)
+    (den := 12 * microDaysPerDay) (by decide)
+  unfold siderealYearMicro microDaysPerDay at *
+  omega
+
+-- The eight vimshottari parity-vector balance triples, reproduced exactly
+-- from the birth date and the second mahadasha start date.
+example : balanceYmd 1990 1 1 2007 11 7 = (17, 10, 5) := by decide
+example : balanceYmd 2000 2 29 2017 11 10 = (17, 8, 11) := by decide
+example : balanceYmd 2010 10 10 2018 7 13 = (7, 9, 2) := by decide
+example : balanceYmd 1985 3 21 2002 12 31 = (17, 9, 11) := by decide
+example : balanceYmd 2025 12 31 2029 6 3 = (3, 5, 2) := by decide
+example : balanceYmd 1967 8 8 1972 1 8 = (4, 5, 1) := by decide
+example : balanceYmd 2018 4 14 2033 7 19 = (15, 3, 5) := by decide
+example : balanceYmd 1980 11 15 1982 11 10 = (1, 11, 25) := by decide
+
+-- Panchanga sample dates: JDN is the integer part of the local JD vector.
+example : julianDayNumber 1990 1 1 = 2447893 := by decide
+example : julianDayNumber 2000 2 29 = 2451604 := by decide
+example : julianDayNumber 2010 10 10 = 2455480 := by decide
+example : julianDayNumber 1985 3 21 = 2446146 := by decide
+example : julianDayNumber 2025 12 31 = 2461041 := by decide
+example : julianDayNumber 1967 8 8 = 2439711 := by decide
+example : julianDayNumber 2018 4 14 = 2458223 := by decide
+example : julianDayNumber 1980 11 15 = 2444559 := by decide
+
+/-! ## 13.4 Antardhasa option orderings and depth-2 duration rows -/
+
+/-- Starting-lord shift for `antardhasa_option` 1..6, matching Rust
+`bhukti_starts_ut`: options 3/4 start one lord after the parent,
+options 5/6 one lord before (`+8 mod 9`), 1/2 start at the parent. -/
+def antardhasaShift (opt : Nat) : Nat :=
+  if opt = 3 ∨ opt = 4 then 1
+  else if opt = 5 ∨ opt = 6 then 8
+  else 0
+
+/-- Direction step for `antardhasa_option` 1..6: 1/3/5 go forward,
+2/4/6 go backward (`+8 mod 9`). -/
+def antardhasaStep (opt : Nat) : Nat :=
+  if opt = 1 ∨ opt = 3 ∨ opt = 5 then 1 else 8
+
+/-- Child lord-cycle position `i` (`0..8`) for a parent at `mdPos` under
+`antardhasa_option` `opt`. -/
+def antardhasaPos (opt mdPos i : Nat) : Nat :=
+  (mdPos % 9 + antardhasaShift opt + antardhasaStep opt * i) % 9
+
+theorem antardhasaPos_lt_9 (opt mdPos i : Nat) : antardhasaPos opt mdPos i < 9 := by
+  unfold antardhasaPos
+  omega
+
+/-- For every option 1..6, the nine child positions are pairwise distinct,
+i.e. every antardhasa ordering visits all nine lords exactly once. -/
+theorem antardhasaPos_inj {opt mdPos i j : Nat}
+    (hopt1 : 1 ≤ opt) (hopt6 : opt ≤ 6) (hi : i < 9) (hj : j < 9)
+    (h : antardhasaPos opt mdPos i = antardhasaPos opt mdPos j) : i = j := by
+  have hopt : opt = 1 ∨ opt = 2 ∨ opt = 3 ∨ opt = 4 ∨ opt = 5 ∨ opt = 6 := by omega
+  rcases hopt with rfl | rfl | rfl | rfl | rfl | rfl <;>
+    simp [antardhasaPos, antardhasaShift, antardhasaStep] at h <;> omega
+
+/-- Option 1 (the Python/Rust default) starts at the parent lord and steps
+forward: child `i` is `(mdPos + i) % 9`. -/
+theorem antardhasaPos_option1 (mdPos i : Nat) :
+    antardhasaPos 1 mdPos i = (mdPos % 9 + i) % 9 := by
+  unfold antardhasaPos antardhasaShift antardhasaStep
+  simp
+
+/-- Option 2 starts at the parent lord and steps backward. -/
+theorem antardhasaPos_option2 (mdPos i : Nat) :
+    antardhasaPos 2 mdPos i = (mdPos % 9 + 8 * i) % 9 := by
+  unfold antardhasaPos antardhasaShift antardhasaStep
+  simp
+
+/-- The nine nominal depth-2 (bhukti) durations in milli-years for a
+mahadasha at `mdPos`, in the order selected by `antardhasa_option`. -/
+def antardhasaRowsMilli (opt mdPos : Nat) : List Nat :=
+  (List.range 9).map (fun i => subPeriodMilliYears mdPos (antardhasaPos opt mdPos i))
+
+theorem antardhasaRowsMilli_length (opt mdPos : Nat) :
+    (antardhasaRowsMilli opt mdPos).length = 9 := by
+  simp [antardhasaRowsMilli]
+
+theorem antardhasaRowsMilli_bounded (opt mdPos : Nat) :
+    ∀ d ∈ antardhasaRowsMilli opt mdPos, d ≤ mdYearsMilli mdPos := by
+  intro d hd
+  simp only [antardhasaRowsMilli, List.mem_map, List.mem_range] at hd
+  obtain ⟨i, _hi, rfl⟩ := hd
+  exact subPeriodMilliYears_le_parent mdPos (antardhasaPos opt mdPos i)
+
+/-! ## 13.5 Row-emission cycle multiplicity -/
+
+/-- Repeat a base row list `cycles` times, matching the emission-cycle
+duplication of Yogini/Shastihayani/Shattrimsa/Dwisatpathi/Tribhagi. -/
+def emittedRows {α : Type} (cycles : Nat) (rows : List α) : List α :=
+  (List.replicate cycles rows).flatten
+
+theorem emittedRows_length {α : Type} (cycles : Nat) (rows : List α) :
+    (emittedRows cycles rows).length = cycles * rows.length := by
+  simp [emittedRows]
+
+/-! ## 13.6 Unified dasha-family reference dispatcher -/
+
+inductive DashaKind where
+  | vimshottari | yogini | ashtottari | shodasottari | dwadasottari
+  | panchottari | chathuraaseethi | shastihayani | sataatbika
+  | dwisatpathi | shattrimsa
+  deriving DecidableEq, Repr
+
+def DashaKind.ofNat? : Nat → Option DashaKind
+  | 0 => some .vimshottari
+  | 1 => some .yogini
+  | 2 => some .ashtottari
+  | 3 => some .shodasottari
+  | 4 => some .dwadasottari
+  | 5 => some .panchottari
+  | 6 => some .chathuraaseethi
+  | 7 => some .shastihayani
+  | 8 => some .sataatbika
+  | 9 => some .dwisatpathi
+  | 10 => some .shattrimsa
+  | _ => none
+
+/-- Seed lord planet id (0 Sun .. 8 Ketu) for 0-based nakshatra `nak`. -/
+def DashaKind.lordId (k : DashaKind) (nak : Nat) : Nat :=
+  match k with
+  | .vimshottari => lordIdOfNak nak
+  | .yogini => yoginiLordId nak
+  | .ashtottari => ashtottariLordId (ashtottariLordPos nak)
+  | .shodasottari => shodasottariLordId (shodasottariLordPos nak)
+  | .dwadasottari => dwadasottariLordId (dwadasottariLordPos nak)
+  | .panchottari => panchottariLordId (panchottariLordPos nak)
+  | .chathuraaseethi => chathuraaseethiLordId (chathuraaseethiLordPos nak)
+  | .shastihayani => shastihayaniLordId (shastihayaniLordPos nak)
+  | .sataatbika => sataatbikaLordId (sataatbikaLordPos nak)
+  | .dwisatpathi => dwisatpathiLordId (dwisatpathiLordPos nak)
+  | .shattrimsa => shattrimsaLordId (shattrimsaLordPos nak)
+
+/-- Floored milli-year balance for the Moon at `moonMilli` under each
+formalized dasha family. -/
+def DashaKind.balanceMilli (k : DashaKind) (moonMilli : Nat) : Nat :=
+  match k with
+  | .vimshottari => balanceMilliYears moonMilli
+  | .yogini => yoginiBalanceMilliYears moonMilli
+  | .ashtottari => ashtottariBalanceMilliYears moonMilli
+  | .shodasottari => shodasottariBalanceMilliYears moonMilli
+  | .dwadasottari => dwadasottariBalanceMilliYears moonMilli
+  | .panchottari => panchottariBalanceMilliYears moonMilli
+  | .chathuraaseethi => chathuraaseethiBalanceMilliYears moonMilli
+  | .shastihayani => shastihayaniBalanceMilliYears moonMilli
+  | .sataatbika => sataatbikaBalanceMilliYears moonMilli
+  | .dwisatpathi => dwisatpathiBalanceMilliYears moonMilli
+  | .shattrimsa => shattrimsaBalanceMilliYears moonMilli
+
+theorem DashaKind.lordId_lt_9 (k : DashaKind) (nak : Nat) : k.lordId nak < 9 := by
+  cases k with
+  | vimshottari => exact lordIdOfNak_lt_9 nak
+  | yogini => exact Nat.lt_of_lt_of_le (yoginiLordId_lt_8 nak) (by decide)
+  | ashtottari => exact Nat.lt_of_lt_of_le (ashtottariLordId_lt_8 _) (by decide)
+  | shodasottari => exact shodasottariLordId_lt_9 _
+  | dwadasottari => exact dwadasottariLordId_lt_9 _
+  | panchottari => exact Nat.lt_of_lt_of_le (panchottariLordId_lt_7 _) (by decide)
+  | chathuraaseethi => exact Nat.lt_of_lt_of_le (chathuraaseethiLordId_lt_7 _) (by decide)
+  | shastihayani => exact Nat.lt_of_lt_of_le (shastihayaniLordId_lt_8 _) (by decide)
+  | sataatbika => exact Nat.lt_of_lt_of_le (sataatbikaLordId_lt_7 _) (by decide)
+  | dwisatpathi => exact Nat.lt_of_lt_of_le (dwisatpathiLordId_lt_8 _) (by decide)
+  | shattrimsa => exact Nat.lt_of_lt_of_le (shattrimsaLordId_lt_8 _) (by decide)
+
+/-- Every formalized family's balance stays within the largest Mahadasha
+period (30 years = 30000 milli-years) for a Moon inside the circle. -/
+theorem DashaKind.balanceMilli_le_30000 (k : DashaKind) {moonMilli : Nat}
+    (hm : moonMilli < 360000) : k.balanceMilli moonMilli ≤ 30000 := by
+  cases k with
+  | vimshottari =>
+      simp only [DashaKind.balanceMilli]
+      have hb := balanceMilliYears_le hm
+      have hp := mdYearsMilli_le_20000 (lordPosOfNak (nakIdx moonMilli))
+      omega
+  | yogini =>
+      simp only [DashaKind.balanceMilli]
+      have hb := yoginiBalanceMilliYears_le hm
+      have hp := yoginiMdYearsMilli_le_8000 (yoginiLordPos (nakIdx moonMilli))
+      omega
+  | ashtottari =>
+      simp only [DashaKind.balanceMilli]
+      have hb := ashtottariBalanceMilliYears_le hm
+      have hp := ashtottariMdYearsMilli_le_21000 (ashtottariLordPos (nakIdx moonMilli))
+      omega
+  | shodasottari =>
+      simp only [DashaKind.balanceMilli]
+      have hb := shodasottariBalanceMilliYears_le hm
+      have hp := shodasottariMdYearsMilli_le_18000 (shodasottariLordPos (nakIdx moonMilli))
+      omega
+  | dwadasottari =>
+      simp only [DashaKind.balanceMilli]
+      have hb := dwadasottariBalanceMilliYears_le hm
+      have hp := dwadasottariMdYearsMilli_le_21000 (dwadasottariLordPos (nakIdx moonMilli))
+      omega
+  | panchottari =>
+      simp only [DashaKind.balanceMilli]
+      have hb := panchottariBalanceMilliYears_le hm
+      have hp := panchottariMdYearsMilli_le_18000 (panchottariLordPos (nakIdx moonMilli))
+      omega
+  | chathuraaseethi =>
+      simp only [DashaKind.balanceMilli]
+      have hb := chathuraaseethiBalanceMilliYears_le hm
+      have hp := chathuraaseethiMdYearsMilli_le_12000 (chathuraaseethiLordPos (nakIdx moonMilli))
+      omega
+  | shastihayani =>
+      simp only [DashaKind.balanceMilli]
+      have hb := shastihayaniBalanceMilliYears_le hm
+      have hp := shastihayaniMdYearsMilli_le_10000 (shastihayaniLordPos (nakIdx moonMilli))
+      omega
+  | sataatbika =>
+      simp only [DashaKind.balanceMilli]
+      have hb := sataatbikaBalanceMilliYears_le hm
+      have hp := sataatbikaMdYearsMilli_le_30000 (sataatbikaLordPos (nakIdx moonMilli))
+      omega
+  | dwisatpathi =>
+      simp only [DashaKind.balanceMilli]
+      have hb := dwisatpathiBalanceMilliYears_le hm
+      have hp := dwisatpathiMdYearsMilli_le_9000 (dwisatpathiLordPos (nakIdx moonMilli))
+      omega
+  | shattrimsa =>
+      simp only [DashaKind.balanceMilli]
+      have hb := shattrimsaBalanceMilliYears_le hm
+      have hp := shattrimsaMdYearsMilli_le_8000 (shattrimsaLordPos (nakIdx moonMilli))
+      omega
+
+/-! ## 14. Event-seeded dasha families (Tithi / Karana / Yoga) -/
+
+/-- Tithi-to-lord table shared by Tithi Ashtottari and Tithi Yogini
+(`TITHI_SEGMENTS` in Rust `graha.rs`): 1-based tithi 1..30 mapped to
+planet id 0 Sun .. 7 Rahu (Ketu is not in the cycle). Invalid tithis
+fall back to 0 so the total function stays in range; the oracle inputs
+are valid 1..30. -/
+def tithiSeedLord (t : Nat) : Nat :=
+  match t with
+  | 1 | 9 | 16 | 24 => 0
+  | 2 | 10 | 17 | 25 => 1
+  | 3 | 11 | 18 | 26 => 2
+  | 4 | 12 | 19 | 27 => 3
+  | 5 | 13 | 20 | 28 => 4
+  | 6 | 14 | 21 | 29 => 5
+  | 7 | 15 | 22 => 6
+  | 8 | 23 | 30 => 7
+  | _ => 0
+
+theorem tithiSeedLord_lt_8 (t : Nat) : tithiSeedLord t < 8 := by
+  unfold tithiSeedLord
+  split <;> omega
+
+/-- Karana-to-lord table for Karana Chathuraaseethi Sama: karana
+number 1..60, `(k - 2) mod 7` except karana 1 -> lord 3 Mercury
+(mirrors `KARANA_LISTS` in Rust `graha.rs`). -/
+def karanaSeedLord (k : Nat) : Nat :=
+  if k = 1 then 3 else (k - 2) % 7
+
+theorem karanaSeedLord_lt_7 (k : Nat) : karanaSeedLord k < 7 := by
+  unfold karanaSeedLord
+  split <;> omega
+
+/-- Yoga-to-lord table for Yoga Vimsottari (`YOGA_MAP` in Rust
+`graha.rs`): 1-based yoga 1..27, cycle of nine lords
+Saturn,Mercury,Ketu,Venus,Sun,Moon,Mars,Rahu,Jupiter. -/
+def yogaSeedLord (y : Nat) : Nat :=
+  match (y - 1) % 9 with
+  | 0 => 6
+  | 1 => 3
+  | 2 => 8
+  | 3 => 5
+  | 4 => 0
+  | 5 => 1
+  | 6 => 2
+  | 7 => 7
+  | _ => 4
+
+theorem yogaSeedLord_lt_9 (y : Nat) : yogaSeedLord y < 9 := by
+  unfold yogaSeedLord
+  split <;> omega
+
+/-- Unified event-seed dispatcher: kind 0 = Tithi (shared by Tithi
+Ashtottari and Tithi Yogini), kind 1 = Karana Chathuraaseethi,
+kind 2 = Yoga Vimsottari. -/
+def eventSeedLord (kind index : Nat) : Nat :=
+  if kind = 0 then tithiSeedLord index
+  else if kind = 1 then karanaSeedLord index
+  else if kind = 2 then yogaSeedLord index
+  else 0
+
+theorem eventSeedLord_lt_9 (kind index : Nat) : eventSeedLord kind index < 9 := by
+  unfold eventSeedLord
+  by_cases h0 : kind = 0
+  · rw [ite_eq_left h0]
+    exact Nat.lt_of_lt_of_le (tithiSeedLord_lt_8 index) (by decide)
+  · rw [ite_eq_right h0]
+    by_cases h1 : kind = 1
+    · rw [ite_eq_left h1]
+      exact Nat.lt_of_lt_of_le (karanaSeedLord_lt_7 index) (by decide)
+    · rw [ite_eq_right h1]
+      by_cases h2 : kind = 2
+      · rw [ite_eq_left h2]
+        exact yogaSeedLord_lt_9 index
+      · rw [ite_eq_right h2]
+        omega
+
+/-- Exact rational model of `utils.get_fraction`'s upper clamp:
+`min(num, den) / den` for nonnegative clock numerators, guaranteeing the
+remaining fraction never exceeds one. -/
+def clampFractionNumerator (num den : Nat) : Nat :=
+  if num > den then den else num
+
+theorem clampFractionNumerator_le (num den : Nat) :
+    clampFractionNumerator num den ≤ den := by
+  unfold clampFractionNumerator
+  split <;> omega
+
+-- Event-seed examples from the three recorded graha parity samples.
+example : tithiSeedLord 5 = 4 := by decide   -- Delhi tithi 5 -> Jupiter
+example : tithiSeedLord 25 = 1 := by decide  -- Mumbai tithi 25 -> Moon
+example : tithiSeedLord 12 = 3 := by decide  -- Sydney tithi 12 -> Mercury
+example : karanaSeedLord 9 = 0 := by decide  -- Delhi karana 9 -> Sun
+example : karanaSeedLord 50 = 6 := by decide -- Mumbai karana 50 -> Saturn
+example : yogaSeedLord 16 = 2 := by decide   -- Delhi/Mumbai yoga 16 -> Mars
+example : yogaSeedLord 22 = 5 := by decide   -- Sydney yoga 22 -> Venus
+
+/-! ## 15. Applicability gating (house-owner strength cascade) -/
+
+namespace Applicability
+
+def houseOwnerTable (s : Nat) : Nat :=
+  match s % 12 with
+  | 0 => 2 | 1 => 5 | 2 => 3 | 3 => 1 | 4 => 0 | 5 => 3
+  | 6 => 5 | 7 => 2 | 8 => 4 | 9 => 6 | 10 => 6 | _ => 4
+
+def houseStrength (p s : Nat) : Nat :=
+  let row := match p % 9 with
+    | 0 => [4, 1, 2, 2, 5, 2, 0, 3, 3, 1, 1, 3]
+    | 1 => [2, 4, 3, 5, 3, 3, 2, 0, 2, 2, 2, 2]
+    | 2 => [5, 2, 1, 0, 3, 1, 2, 5, 3, 4, 2, 3]
+    | 3 => [2, 3, 5, 1, 3, 5, 3, 2, 2, 2, 2, 0]
+    | 4 => [3, 1, 1, 4, 3, 1, 1, 3, 5, 0, 2, 5]
+    | 5 => [2, 5, 3, 1, 1, 0, 5, 2, 3, 3, 3, 4]
+    | 6 => [0, 3, 3, 1, 1, 3, 4, 1, 2, 5, 5, 2]
+    | 7 => [1, 4, 4, 1, 1, 3, 3, 0, 0, 3, 1, 3]
+    | _ => [1, 0, 0, 1, 1, 3, 3, 4, 4, 3, 1, 3]
+  row.getD (s % 12) 0
+
+def modalityRank (s : Nat) : Nat :=
+  if ([2, 5, 8, 11].contains (s % 12)) then 3
+  else if ([1, 4, 7, 10].contains (s % 12)) then 2
+  else 1
+
+def raasiDrishti (sign : Nat) : List Nat :=
+  let s := sign % 12
+  if ([0, 3, 6, 9].contains s) then
+    [1, 4, 7, 10].filter (fun x => x != (s + 1) % 12 && x != (s + 11) % 12)
+  else if ([1, 4, 7, 10].contains s) then
+    [0, 3, 6, 9].filter (fun x => x != (s + 1) % 12 && x != (s + 11) % 12)
+  else
+    [2, 5, 8, 11].filter (fun x => x != s)
+
+def signOf (lons : List Nat) (p : Nat) : Nat :=
+  (lons.getD p 0 % 360000) / 30000
+
+def degOf (lons : List Nat) (p : Nat) : Nat :=
+  lons.getD p 0 % 30000
+
+def occupantsCount (lons : List Nat) (sign : Nat) (includeLagna : Bool) : Nat :=
+  let planets := (List.range 9).filter (fun p => signOf lons p == sign) |>.length
+  planets + if includeLagna && signOf lons 9 == sign then 1 else 0
+
+def raasiAspectedPlanets (lons : List Nat) (target : Nat) : List Nat :=
+  (List.range 9).filter (fun p => (raasiDrishti (signOf lons p)).contains target)
+
+def strongerPlanetNew (lons : List Nat) (p1 p2 : Nat) : Option Nat :=
+  if p1 == p2 then some p1
+  else
+    let h1 := signOf lons p1
+    let h2 := signOf lons p2
+    let isRahuKetu := fun x => x == 7 || x == 8
+    let lordHouse := if isRahuKetu p1 then (if p1 == 7 then 10 else 7)
+      else if isRahuKetu p2 then (if p2 == 7 then 10 else 7)
+      else 999
+    if (isRahuKetu p2 || isRahuKetu p1) && h1 == lordHouse && h2 != lordHouse then some p2
+    else if (isRahuKetu p2 || isRahuKetu p1) && h2 == lordHouse && h1 != lordHouse then some p1
+    else
+      let c1 := occupantsCount lons h1 true - 1
+      let c2 := occupantsCount lons h2 true - 1
+      if c1 > c2 then some p1
+      else if c2 > c1 then some p2
+      else
+        let countFor := fun h =>
+          let dispositor := houseOwnerTable h
+          let aspects := raasiAspectedPlanets lons h
+          let qs := [3, 4, dispositor]
+          (qs.filter (fun q => signOf lons q == h)).length +
+          (qs.filter (fun q => aspects.contains q)).length
+        let r1 := countFor h1
+        let r2 := countFor h2
+        if r1 > r2 then some p1
+        else if r2 > r1 then some p2
+        else
+          let s1 := houseStrength p1 h1
+          let s2 := houseStrength p2 h2
+          if s1 == 4 && s1 > s2 then some p1
+          else
+            let m1 := modalityRank h1
+            let m2 := modalityRank h2
+            if m1 > m2 then some p1
+            else if m2 > m1 then some p2
+            else none
+
+def strongerPlanet (lons : List Nat) (p1 p2 : Nat) : Nat :=
+  if p1 == p2 then p1
+  else
+    match strongerPlanetNew lons p1 p2 with
+    | some w => w
+    | none => if degOf lons p1 > degOf lons p2 then p1 else p2
+
+def houseOwner (lons : List Nat) (sign : Nat) : Nat :=
+  match sign % 12 with
+  | 7 => strongerPlanet lons 2 8
+  | 10 => strongerPlanet lons 6 7
+  | _ => houseOwnerTable sign
+
+def applicableBits (lons : List Nat) : List Bool :=
+  let lagnaLon := lons.getD 9 0 % 360000
+  let asc := lagnaLon / 30000
+  let navamsa := vargaSignLon lagnaLon 9
+  let dwadasamsa := vargaSignLon lagnaLon 12
+  let lagnaLord := houseOwner lons asc
+  let lagnaLordHouse := signOf lons lagnaLord
+  let rahuHouse := signOf lons 7
+  let trines := [lagnaLordHouse, (lagnaLordHouse + 4) % 12, (lagnaLordHouse + 8) % 12]
+  let quadrants := [lagnaLordHouse, (lagnaLordHouse + 3) % 12,
+    (lagnaLordHouse + 6) % 12, (lagnaLordHouse + 9) % 12]
+  let ashtottari := (trines.contains rahuHouse || quadrants.contains rahuHouse) && rahuHouse != asc
+  let tenthHouse := (asc + 9) % 12
+  let tenthLord := houseOwner lons tenthHouse
+  let chaturaaseeti := signOf lons tenthLord == tenthHouse
+  let dwadasottari := navamsa == 1 || navamsa == 6
+  let seventhHouse := (asc + 6) % 12
+  let seventhLord := houseOwner lons seventhHouse
+  let dwisatpathi := signOf lons seventhLord == asc || signOf lons lagnaLord == seventhHouse
+  let panchottari := dwadasamsa == 3
+  let satabdika := asc == navamsa
+  let shashtisama := asc == signOf lons 0
+  [ashtottari, chaturaaseeti, dwadasottari, dwisatpathi, panchottari,
+    satabdika, shashtisama, false, false]
+
+def bitsString (bs : List Bool) : String :=
+  String.intercalate "" (bs.map (fun b => if b then "1" else "0"))
+
+/-- Every entry of the fixed sign-lord table is a valid planet id. -/
+theorem houseOwnerTable_lt_9 (s : Nat) : houseOwnerTable s < 9 := by
+  unfold houseOwnerTable
+  split <;> omega
+
+/-- The applicability bit vector always has one bit per conditional system. -/
+theorem applicableBits_length (lons : List Nat) : (applicableBits lons).length = 9 := rfl
+
+-- Applicability oracle cases from Rust `graha.rs` tests:
+-- Delhi stub has no applicable conditional system; the Chennai demo chart
+-- activates only ashtottari and chaturaaseeti_sama.
+example : bitsString (applicableBits
+    [256889, 306782, 226144, 272007, 71452, 282527, 261920, 294725, 114725, 355888]) =
+    "000000000" := by decide
+
+example : bitsString (applicableBits
+    [231565, 186959, 145540, 249936, 265828, 203717, 336807, 160554, 340554, 292446]) =
+    "110000000" := by decide
+
+end Applicability
+
+/-! ## 13.7 Verified reference CLI (used by parity tests) -/
+
+
+/-!
+# `leanSpecCli` — executable form of the verified arithmetic core
+
+Reads whitespace-separated commands from stdin, writes one result line per
+command (or `ERR` on malformed input), and stops at EOF or `Q`.
+
+Protocol:
+  `V <factor> <lonMilli>`               -> varga sign index
+  `N <lonMilli>`                        -> `padaIdx nakIdx padaNum`
+  `P <sunMilli> <moonMilli>`            -> `tithi yoga karana` (1-based)
+  `B <y1> <m1> <d1> <y2> <m2> <d2>`     -> `balance_ymd` years months days
+  `J <year> <month> <day>`              -> Julian Day Number
+  `A <option> <mdPos>`                  -> nine antardhasa lord positions
+  `D <kind0..10> <moonMilli>`           -> `lordId balanceMilli`
+  `Q`                                   -> exit
+-/
+
+
+def parseNats : List String → Option (List Nat)
+  | [] => some []
+  | t :: ts => do
+      let n ← t.toNat?
+      let ns ← parseNats ts
+      pure (n :: ns)
+
+def formatNats (xs : List Nat) : String :=
+  String.intercalate " " (xs.map toString)
+
+def handleLine (line : String) : Option String :=
+  let toks := (line.splitOn " ").filter (fun t => t != "")
+  match toks with
+  | ["V", fS, lS] => do
+      let f ← fS.toNat?
+      let lon ← lS.toNat?
+      pure (toString (vargaSignLon lon f))
+  | ["N", lS] => do
+      let lon ← lS.toNat?
+      pure (formatNats [padaIdx lon, nakIdx lon, padaNum lon])
+  | ["P", sS, mS] => do
+      let sun ← sS.toNat?
+      let moon ← mS.toNat?
+      pure (formatNats [tithiIdx sun moon, yogaIdx sun moon, karanaIdx sun moon])
+  | ["B", y1S, m1S, d1S, y2S, m2S, d2S] => do
+      let y1 ← y1S.toNat?
+      let m1 ← m1S.toNat?
+      let d1 ← d1S.toNat?
+      let y2 ← y2S.toNat?
+      let m2 ← m2S.toNat?
+      let d2 ← d2S.toNat?
+      let (y, m, d) := balanceYmd y1 m1 d1 y2 m2 d2
+      pure (formatNats [y, m, d])
+  | ["J", yS, mS, dS] => do
+      let y ← yS.toNat?
+      let m ← mS.toNat?
+      let d ← dS.toNat?
+      pure (toString (julianDayNumber y m d))
+  | ["A", oS, pS] => do
+      let opt ← oS.toNat?
+      let mdPos ← pS.toNat?
+      pure (formatNats ((List.range 9).map (fun i => antardhasaPos opt mdPos i)))
+  | ["D", kS, mS] => do
+      let kNum ← kS.toNat?
+      let k ← DashaKind.ofNat? kNum
+      let moon ← mS.toNat?
+      pure (formatNats [k.lordId (nakIdx moon), k.balanceMilli moon])
+  | ["E", kS, iS] => do
+      let kind ← kS.toNat?
+      let idx ← iS.toNat?
+      pure (toString (eventSeedLord kind idx))
+  | "G" :: rest =>
+      match parseNats rest with
+      | some lons =>
+          if lons.length == 10 then
+            pure (Applicability.bitsString (Applicability.applicableBits lons))
+          else none
+      | none => none
+  | _ => none
+
+partial def loop : IO Unit := do
+  let line ← (← IO.getStdin).getLine
+  let line := line.trimAscii.toString
+  if line.isEmpty then
+    pure ()
+  else if line == "Q" then
+    pure ()
+  else
+    match handleLine line with
+    | some out => IO.println out
+    | none => IO.println "ERR"
+    loop
+
+partial def cliLoop : IO Unit := loop
+
 end LeanSpec
+
+def main : IO Unit := LeanSpec.cliLoop

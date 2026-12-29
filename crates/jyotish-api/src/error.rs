@@ -29,6 +29,8 @@ use serde_json::json;
 pub enum ApiError {
     /// Caller/input problem (HTTP 422).
     Validation(String),
+    /// Request body exceeded the 1 MB cap (HTTP 413).
+    PayloadTooLarge(String),
     /// Named resource not found (HTTP 404), rendered as `{detail}`.
     NotFound(String),
     /// Feature exists in the hosted service but its Rust crate is not
@@ -53,6 +55,10 @@ impl ApiError {
         ApiError::Validation(msg.into())
     }
 
+    pub fn payload_too_large(msg: impl Into<String>) -> Self {
+        ApiError::PayloadTooLarge(msg.into())
+    }
+
     pub fn not_integrated(msg: impl Into<String>) -> Self {
         ApiError::NotIntegrated(msg.into())
     }
@@ -66,6 +72,7 @@ impl ApiError {
     pub fn status_u16(&self) -> u16 {
         match self {
             ApiError::Validation(_) => 422,
+            ApiError::PayloadTooLarge(_) => 413,
             ApiError::NotFound(_) => 404,
             ApiError::NotIntegrated(_) => 501,
             ApiError::Upstream(_) => 502,
@@ -77,6 +84,7 @@ impl ApiError {
     pub fn status_code(&self) -> StatusCode {
         match self {
             ApiError::Validation(_) => StatusCode::UNPROCESSABLE_ENTITY,
+            ApiError::PayloadTooLarge(_) => StatusCode::PAYLOAD_TOO_LARGE,
             ApiError::NotFound(_) => StatusCode::NOT_FOUND,
             ApiError::NotIntegrated(_) => StatusCode::NOT_IMPLEMENTED,
             ApiError::Upstream(_) => StatusCode::BAD_GATEWAY,
@@ -88,6 +96,7 @@ impl ApiError {
     pub fn detail(&self) -> String {
         match self {
             ApiError::Validation(m)
+            | ApiError::PayloadTooLarge(m)
             | ApiError::NotFound(m)
             | ApiError::NotIntegrated(m)
             | ApiError::Upstream(m) => m.clone(),

@@ -143,7 +143,7 @@ One workspace, 24 crates, one lockfile.
 
 - `cargo test --workspace`: 433 passed, 26 ignored (the ignored tests need
   Swiss Ephemeris data files).
-- Lean: 179 theorems and 131 definitions, build green, no `sorry`.
+- Lean: 251 public theorems and 194 definitions (plus 8 private helper lemmas), build green, no `sorry`; verified single-file CLI (`lake exe leanSpecCli`) with 730 differential checks passing.
 - Endpoint parity matrix against the hosted PyJHora service: 0 failures.
   Remaining differences are listed in [docs/API.md](docs/API.md).
 - Accuracy details and tolerances are in the API and Lean documents.

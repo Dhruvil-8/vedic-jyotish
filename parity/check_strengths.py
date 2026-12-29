@@ -38,21 +38,28 @@ TOL_BHAVA = 0.05
 TOL_DRISHTI = 0.02
 TOL_ASPECT = 0.05
 
-# Truth-side declination-wrap correction (PyJHora
-# drik.declination_of_planets compares sidereal+ayanamsa against
-# [0, 180) before wrapping mod 360):
+# Truth-side correction maps (PyJHora bugs corrected in the engine).
+# Each sample maps per-planet shad field deltas and per-house bhava field
+# deltas; expected = raw oracle vector + delta. Deltas include propagated
+# downstream totals/bhava rows (vector values are rounded to 6 dp, engine
+# components/totals to 2 dp, so the deltas are the exact differences at
+# that precision).
+
+# Declination-wrap correction (PyJHora drik.declination_of_planets
+# compares sidereal+ayanamsa against [0, 180) before wrapping mod 360):
 # Mumbai-2000 Mars = 349.578535 + Lahiri 22.729186 = 372.307721 deg.
 # PyJHora flips its ayana-bala sign; the engine wraps correctly, so
 # Mars kaala_bala (+13.54 shashtiamsas) and the downstream totals/bhava
 # rows are expected to exceed the raw oracle vector by these deltas.
 DECL_WRAP_CORRECTIONS = {
     "Mumbai-2000": {
-        "planet": "Mars",
         "shad": {
-            "kaala_bala": 13.54,
-            "total_shashtiamsa": 13.54,
-            "total_rupas": 0.23,
-            "strength_ratio_raw": 0.05,
+            "Mars": {
+                "kaala_bala": 13.54,
+                "total_shashtiamsa": 13.54,
+                "total_rupas": 0.23,
+                "strength_ratio_raw": 0.05,
+            },
         },
         "bhava": {
             2: {"total_shashtiamsa": 13.54, "rupas": 0.23, "ratio_raw": 0.03},
@@ -60,6 +67,119 @@ DECL_WRAP_CORRECTIONS = {
         },
     },
 }
+
+# Classical shortest-arc wrap corrections (PyJHora strength.py):
+# * `_dig_bala` method 1 computes round(abs(cusp - planet_long)/3, 2)
+#   without wrapping 0..360, so values can exceed 60 shashtiamsas when
+#   the planet/cusp straddle 0/360 (e.g. Sydney Moon 103.84, Mumbai
+#   Mercury 95.89). The engine wraps to the shortest arc <= 180 deg so
+#   dig_bala stays in [0, 60].
+# * `_paksha_bala` computes round(abs(sun_long - moon_long)/3, 2)
+#   without wrapping to <= 180 deg, so values can exceed 60 and malefics
+#   can go negative (e.g. Sydney raw separation gives 74.42 instead of
+#   the wrapped 45.58). The engine wraps the separation to <= 180 deg.
+# Both changes propagate into total_shashtiamsa/rupas/ratio and bhava
+# totals for the house owning the affected planet.
+DIG_PAKSHA_WRAP_CORRECTIONS = {
+    "Mumbai-2000": {
+        "shad": {
+            "Mercury": {
+                "dig_bala": -71.78,
+                "total_shashtiamsa": -71.78,
+                "total_rupas": -1.2,
+                "strength_ratio_raw": -0.17,
+            },
+            "Saturn": {
+                "dig_bala": -8.12,
+                "total_shashtiamsa": -8.12,
+                "total_rupas": -0.14,
+                "strength_ratio_raw": -0.02,
+            },
+        },
+        "bhava": {
+            4: {"total_shashtiamsa": -8.12, "rupas": -0.14, "ratio_raw": -0.02},
+            5: {"total_shashtiamsa": -8.12, "rupas": -0.14, "ratio_raw": -0.02},
+            9: {"total_shashtiamsa": -71.78, "rupas": -1.2, "ratio_raw": -0.17},
+            12: {"total_shashtiamsa": -71.78, "rupas": -1.19, "ratio_raw": -0.17},
+        },
+    },
+    "Sydney-2025": {
+        "shad": {
+            "Sun": {
+                "kaala_bala": 28.84,
+                "total_shashtiamsa": 28.84,
+                "total_rupas": 0.48,
+                "strength_ratio_raw": 0.1,
+            },
+            "Moon": {
+                "kaala_bala": -57.68,
+                "dig_bala": -87.68,
+                "total_shashtiamsa": -145.36,
+                "total_rupas": -2.43,
+                "strength_ratio_raw": -0.4,
+            },
+            "Mars": {
+                "kaala_bala": 28.84,
+                "total_shashtiamsa": 28.84,
+                "total_rupas": 0.48,
+                "strength_ratio_raw": 0.1,
+            },
+            "Mercury": {
+                "kaala_bala": 28.84,
+                "total_shashtiamsa": 28.84,
+                "total_rupas": 0.48,
+                "strength_ratio_raw": 0.07,
+            },
+            "Jupiter": {
+                "kaala_bala": -28.84,
+                "total_shashtiamsa": -28.84,
+                "total_rupas": -0.48,
+                "strength_ratio_raw": -0.07,
+            },
+            "Venus": {
+                "kaala_bala": -28.84,
+                "total_shashtiamsa": -28.84,
+                "total_rupas": -0.48,
+                "strength_ratio_raw": -0.08,
+            },
+            "Saturn": {
+                "kaala_bala": 28.84,
+                "dig_bala": -63.08,
+                "total_shashtiamsa": -34.24,
+                "total_rupas": -0.57,
+                "strength_ratio_raw": -0.11,
+            },
+        },
+        "bhava": {
+            1: {"total_shashtiamsa": -28.84, "rupas": -0.48, "ratio_raw": -0.07},
+            2: {"total_shashtiamsa": 28.84, "rupas": 0.48, "ratio_raw": 0.07},
+            3: {"total_shashtiamsa": -145.36, "rupas": -2.42, "ratio_raw": -0.35},
+            4: {"total_shashtiamsa": 28.84, "rupas": 0.48, "ratio_raw": 0.07},
+            5: {"total_shashtiamsa": 28.84, "rupas": 0.48, "ratio_raw": 0.07},
+            6: {"total_shashtiamsa": -28.84, "rupas": -0.48, "ratio_raw": -0.07},
+            7: {"total_shashtiamsa": 28.84, "rupas": 0.48, "ratio_raw": 0.07},
+            8: {"total_shashtiamsa": -28.84, "rupas": -0.48, "ratio_raw": -0.07},
+            9: {"total_shashtiamsa": -34.24, "rupas": -0.57, "ratio_raw": -0.08},
+            10: {"total_shashtiamsa": -34.24, "rupas": -0.57, "ratio_raw": -0.08},
+            11: {"total_shashtiamsa": -28.84, "rupas": -0.48, "ratio_raw": -0.07},
+            12: {"total_shashtiamsa": 28.84, "rupas": 0.48, "ratio_raw": 0.07},
+        },
+    },
+}
+
+CORRECTION_TABLES = (DECL_WRAP_CORRECTIONS, DIG_PAKSHA_WRAP_CORRECTIONS)
+
+
+def corrections_for(label):
+    """Merge truth-side correction maps for one sample label."""
+    merged = {"shad": {}, "bhava": {}}
+    for table in CORRECTION_TABLES:
+        entry = table.get(label, {})
+        for planet, deltas in entry.get("shad", {}).items():
+            merged["shad"].setdefault(planet, {}).update(deltas)
+        for house, deltas in entry.get("bhava", {}).items():
+            merged["bhava"].setdefault(int(house), {}).update(deltas)
+    return merged
 
 
 def fmt(x):
@@ -144,11 +264,11 @@ def main():
                     errors.append(f"{label}: unparseable line {ln!r}")
 
             # --- shadbala ---
-            corr = DECL_WRAP_CORRECTIONS.get(label, {})
+            corr = corrections_for(label)
             for p in PLANETS7:
                 if p not in got_shad:
                     errors.append(f"{label} SHAD missing {p}"); continue
-                shad_corr = corr.get("shad", {}) if p == corr.get("planet") else {}
+                shad_corr = corr["shad"].get(p, {})
                 for i, f in enumerate(SHAD_FIELDS):
                     e = float(exp["shadbala"][p][f]) + float(shad_corr.get(f, 0.0))
                     g = got_shad[p][i]
@@ -185,7 +305,7 @@ def main():
                 if h not in got_bhava:
                     errors.append(f"{label} BHAVA missing house {h}"); continue
                 for i, (f, tol) in enumerate([("total_shashtiamsa", TOL_BHAVA), ("rupas", None), ("ratio_raw", None)]):
-                    e = float(row[f]) + float(corr.get("bhava", {}).get(h, {}).get(f, 0.0))
+                    e = float(row[f]) + float(corr["bhava"].get(h, {}).get(f, 0.0))
                     g = got_bhava[h][i]; d = abs(g - e)
                     upd(f"bhava.{f}", d, f"{label} H{h}")
                     if tol is not None and d > tol:

@@ -1,6 +1,6 @@
 # Accuracy and parity
 
-Version 0.1.0 - last updated 2026-12-18.
+Version 0.1.1 - last updated 2026-12-29.
 
 This document records how the Rust engine was verified against PyJHora and
 the Swiss Ephemeris oracle, the measured parity, the intentional deviations,
@@ -31,12 +31,12 @@ and the commands to reproduce the checks. It complements
 | Divisional charts D2-D60 + D81/D108/D144/D150 | standard 19 factors plus the four extra factors (23 total) verified field-by-field against official PyJHora `charts.py` methods/defaults, including D2 (Uma Shambhu default and method-aware overrides) |
 | Arudhas, varnada, special lagnas | D1 arudhas 12/12 exact; V1-V12 exact; extended lagnas sign-exact (rate-amplified sunrise family <= 0.05 deg) |
 | Ashtakavarga | BAV/SAV exact; SAV total 337 on the Ujjain sample; reverse/consolidate/Rules A-F: 40/40 checksums exact |
-| Shadbala and strengths | components <= 0.02; Bhava <= 0.02; Vimshopaka 0.000000 vs the live service |
-| Vimshottari and graha dashas | lord sequences exact; Ujjain starts differ ~25-26 min vs the Python service (0.42-0.44 h); hosted Rust date-only dates differ 1-3 days (nominal-year arithmetic + birth clipping); other vectors <= 0.01 h |
-| Rasi dashas (27 systems) | sequences exact; Varnada/Chakra starts <= 0.0083 h |
-| Annual dashas | depth 1-3 sequences exact; worst start 450 s (Patyayini), others <= 30 s |
-| Panchanga | tithi/yoga/karana/nakshatra exact; tithi/karana windows <= 0.2 s; rise/set <= 1.8 s (exact Swiss path 0.0) |
-| Sphutas and upagrahas | supplied Gulika <= 1e-6 deg; exact-Swiss tier <= 4.5e-4 deg |
+| Shadbala and strengths | components <= 0.02; Bhava <= 0.02; Vimshopaka 0.000000 vs the live service; `check_strengths.py` PASS (0 exceedances) after documented dig/paksha wrap corrections |
+| Vimshottari and graha dashas | lord sequences exact; true-sidereal default (`Sidereal365.256363004`); boundaries within ~0.09 h across vectors; default `dasha_start=birth` clamps starts whereas hosted emits pre-birth starts (pass `dasha_start=pre_birth` for hosted parity); other vectors <= 0.01 h |
+| Rasi dashas (27 systems) | sequences exact; Varnada/Chakra starts <= 0.0083 h; Paryaaya returns its hosted integer `engine_balance_raw` (1/2/3) |
+| Annual dashas | depth 1-3 sequences exact; worst start 450 s (Patyayini), others <= 30 s; `years_completed >= 1`; `depth > 3` rejected 422 |
+| Panchanga | tithi/yoga/karana/nakshatra exact; 30-tithi names ending Amavasya; `karana_raw` window hours match hosted; tithi/karana windows <= 0.2 s; rise/set <= 1.8 s (exact Swiss path 0.0); `rise_set_mode` propagated to lunar month and windows |
+| Sphutas and upagrahas | supplied Gulika <= 1e-6 deg; exact-Swiss tier <= 4.5e-4 deg; night births use classical true night interval (intentional PyJHora divergence) |
 | Doshas and argala | dosha flags exact; argala engine-correct |
 | Yogas | 283/284 message keys; catalogue 18/18 births exact; explicit variants 3,660/3,660 cases |
 | Compatibility | exhaustive 11,664 pairs byte-identical to the oracle |
@@ -55,12 +55,21 @@ regression, not the project reference.
 Solar-crossing boundaries (Vimshottari/graha dashas, annual and Tajaka
 charts, the true-sidereal year) are solved with a mean-motion seed plus a
 safeguarded Newton iteration using the exact solar speed. The converged
-crossing is accurate to well below `1e-9` day; the former `1e-7` day
-bisection remains only as a fallback for invalid derivatives. The dasha
-row's residual difference is a convention/algorithm difference: the
-Python service uses a nominal year for sub-period boundaries, and the
-hosted Rust service additionally clips starts to birth and emits dates
-only. It is not solver error.
+crossing is accurate to well below `1e-9` day; bisection remains only as
+a fallback for invalid derivatives or bracket-only synthetic backends.
+The dasha residual difference is a convention difference: PyJHora's
+service uses a nominal-year nominal-time string path in places, and the
+engine's default `dasha_start=birth` clamps the initial period to birth
+where hosted Python retains the theoretical pre-birth start. Passing
+`dasha_start=pre_birth` reproduces hosted starts. The old `1-3 days`
+caveat was a symptom of the wrong default `dasha_year`; the default is
+now `Sidereal365.256363004` in both the API and hosted service.
+
+Lunar-month/new-moon lookups use a phase-anchored safeguarded Newton
+solve (with a 32-day bracket and bisection fallback) instead of the old
+±2-day sample window that failed on ~9% of Delhi timestamps. Exact-boundary
+conventions remain half-open (`floor(elongation/12)+1`, wrapped `%30` for
+the tithi-30 -> 1 transition).
 
 ## Endpoint matrix (2026-12-12)
 
@@ -71,6 +80,30 @@ Highlight: `GET /search_city` now passes (`timezone_offset_hours 5.5`),
 `chart/sphutas` moved from divergence to pass after the exact-Swiss tier was
 adopted (max diff 0.000264 deg), and MCP advertises 49 tools (22 core
 + 27 extensions) on both transports.
+
+## Performance after the audit fixes (Delhi, warm release build)
+
+Measured 2026-12-29 against a local release `jyotish-api serve` with the
+repository `.se1` files (compare the audit baseline in
+`docs/AUDIT-FIXES.md`):
+
+| Path | Before | After |
+|---|---:|---:|
+| `chart/panchanga` | 16.7 ms (894 calls) | ~3 ms |
+| `chart/muhurta` | 31.6 ms (1,786 calls) | ~2 ms |
+| `chart/rasi` | 1.6 ms | ~1 ms |
+| `chart/strength` | 3.7 ms | ~2-3 ms |
+| `chart/dasha` Vimshottari L3 Sidereal | 129.5 ms (7,069 calls) | ~65-105 ms |
+| `chart/calendar` (Gregorian / lunar) | 1,181 ms | ~95-160 ms (single-process warm; under host load up to ~250 ms) |
+| `chart/full` core-only | 3.7 ms | ~1-2 ms |
+| `chart/full` chart-only (cached hit) | - | ~1 ms |
+
+The main wins are the Sun-crossing jump fix, Newton new-moon/sign-entry
+solvers, Samvatsara transition caching, single-pass Muhurta/panchanga
+payload, `planet_longitude_and_speed` batching, strength Ctx caching,
+calendar lunar-month transition caching, and depth-3 dasha row caps.
+Pivoted API dasha responses intentionally stop at depth 3 (`depth>3` is
+422), removing the former depth-6 exponential CPU/memory allocation.
 
 ## Documented divergences (truth-side choices, not defects)
 
@@ -116,6 +149,100 @@ adopted (max diff 0.000264 deg), and MCP advertises 49 tools (22 core
     `dhasavarga` with `divisional_chart_factor > 1` is cyclic-only and leaves
     the degree unscaled; `charts.divisional_chart` already avoids it by
     computing dvf > 1 charts in `charts.py`.
+14. **Night Gulika/Maandi and derived sphutas** - the engine uses the
+    classical true night intervals (`sunset -> next sunrise`, or
+    `previous sunset -> sunrise` for pre-dawn births). PyJHora
+    `_upagraha_longitude_full` anchors the night part at sunrise/next-sunrise
+    as a float-hour quirk, differing by up to ~180 deg for night births
+    (Mumbai-2000 00:30: Gulika 136.399265 vs oracle 299.287175; Maandi
+    147.332994 vs oracle 329.532298). Dependent sphutas (`chatur`, `deha`,
+    `mrityu`, `pancha`, `tri`, ...) inherit the corrected night values.
+15. **Shadbala `dig_bala` and `paksha_bala` wrap** - the engine normalizes
+    the shortest 0..360 arc for both components (classical 0..60 range).
+    PyJHora computes raw `abs(diff)` without wrapping, so its values can
+    exceed 60 when pair positions straddle 0/360 (e.g. Sydney-2025 Moon
+    dig_bala 103.84). `parity/check_strengths.py` records the exact deltas
+    in `DIG_PAKSHA_WRAP_CORRECTIONS`.
+16. **Tithi naming** - Amavasya (index 30) is named Amavasya. The hosted
+    wrapper reuses a 15-name list `TITHI_NAMES[(idx-1)%15]` and mislabels
+    index 30 as Purnima; the Rust API uses all 30 names.
+17. **Polar panchanga** - absent rise/set/kaala/abhijit/karana/lunar-month
+    limbs return `null` plus explicit `*_error` fields; the hosted wrapper
+    returns sentinel strings such as `"06:30:00 (-2448247)"` or
+    `"00:00:00"` that look like real times.
+18. **Mercury/Jupiter/dispositor Rule 2 counting** - the engine counts each
+    unique witness once for conjunction and rasi aspect (classical rule).
+    PyJHora's three-element witness list double-counts Mercury/Jupiter when
+    it is also the sign dispositor; the Rust dedupe avoids that multiplicity.
+19. **Rasi `moola_rasi`/`nirayana` rows** - PyJHora's `_normalize_rows`
+    raises on `" PM"` hour strings >12 and silently drops rows (15/24 and
+    14/24 kept); the engine returns all rows from the raw module output.
+20. **TrueChitra/TruePushya wrapper flags and Tropical frame** - PyJHora's
+    hosted `_node_longitude`/`_speed` call `swe.calc_ut` without
+    `FLG_TRUEPOS` (while `drik` itself uses it), causing small node/speed
+    differences (vargas up to ~0.3 deg); the engine matches raw `drik`
+    (`TRUEPOS`). Hosted `setup_profile` Tropical only swaps planet lists and
+    never activates `drik._TROPICAL_MODE`, yielding mixed sidereal planets
+    with a tropical node; the engine returns a coherent tropical chart.
+21. **Purnimanta adhika-month labelling** - the calendar extension keeps the
+    amanta label through an adhika month for Purnimanta display; PyJHora's
+    `lunar_month_date` increments unconditionally for `lunar_day > 15` even
+    during a leap month. The example calendar is an extension, not a hosted
+    payload.
+22. **Pradosham weekday** - the engine's `vrathas_for_date` tags the
+    observance from the instant vaara; PyJHora's `pradosham_dates` samples
+    at local midnight (previous civil weekday) and differs by one day.
+23. **Lunar eclipse local contacts** - the engine reports true local
+    contact times and maximum; PyJHora sorts valid tuples that include an
+    unshifted maximum JD, mislabeling `start_local`/`maximum_local` in
+    positive-timezone lunar events.
+24. **Aayu `krurodaya` cancellation** - the engine compares the actual
+    benefic and closest-malefic degrees. PyJHora `aayu.py` uses
+    `planet_positions[sp][1][1] < planet_positions[mp][1][1]` with the Lagna
+    row at index 0, indexing the wrong planet by one and occasionally
+    flipping the cancellation.
+25. **Prastara Ashtakavarga shape** - the engine returns the full
+    `8 x 10 x 12` grid with per-planet totals; PyJHora slices the inner axis
+    and returns `8 x 9 x 12`.
+26. **Special-lagna continuity=false** - the engine evaluates the Sun at the
+    true sunrise instant; PyJHora mixes local and UT JD in that branch
+    (`sunrise[2] + tz/24`), shifting rate-family lagnas.
+27. **Tajaka combustion Moon orb** - the engine includes the Moon in
+    combustion checks with the classical 12 deg orb. PyJHora's loop starts at
+    Moon but indexes `COMBUSTION_RANGE[p-2]`, hitting Python's negative-index
+    last element (15 deg) for the Moon.
+28. **Default dasha start/depth** - API/MCP default `dasha_start=birth`
+    clamps starts to birth (pass `pre_birth` for hosted parity), and pivoted
+    responses reject `depth>3` with 422 instead of generating discarded
+    deeper rows. Default `dasha_year` is `Sidereal365.256363004`.
+29. **Dasha engine_balance_raw** - tuple-valued balances serialize as JSON
+    arrays (`[y,m,d]`), numeric enum returns as JSON numbers (Kaala/Aayu),
+    and Paryaaya carries its hosted dhasa type (1/2/3).
+30. **Exact tithi boundaries (BUG-13/38)** - the engine consistently uses
+    the half-open `floor(elongation/12)+1` convention (and `%30` wrap) in
+    panchanga, yoga benefic/malefic helpers, aayu and strengths. PyJHora
+    `drik.tithi` uses `ceil` in the planet-speed path, so only exact
+    multiples of 12 deg (for example elongation 180 deg: tithi 15 vs 16)
+    differ.
+31. **One-arcsecond sign-boundary nudge (BUG-33)** - the engine does not
+    promote a longitude within 1/3600 deg of a sign end into the next sign;
+    a body remains in its sign until the true crossing. PyJHora
+    `dik.dasavarga_from_long` applies this tolerance nudge.
+32. **Nakshatra boundary convention (BUG-34)** - the Rust f64 helper uses
+    `lon_norm - floor(lon_norm/span)*span` matching the hosted
+    `app/serializers.py` and `parity/vectors.json` (e.g. 90 deg -> pada 4);
+    PyJHora's library `drik.nakshatra_pada` uses a different modulo
+    expression that yields pada 3 at exact boundaries. This is an upstream
+    internal inconsistency, not a Rust calculation error.
+33. **Tajaka upstream TODO stubs (BUG-46)** - `get_gairi_kamboola` and
+    `get_khallasara` return empty/false in both implementations because the
+    Python functions are TODO stubs; `ishkavala`/`induvara` remain omitted in
+    the service view to mirror the broken upstream flags.
+34. **Surya Siddhanta vaara (BUG-45)** - the API computes the sunrise-based
+    vedic weekday and passes it through `kali_ahargana_with_vaara`, shifting
+    a pre-sunrise epoch back one day (instead of the broken Python Sunday
+    wrap/+6-day and missing-place `TypeError`). Direct crate helpers without
+    a place/eph retain their documented civil-day fallback.
 
 ## Caveats
 
@@ -128,7 +255,25 @@ adopted (max diff 0.000264 deg), and MCP advertises 49 tools (22 core
   the bhava-span extension endpoint.
 - `dasha_year` applies to Vimshottari and graha dashas (Savana360 uses the
   dynamic sunrise-to-sunrise savana year for duration denominators); the rasi
-  and annual crates keep their fixed year model in this release.
+  and annual crates keep their fixed year model in this release. Default is
+  `Sidereal365.256363004`; default `dasha_start=birth` can be switched to
+  `pre_birth` for hosted/JHora starts.
+- `rise_set_mode=apparent` propagates through panchanga, muhurta, lunar-month
+  anchoring, tithi/karana windows, and `/api/v1/ext/panchanga/windows`.
+- Night Gulika/Maandi, Shadbala dig/paksha wrap, and the other truth-side
+  choices listed above explain the intentional PyJHora parity deltas (for
+  night charts, use the documented divergence allowances rather than raw
+  oracle equality).
+- Annual/Sudarsana solar-return helpers propagate backend ephemeris errors
+  instead of fabricating a guessed date; stationary fixed-Sun test stubs use
+  the documented guess/sidereal-year fallback explicitly.
+- Exact special-lagna rate-family clock hours use civil local hours
+  (`(jd_local + 0.5) mod 1 * 24`) rather than the raw noon-based JD fraction.
+- Concurrency: a single process-wide Swiss Ephemeris lock serializes C calls;
+  per-request backends re-apply profile settings and FFI/WASM requests build or
+  validate a matching backend, so mixed-profile concurrent requests do not
+  share results. Use one ephemeris directory per process for best cache
+  behavior (multiple paths are correct but reset C file caches).
 - Lean covers the discrete seed and varga arithmetic. JD dating and period
   emission are covered by oracle parity tests instead (see
   `LEAN-VERIFICATION.md`).

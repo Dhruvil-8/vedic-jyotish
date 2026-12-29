@@ -190,22 +190,34 @@ pub fn sign_entries(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
 /// North Choghadiya windows, and the next Mesha solar date.
 pub fn panchanga_windows(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
     let moment = service::parse_place_moment(req)?;
+    let rise_mode = service::parse_rise_set_mode(req)?;
     let eph = ephemeris_lahiri(cfg);
-    let tithi =
-        jyotish_panchanga::tithi_window_at(&eph, moment.jd_ut, moment.lat, moment.lon, moment.tz)
-            .map_err(|e| internal_err("PanchangaError", &e))?;
-    let karana =
-        jyotish_panchanga::karana_window_at(&eph, moment.jd_ut, moment.lat, moment.lon, moment.tz)
-            .map_err(|e| internal_err("PanchangaError", &e))?;
-    let basics =
-        jyotish_panchanga::panchanga_at(&eph, moment.jd_ut, moment.lat, moment.lon, moment.tz)
-            .map_err(|e| internal_err("PanchangaError", &e))?;
-    let next_sunrise = jyotish_panchanga::sunrise_jd_ut(
+    let tithi = jyotish_panchanga::tithi_window_at_with_mode(
+        &eph,
+        moment.jd_ut,
+        moment.lat,
+        moment.lon,
+        moment.tz,
+        rise_mode,
+    )
+    .map_err(|e| internal_err("PanchangaError", &e))?;
+    let karana = jyotish_panchanga::karana_window_from_tithi(&tithi, moment.jd_ut);
+    let basics = jyotish_panchanga::panchanga_at_with_mode(
+        &eph,
+        moment.jd_ut,
+        moment.lat,
+        moment.lon,
+        moment.tz,
+        rise_mode,
+    )
+    .map_err(|e| internal_err("PanchangaError", &e))?;
+    let next_sunrise = jyotish_panchanga::sunrise_jd_ut_with_mode(
         &eph,
         moment.jd_ut + 1.0,
         moment.lat,
         moment.lon,
         moment.tz,
+        rise_mode,
     )
     .map_err(|e| internal_err("PanchangaError", &e))?;
     let gauri = jyotish_panchanga::gauri_choghadiya_windows(
@@ -238,7 +250,7 @@ pub fn panchanga_windows(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
     };
     let next_mesha = jyotish_panchanga::next_solar_year_jd_ut(&eph, moment.jd_ut)
         .map_err(|e| internal_err("PanchangaError", &e))?;
-    Ok(json!({
+    let mut out = json!({
         "tithi_window": {
             "index": tithi.index,
             "name": jyotish_panchanga::tithi_name(tithi.index),
@@ -267,7 +279,14 @@ pub fn panchanga_windows(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
         },
         "next_mesha_solar_date": {"jd_ut": next_mesha, "local": iso(next_mesha, moment.tz)},
         "note": "Tithi/karana windows are exact crossing searches; Choghadiya windows are the engine tables (see jyotish-panchanga docs).",
-    }))
+    });
+    if req.get("rise_set_mode").is_some_and(|v| !v.is_null()) {
+        out["rise_set_mode"] = json!(match rise_mode {
+            jyotish_panchanga::RiseSetMode::Hindu => "hindu",
+            jyotish_panchanga::RiseSetMode::Apparent => "apparent",
+        });
+    }
+    Ok(out)
 }
 
 /// `POST /api/v1/ext/panchanga/nakshatra-pada` — pure longitude ->
@@ -467,16 +486,20 @@ pub fn vratha_nakshatra_dates(cfg: &Config, req: &Value) -> Result<Value, ApiErr
         .get("lon")
         .and_then(|v| v.as_f64())
         .ok_or_else(|| ApiError::validation("lon is required"))?;
-    let indices: Vec<u32> = req
-        .get("nakshatra_indices")
-        .and_then(|v| v.as_array())
-        .map(|a| {
-            a.iter()
-                .filter_map(|x| x.as_u64())
-                .map(|x| x as u32)
-                .collect()
-        })
-        .unwrap_or_default();
+    let mut indices: Vec<u32> = Vec::new();
+    if let Some(arr) = req.get("nakshatra_indices").and_then(|v| v.as_array()) {
+        for x in arr {
+            let n = x
+                .as_u64()
+                .ok_or_else(|| ApiError::validation("nakshatra_indices entries must be integers"))?;
+            let n = u32::try_from(n)
+                .map_err(|_| ApiError::validation("nakshatra_indices out of range"))?;
+            if !(1..=27).contains(&n) {
+                return Err(ApiError::validation("nakshatra_indices must be in 1..=27"));
+            }
+            indices.push(n);
+        }
+    }
     let eph = ephemeris_lahiri(cfg);
     let rows = jyotish_vratha::nakshatra_dates(&eph, start, end, tz, lat, lon, &indices)
         .map_err(|e| internal_err("VrathaError", &e))?;
@@ -654,7 +677,7 @@ pub fn pancha_pakshi(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
     Ok(json!({
         "date": moment.date,
         "birth_bird": info.birth_bird.name(),
-        "bird_derived": req.get("birth_bird").is_none(),
+        "bird_derived": req.get("birth_bird").and_then(Value::as_str).is_none(),
         "paksha": paksha,
         "weekday_index": info.weekday_index,
         "sunrise": iso(info.sunrise_jd_ut, moment.tz),
@@ -925,14 +948,19 @@ pub fn chart_stronger_rasi(cfg: &Config, req: &Value) -> Result<Value, ApiError>
 pub fn chart_arudha_varga(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
     let eph = profile_eph(cfg, req)?;
     let (lagna, _, entries) = chart_context(&eph, req)?;
-    let factor =
-        req.get("factor")
-            .and_then(|v| v.as_u64())
-            .ok_or_else(|| ApiError::validation("factor is required (e.g. 9)"))? as u32;
-    if factor == 0 {
-        return Err(ApiError::validation("factor must be >= 1"));
+    let factor_raw = req
+        .get("factor")
+        .and_then(|v| v.as_u64())
+        .ok_or_else(|| ApiError::validation("factor is required (e.g. 9)"))?;
+    let factor = u32::try_from(factor_raw)
+        .map_err(|_| ApiError::validation("factor out of range"))?;
+    if factor == 0 || factor > 300 {
+        return Err(ApiError::validation("factor must be between 1 and 300"));
     }
-    let method = req.get("method").and_then(|v| v.as_i64()).map(|m| m as i32);
+    let method = match req.get("method").and_then(|v| v.as_i64()) {
+        Some(m) => Some(i32::try_from(m).map_err(|_| ApiError::validation("method out of range"))?),
+        None => None,
+    };
     if factor == 2 && method == Some(5) {
         return Err(ApiError::validation(
             "D2 chart_method 5 (Kashinatha) requires the full planetary chart and is not available for arudha pseudo-positions; use /api/v1/chart/varga?division=D2&method=5",
@@ -1060,7 +1088,7 @@ pub fn dasha_sudarsana(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
                     SIGN_CODES[t[1] as usize % 12],
                     SIGN_CODES[t[2] as usize % 12],
                 ])).collect::<Vec<_>>(),
-                "start": service::iso_local_datetime(r.start.0 as f64, 0.0),
+                "start": service::tuple_iso(r.start),
                 "start_tuple": [r.start.0, r.start.1, r.start.2, r.start.3],
                 "duration_years": r.duration_years,
             })
@@ -1133,10 +1161,15 @@ pub fn upagrahas_exact(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
     // Sun-derived upagrahas, mirroring PyJHora's direct drik APIs.
     let all_drik = jyotish_sphuta::drik_upagrahas_exact(&eph, &ctx)
         .map_err(|e| internal_err("SphutaError", &e))?;
-    let vyatipada_method = req
+    let vyatipada_raw = req
         .get("vyatipada_method")
         .and_then(|v| v.as_u64())
-        .unwrap_or(1) as u8;
+        .unwrap_or(1);
+    let vyatipada_method = u8::try_from(vyatipada_raw)
+        .map_err(|_| ApiError::validation("vyatipada_method must be 1 or 2"))?;
+    if !(1..=2).contains(&vyatipada_method) {
+        return Err(ApiError::validation("vyatipada_method must be 1 or 2"));
+    }
     let sun_lon = jyotish_ephem::Ephemeris::planet_longitude(&eph, birth.jd_ut, 0)
         .map_err(|e| internal_err("EphemerisError", &e))?;
     let lagna_sign_idx = sign_of_longitude(lagna).0 as usize;
@@ -1197,7 +1230,7 @@ pub fn gulika_exact(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
 fn yoga_positions(
     eph: &SwissEphemeris,
     req: &Value,
-) -> Result<(usize, Vec<jyotish_yogas::ChartPosition>), ApiError> {
+) -> Result<(usize, f64, Vec<jyotish_yogas::ChartPosition>), ApiError> {
     let birth = service::parse_birth(service::birth_data_of(req)?)?;
     let lagna = service::lagna_for(eph, &birth)?;
     let mut positions = Vec::with_capacity(9);
@@ -1207,14 +1240,30 @@ fn yoga_positions(
             .map_err(|e| internal_err("EphemerisError", &e))?;
         positions.push(jyotish_yogas::ChartPosition::from_longitude(p, lon));
     }
-    Ok((sign_of_longitude(lagna).0, positions))
+    Ok((sign_of_longitude(lagna).0, lagna, positions))
 }
 
 /// `POST /api/v1/ext/yogas/classical` — full classical catalogue.
 pub fn yogas_classical(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
     let eph = profile_eph(cfg, req)?;
-    let (lagna, positions) = yoga_positions(&eph, req)?;
-    let detected = jyotish_yogas::detect_classical_yogas_catalogue(&positions, lagna);
+    let (lagna, lagna_long, positions) = yoga_positions(&eph, req)?;
+    let maandi_lon = {
+        let birth = service::parse_birth(service::birth_data_of(req)?)?;
+        let ctx = jyotish_sphuta::BirthCtx::new(
+            birth.jd_ut,
+            birth.tz,
+            birth.lat,
+            birth.lon,
+            lagna_long,
+        );
+        jyotish_yogas::maandi_longitude(&eph, &ctx)
+            .or_else(|| jyotish_sphuta::maandi_longitude_exact(&eph, &ctx).ok())
+    };
+    let detected = jyotish_yogas::detect_classical_yogas_catalogue_with_maandi(
+        &positions,
+        lagna,
+        maandi_lon,
+    );
     let out: Vec<Value> = detected
         .iter()
         .map(|y| json!({"name": y.name, "planets": y.planets}))
@@ -1230,7 +1279,7 @@ pub fn yogas_classical(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
 /// `POST /api/v1/ext/yogas/raja` — pair-based raja yogas.
 pub fn yogas_raja(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
     let eph = profile_eph(cfg, req)?;
-    let (lagna, positions) = yoga_positions(&eph, req)?;
+    let (lagna, _lagna_long, positions) = yoga_positions(&eph, req)?;
     let detected = jyotish_yogas::detect_raja_yogas(&positions, lagna);
     let pairs = jyotish_yogas::raja_yoga_pairs(&positions, lagna);
     let (y245, y245_planets) = jyotish_yogas::raja_yoga_245(&positions, lagna);
@@ -1367,6 +1416,18 @@ mod tests {
         assert_eq!(out["gauri_choghadiya"]["day"].as_array().unwrap().len(), 8);
         assert_eq!(out["choghadiya"]["day"].as_array().unwrap().len(), 8);
         assert!(out["next_mesha_solar_date"]["jd_ut"].is_number());
+
+        // BUG-47: rise_set_mode propagates to windows and is echoed.
+        let mut req = delhi();
+        req["rise_set_mode"] = json!("apparent");
+        let app = panchanga_windows(&cfg(), &req).unwrap();
+        assert_eq!(app["rise_set_mode"], "apparent");
+        assert_eq!(app["tithi_window"]["index"], out["tithi_window"]["index"]);
+        req["rise_set_mode"] = json!("bogus");
+        assert_eq!(
+            panchanga_windows(&cfg(), &req).unwrap_err().status_code(),
+            axum::http::StatusCode::UNPROCESSABLE_ENTITY
+        );
     }
 
     #[test]
@@ -1391,6 +1452,12 @@ mod tests {
         let out = pancha_pakshi(&cfg(), &delhi()).unwrap();
         assert_eq!(out["birth_bird"], "peacock");
         assert_eq!(out["bird_derived"], true);
+        // Explicit JSON null is still derived, not a caller-supplied bird.
+        let mut null_req = delhi();
+        null_req["birth_bird"] = Value::Null;
+        let null_out = pancha_pakshi(&cfg(), &null_req).unwrap();
+        assert_eq!(null_out["bird_derived"], true);
+        assert_eq!(null_out["birth_bird"], "peacock");
         assert_eq!(out["periods"].as_array().unwrap().len(), 10);
         assert_eq!(
             out["periods"][0]["sub_periods"].as_array().unwrap().len(),
@@ -1434,6 +1501,22 @@ mod tests {
         assert_eq!(app["systems"].as_array().unwrap().len(), 9);
         let sud = dasha_sudarsana(&cfg(), &birth_req()).unwrap();
         assert_eq!(sud["rows"].as_array().unwrap().len(), 1296);
+        // BUG-20: row start is the ISO local datetime derived from the
+        // start tuple, not a Julian-day-in-year garbage timestamp.
+        let first = &sud["rows"][0];
+        let tup = first["start_tuple"].as_array().unwrap();
+        let expected = service::tuple_iso((
+            tup[0].as_i64().unwrap(),
+            tup[1].as_i64().unwrap(),
+            tup[2].as_i64().unwrap(),
+            tup[3].as_f64().unwrap(),
+        ));
+        assert_eq!(first["start"], expected);
+        assert!(
+            first["start"].as_str().unwrap().starts_with("1990-"),
+            "sudarsana start: {}",
+            first["start"]
+        );
     }
 
     #[test]
@@ -1466,5 +1549,26 @@ mod tests {
         let imcce = out["imcce"].as_f64().unwrap();
         assert!(imcce.is_finite() && imcce > 0.5, "imcce: {imcce}");
         assert!(out["raw_attr"].as_array().unwrap().len() == 20);
+    }
+    #[test]
+    fn ext_user_input_ranges_are_validated() {
+        let mut req = birth_req();
+        req["factor"] = json!(301);
+        let err = chart_arudha_varga(&cfg(), &req).unwrap_err();
+        assert_eq!(err.status_code(), axum::http::StatusCode::UNPROCESSABLE_ENTITY);
+        req["factor"] = json!(9);
+        req["method"] = json!(1i64 << 40);
+        let err = chart_arudha_varga(&cfg(), &req).unwrap_err();
+        assert_eq!(err.status_code(), axum::http::StatusCode::UNPROCESSABLE_ENTITY);
+
+        let mut req = birth_req();
+        req["vyatipada_method"] = json!(3);
+        let err = upagrahas_exact(&cfg(), &req).unwrap_err();
+        assert_eq!(err.status_code(), axum::http::StatusCode::UNPROCESSABLE_ENTITY);
+
+        let mut req = delhi();
+        req["nakshatra_indices"] = json!([1, 28]);
+        let err = vratha_nakshatra_dates(&cfg(), &req).unwrap_err();
+        assert_eq!(err.status_code(), axum::http::StatusCode::UNPROCESSABLE_ENTITY);
     }
 }
