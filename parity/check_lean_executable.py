@@ -75,6 +75,16 @@ def ensure_built() -> None:
     subprocess.run(["lake", "build"], cwd=str(LEAN_DIR), env=env, check=True)
 
 
+def cargo_env() -> dict[str, str]:
+    env = dict(os.environ)
+    cargo_bin = Path.home() / ".cargo" / "bin"
+    if cargo_bin.is_dir():
+        parts = env.get("PATH", "").split(os.pathsep)
+        if str(cargo_bin) not in parts:
+            env["PATH"] = str(cargo_bin) + os.pathsep + env.get("PATH", "")
+    return env
+
+
 def run_commands(cmds: list[str]) -> list[str]:
     proc = subprocess.run(
         [str(EXE)],
@@ -208,14 +218,19 @@ def main() -> int:
             print(f"FAIL [{section}] {label}: expected {expected_desc!r}, got {got!r}")
 
     # ---- optional direct Rust varga cross-check ---------------------------
-    rust_bin = ROOT / "target" / "debug" / "examples" / "parity_dump"
-    if rust_bin.exists():
+    rust_src = ROOT / "crates" / "jyotish-core" / "examples" / "parity_dump.rs"
+    if rust_src.exists():
         rust_factors = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16, 20, 24, 27, 30,
                         40, 45, 60, 81, 108, 144]
         lon_millis = [0, 1, 1000, 13333, 16889, 16890, 22828, 29999, 30000, 59999,
                       90000, 180000, 256889, 306782, 355888, 359999]
+        # Select the jyotish-core example explicitly: the workspace also has a
+        # panchanga example named `parity_dump`, so the bare path can be a
+        # different binary depending on which crate was built last.
         proc = subprocess.Popen(
-            [str(rust_bin)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            ["cargo", "run", "-q", "-p", "jyotish-core", "--example", "parity_dump"],
+            cwd=str(ROOT), env=cargo_env(),
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             text=True, bufsize=1,
         )
         sub_cmds: list[str] = []
@@ -228,7 +243,7 @@ def main() -> int:
                 rust_exp.append((f"{f} {lm}", ans[0]))
                 sub_cmds.append(f"V {f} {lm}")
         proc.stdin.close()
-        proc.wait(timeout=30)
+        proc.wait(timeout=120)
         sub_out = run_commands(sub_cmds)
         ok_count = 0
         for (desc, exp), got in zip(rust_exp, sub_out):
@@ -238,7 +253,7 @@ def main() -> int:
                 print(f"FAIL [rust_varga] V {desc}: rust={exp}, lean={got}")
         counts["rust_varga"] = [ok_count, len(rust_exp) - ok_count]
     else:
-        print("NOTE: Rust parity_dump binary absent; skipped direct Rust varga cross-check")
+        print("NOTE: Rust parity_dump source absent; skipped direct Rust varga cross-check")
 
     total_ok = sum(v[0] for v in counts.values())
     total_fail = sum(v[1] for v in counts.values())
