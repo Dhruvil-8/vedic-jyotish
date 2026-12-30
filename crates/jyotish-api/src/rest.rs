@@ -975,7 +975,7 @@ async fn chart_varga_h(
 async fn root_h(State(state): State<Arc<AppState>>) -> Json<Value> {
     Json(json!({
         "status": "online",
-        "engine": "vedic-jyotish (Rust PyJHora-compatible engine)",
+        "engine": "vedic-jyotish",
         "version": VERSION,
         "rest": "/api/v1/capabilities",
         "health": "/healthz",
@@ -1031,7 +1031,7 @@ fn implemented_entry(key: &str, api: &str, notes: &str) -> Value {
 
 pub fn capabilities_value(config: &Config) -> Value {
     json!({
-        "engine": "vedic-jyotish (Rust PyJHora-compatible engine)",
+        "engine": "vedic-jyotish",
         "version": VERSION,
         "auth": {
             "api_key_gate_enabled": config.api_key_gate,

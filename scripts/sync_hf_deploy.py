@@ -5,8 +5,10 @@ The Space repository needs only the Rust workspace sources, build manifest,
 Swiss Ephemeris data and licensing/overview files.  This helper copies that
 strict allowlist from this repository into an *existing* Space checkout:
 
-    crates/**, Cargo.toml, Cargo.lock, Dockerfile, ephe/**,
-    LICENSE, NOTICE, llms.txt (when present), README.md
+    crates/**, Cargo.toml, Cargo.lock, Dockerfile,
+    ephe/sepl_18.se1 + ephe/semo_18.se1 (the Docker runtime subset;
+    pass --full-ephe for ephe/**), LICENSE, NOTICE, llms.txt (when
+    present), README.md
 
 Everything else is deliberately excluded -- docs/, parity/, lean/,
 lean-aeneas/, scripts/, .github/, validation/audit files, target/ and .lake.
@@ -33,6 +35,7 @@ Usage:
     python3 scripts/sync_hf_deploy.py --checkout ../vedic-jyotish-hf --apply
     python3 scripts/sync_hf_deploy.py --checkout ../vedic-jyotish-hf --dry-run
     python3 scripts/sync_hf_deploy.py --checkout ../vedic-jyotish-hf --apply --prune
+    python3 scripts/sync_hf_deploy.py --checkout ../vedic-jyotish-hf --apply --full-ephe
 
 Exit status: 0 on success (including a dry-run with pending changes), 1 on
 preflight/IO errors, 2 on invalid arguments.
@@ -64,6 +67,12 @@ REQUIRED_TOP_LEVEL_FILES = (
 )
 OPTIONAL_TOP_LEVEL_FILES = ("llms.txt",)
 TOP_LEVEL_DIRS = ("crates", "ephe")
+# The Docker runtime copies these two century files (1800-2399). Shipping
+# only this subset keeps a Space repo ~7 MB instead of ~57 MB; --full-ephe
+# copies all ephe/** files when a full local data mirror is wanted.
+MINIMAL_EPHE_FILES = frozenset(
+    {Path("ephe/sepl_18.se1"), Path("ephe/semo_18.se1")}
+)
 
 # Never copied from source, and pruned while scanning target for stale files.
 EXCLUDED_DIR_NAMES = frozenset(
@@ -178,7 +187,7 @@ def is_excluded_file(rel: Path) -> str | None:
     return None
 
 
-def collect_source(source: Path) -> tuple[dict[Path, Path], list[str]]:
+def collect_source(source: Path, full_ephe: bool = False) -> tuple[dict[Path, Path], list[str]]:
     """Collect deployable regular files from source, keyed by relative path."""
     warnings: list[str] = []
     files: dict[Path, Path] = {}
@@ -216,6 +225,8 @@ def collect_source(source: Path) -> tuple[dict[Path, Path], list[str]]:
                 continue
             reason = is_excluded_file(rel)
             if reason is not None:
+                continue
+            if dirname == "ephe" and not full_ephe and rel not in MINIMAL_EPHE_FILES:
                 continue
             files[rel] = path
 
@@ -378,6 +389,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="with --apply, remove stale files under crates/ and ephe/",
     )
+    parser.add_argument(
+        "--full-ephe",
+        action="store_true",
+        help="sync all ephe/** files instead of only sepl_18.se1 + semo_18.se1",
+    )
     args = parser.parse_args(argv)
 
     apply = bool(args.apply)
@@ -389,7 +405,7 @@ def main(argv: list[str] | None = None) -> int:
         source = source.resolve()
         checkout = checkout.resolve()
 
-        files, warnings = collect_source(source)
+        files, warnings = collect_source(source, full_ephe=args.full_ephe)
         expected = set(files.keys())
 
         # README.md: preserve YAML frontmatter from the existing target.
