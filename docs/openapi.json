@@ -2065,7 +2065,7 @@
     "/api/v1/ext/panchanga/windows": {
       "post": {
         "summary": "Panchanga windows",
-        "description": "Tithi and karana windows (one shared tithi solve), Gauri and North Choghadiya windows, and the next Mesha boundary. Optional rise_set_mode (hindu default or apparent) propagates to the tithi/karana windows and is echoed when supplied.",
+        "description": "Tithi and karana windows (one shared tithi solve), Gauri and North Choghadiya windows, and the next Mesha boundary. Optional rise_set_mode (hindu default or apparent) propagates to the tithi/karana windows and is echoed when supplied. At polar dates where sunrise/sunset are unavailable, returns HTTP 200 with a partial report: tithi_window/karana_window null plus tithi_window_error/karana_window_error, gauri_choghadiya/choghadiya omitted plus gauri_choghadiya_error/choghadiya_error, and sunrise_error/sunset_error.",
         "tags": [
           "extension"
         ],

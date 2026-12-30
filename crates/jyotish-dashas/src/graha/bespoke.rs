@@ -17,7 +17,7 @@ use super::chart::{
     HOUSE_OWNERS, HOUSE_STRENGTHS,
 };
 use super::{push_row_str, py_round, Ctx};
-use crate::{DashaRow, VIMSOTTARI_YEARS_BY_PLANET_ID};
+use crate::DashaRow;
 use jyotish_ephem::Ephemeris;
 
 type Rows = Vec<DashaRow>;
@@ -105,8 +105,9 @@ pub(crate) fn moola_rows_for_chart<E: Ephemeris>(
         }
     }
 
+    let vim_years = crate::vimshottari_years_by_planet_id();
     let cycle1_years = |g: u8| -> f64 {
-        let vim = VIMSOTTARI_YEARS_BY_PLANET_ID[g as usize];
+        let vim = vim_years[g as usize];
         let cur = chart.sign_of(g);
         let mt = MOOLA_MT[g as usize];
         let mut yrs = if cur == mt {
@@ -133,7 +134,7 @@ pub(crate) fn moola_rows_for_chart<E: Ephemeris>(
         .chain(
             order
                 .iter()
-                .map(|&g| VIMSOTTARI_YEARS_BY_PLANET_ID[g as usize] - cycle1_years(g)),
+                .map(|&g| vim_years[g as usize] - cycle1_years(g)),
         )
         .collect();
 

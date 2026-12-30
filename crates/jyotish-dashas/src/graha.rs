@@ -1200,25 +1200,28 @@ pub(crate) fn shattrimsa_sama_rows_impl<E: Ephemeris>(
     clone_from_generated(ctx, &YOGINI_CYCLE, &years, 3, 0, 22, 1, 1)
 }
 
-/// Tithi→lord lists shared by tithi_yogini / tithi_ashtottari
-/// (segment index 0-based tithi-1 -> tithis 1..30 lists per lord
-/// in dict order).
-const TITHI_SEGMENTS: [(u8, &[usize]); 8] = [
-    (0, &[1, 9, 16, 24]),
-    (1, &[2, 10, 17, 25]),
-    (2, &[3, 11, 18, 26]),
-    (3, &[4, 12, 19, 27]),
-    (6, &[7, 15, 22]),
-    (4, &[5, 13, 20, 28]),
-    (7, &[8, 23, 30]),
-    (5, &[6, 14, 21, 29]),
-];
+/// Validate a 1-based event index and map it through the verified
+/// integer event-seed dispatcher in `jyotish_core::exact_dasha`
+/// (kind 0 = tithi, 1 = karana, 2 = yoga). Out-of-range indexes keep
+/// the historical `None` behavior of the Python dict lookups.
+fn checked_event_seed_lord(kind: u64, index: i64, max_index: i64) -> Option<u8> {
+    if (1..=max_index).contains(&index) {
+        Some(jyotish_core::exact_dasha::event_seed_lord(kind, index as u64) as u8)
+    } else {
+        None
+    }
+}
 
 fn lord_for_tithi(tithi1: i64) -> Option<u8> {
-    TITHI_SEGMENTS
-        .iter()
-        .find(|(_, list)| list.contains(&(tithi1 as usize)))
-        .map(|&(lord, _)| lord)
+    checked_event_seed_lord(0, tithi1, 30)
+}
+
+fn lord_for_karana(karana1: i64) -> Option<u8> {
+    checked_event_seed_lord(1, karana1, 60)
+}
+
+fn lord_for_yoga(yoga1: i64) -> Option<u8> {
+    checked_event_seed_lord(2, yoga1, 27)
 }
 
 /// Tithi Yogini (`graha/tithi_yogini.py`): yogini cycle/years
@@ -1267,24 +1270,10 @@ pub(crate) fn karana_chathuraaseethi_sama_rows_impl<E: Ephemeris>(
         (5, 12.0),
         (6, 12.0),
     ]);
-    // const.karana_lords[0..=6] lists (karana numbers 1..60).
-    const KARANA_LISTS: [&[usize]; 7] = [
-        &[2, 9, 16, 23, 30, 37, 44, 51, 58],
-        &[3, 10, 17, 24, 31, 38, 45, 52, 59],
-        &[4, 11, 18, 25, 32, 39, 46, 53, 60],
-        &[5, 12, 19, 26, 33, 40, 47, 54, 1],
-        &[6, 13, 20, 27, 34, 41, 48, 55],
-        &[7, 14, 21, 28, 35, 42, 49, 56],
-        &[8, 15, 22, 29, 36, 43, 50, 57],
-    ];
     let (karana_no, frac) = ctx.karana_clock()?;
-    let lord = KARANA_LISTS
-        .iter()
-        .position(|list| list.contains(&(karana_no as usize)))
-        .map(|i| i as u8)
-        .ok_or_else(|| {
-            format!("karana_chathuraaseethi: no adhipathi found for karana_index={karana_no}")
-        })?;
+    let lord = lord_for_karana(karana_no).ok_or_else(|| {
+        format!("karana_chathuraaseethi: no adhipathi found for karana_index={karana_no}")
+    })?;
     Ok((None, emit_clone(ctx, &cycle, &years, 1, 1, lord, frac)?))
 }
 
@@ -1543,28 +1532,14 @@ pub(crate) fn yoga_vimsottari_rows_impl<E: Ephemeris>(
     ctx: &Ctx<E>,
 ) -> Result<(Option<String>, Vec<DashaRow>), String> {
     ctx.check_depth()?;
-    // yoga_index (1-based) -> lord, from the module dict order.
-    const YOGA_MAP: [(u8, &[usize]); 9] = [
-        (8, &[3, 12, 21]),
-        (5, &[4, 13, 22]),
-        (0, &[5, 14, 23]),
-        (1, &[6, 15, 24]),
-        (2, &[7, 16, 25]),
-        (7, &[8, 17, 26]),
-        (4, &[9, 18, 27]),
-        (6, &[1, 10, 19]),
-        (3, &[2, 11, 20]),
-    ];
     let (yog, frac) = ctx.yoga_clock()?;
-    let seed_lord = YOGA_MAP
-        .iter()
-        .find(|(_, list)| list.contains(&(yog as usize)))
-        .map(|&(lord, _)| lord)
-        .ok_or_else(|| format!("yoga_vimsottari: no adhipathi for yoga {yog}"))?;
-    let years = super::VIMSOTTARI_YEARS_BY_PLANET_ID;
+    let seed_lord =
+        lord_for_yoga(yog).ok_or_else(|| format!("yoga_vimsottari: no adhipathi for yoga {yog}"))?;
+    let years = super::vimshottari_years_by_planet_id();
+    let adhipati = super::vimshottari_adhipati_ids();
     let rows = emit_proportional(
         ctx,
-        &super::VIMSOTTARI_ADHIPATI_IDS,
+        &adhipati,
         &years,
         120.0,
         0,
@@ -3867,6 +3842,44 @@ mod tests {
         let chart = chart_from_signs([11, 0, 9, 2, 3, 5, 6, 7, 8, 4]);
         assert_eq!(chart.stronger_planet(0, 4), 0, "Sun via Rule-4");
         assert_eq!(chart.stronger_planet(4, 0), 4, "Jupiter via live Rule-3");
+    }
+
+    #[test]
+    fn event_seed_lord_tables_match_exact_core() {
+        for t in 1..=30i64 {
+            assert_eq!(
+                lord_for_tithi(t),
+                Some(jyotish_core::exact_dasha::tithi_seed_lord(t as u64) as u8),
+                "tithi {t}"
+            );
+            assert_eq!(
+                lord_for_tithi(t),
+                Some(jyotish_core::exact_dasha::event_seed_lord(0, t as u64) as u8)
+            );
+        }
+        for k in 1..=60i64 {
+            assert_eq!(
+                lord_for_karana(k),
+                Some(jyotish_core::exact_dasha::karana_seed_lord(k as u64) as u8),
+                "karana {k}"
+            );
+        }
+        for y in 1..=27i64 {
+            assert_eq!(
+                lord_for_yoga(y),
+                Some(jyotish_core::exact_dasha::yoga_seed_lord(y as u64) as u8),
+                "yoga {y}"
+            );
+        }
+        for invalid in [-1i64, 0, 31, 100] {
+            assert_eq!(lord_for_tithi(invalid), None, "tithi {invalid}");
+        }
+        for invalid in [-1i64, 0, 61, 100] {
+            assert_eq!(lord_for_karana(invalid), None, "karana {invalid}");
+        }
+        for invalid in [-1i64, 0, 28, 100] {
+            assert_eq!(lord_for_yoga(invalid), None, "yoga {invalid}");
+        }
     }
 
     #[test]

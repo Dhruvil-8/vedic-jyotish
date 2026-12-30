@@ -624,7 +624,14 @@ fn planet_true_longitude_inner(
 
 /// JDN (integer Julian day number, JD at noon) of a Gregorian date
 /// (Fliegel–Van Flandern).
+///
+/// Valid dates in 1..=9999 route through the verified integer civil day
+/// number re-exported by `jyotish_panchanga`.
 fn jdn_from_civil(year: i64, month: u32, day: u32) -> i64 {
+    if (1..=9999).contains(&year) && (1..=12).contains(&month) && (1..=31).contains(&day) {
+        return jyotish_panchanga::civil_day_number(year as u64, month as u64, day as u64) as i64
+            + 1_721_120;
+    }
     let a = (14 - month as i64).div_euclid(12);
     let y = year + 4800 - a;
     let m = month as i64 + 12 * a - 3;
@@ -1390,5 +1397,17 @@ mod tests {
         assert_eq!(gregorian_ymd_from_jd_local(2447892.5), (1990, 1, 1));
         assert_eq!(gregorian_ymd_from_jd_local(2451545.0), (2000, 1, 1));
         assert_close(ahargana_khanda_khaadyaka(JD1), 483862.0236111111, 1e-9);
+        let cases: &[(i64, u32, u32)] = &[
+            (1800, 1, 1),
+            (1900, 3, 1),
+            (1990, 1, 1),
+            (2000, 2, 29),
+            (2100, 3, 1),
+            (2399, 12, 31),
+        ];
+        for &(y, m, d) in cases {
+            let exact = jyotish_panchanga::civil_day_number(y as u64, m as u64, d as u64);
+            assert_eq!(jdn_from_civil(y, m, d), exact as i64 + 1_721_120);
+        }
     }
 }

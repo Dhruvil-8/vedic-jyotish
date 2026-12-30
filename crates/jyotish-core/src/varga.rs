@@ -229,3 +229,38 @@ pub fn varga_sign(lon: f64, factor: u32) -> (usize, f64) {
     let deg = lon_norm.rem_euclid(30.0);
     varga_in_sign(sign_idx, deg, factor)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn f64_varga_signs_match_exact_integer_rules_on_interior_milli_points() {
+        let factors = [
+            2u32, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16, 20, 24, 27, 30, 40, 45, 60, 81, 108, 144,
+            150,
+        ];
+        let deg_milli = [1u64, 1000, 5001, 14999, 22828, 29999];
+        for &factor in &factors {
+            for sign in 0..12usize {
+                for &milli in &deg_milli {
+                    // The f64 oracle path intentionally keeps its own
+                    // floating-point boundary convention (e.g. D9 at
+                    // exactly 10.0 deg gives segment 2, while the
+                    // integer floor formula gives segment 3). Compare
+                    // only interior points where both semantics agree.
+                    if (milli * factor as u64) % 30_000 == 0 {
+                        continue;
+                    }
+                    let (got, _) = varga_in_sign(sign, milli as f64 / 1000.0, factor);
+                    let exact =
+                        crate::exact::varga_sign_in_sign_milli(sign as u64, milli, factor as u64);
+                    assert_eq!(
+                        got as u64, exact,
+                        "factor D{factor} sign={sign} deg_milli={milli}"
+                    );
+                }
+            }
+        }
+    }
+}

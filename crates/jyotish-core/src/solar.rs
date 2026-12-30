@@ -22,7 +22,15 @@ pub const MOON_ID: u8 = 1;
 // ---------------------------------------------------------------------------
 
 /// Days from civil 1970-01-01 (Hinnant's `days_from_civil`).
+///
+/// Valid proleptic-Gregorian dates with years `1..=9999` route through
+/// [`crate::exact::civil_day_number`] (the verified integer definition, which
+/// has no epoch offset); the signed fallback preserves the historical formula
+/// for out-of-range or non-positive years.
 fn days_from_civil(y_in: i64, m: i64, d: i64) -> i64 {
+    if (1..=9999).contains(&y_in) && (1..=12).contains(&m) && (1..=31).contains(&d) {
+        return crate::exact::civil_day_number(y_in as u64, m as u64, d as u64) as i64 - 719_468;
+    }
     let y = if m <= 2 { y_in - 1 } else { y_in };
     let era = y.div_euclid(400);
     let yoe = y - era * 400; // [0, 399]
@@ -405,6 +413,28 @@ mod tests {
             (forward - expected).abs() < 1e-8,
             "expected {expected}, got {forward}"
         );
+    }
+
+    #[test]
+    fn civil_day_conversion_matches_exact_core_and_roundtrips() {
+        // Sweep every day across 1800..=2399 plus leap/century edges
+        // against the verified integer civil_day_number.
+        let start = days_from_civil(1800, 1, 1);
+        let end = days_from_civil(2399, 12, 31);
+        for days in start..=end {
+            let (y, m, d) = civil_from_days(days);
+            assert!(
+                (1..=9999).contains(&y) && (1..=12).contains(&m) && (1..=31).contains(&d),
+                "out-of-range civil date {y}-{m}-{d} for day {days}"
+            );
+            let exact = crate::exact::civil_day_number(y as u64, m as u64, d as u64) as i64
+                - 719_468;
+            assert_eq!(days, exact, "civil day number mismatch for {y}-{m}-{d}");
+            assert_eq!(days_from_civil(y, m, d), exact);
+        }
+        // Pre-epoch positive dates still use the exact branch.
+        assert_eq!(days_from_civil(1, 1, 1), -719_162);
+        assert_eq!(days_from_civil(1969, 12, 31), -1);
     }
 
     #[test]

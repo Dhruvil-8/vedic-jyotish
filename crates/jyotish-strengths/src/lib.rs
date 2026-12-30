@@ -481,7 +481,15 @@ fn local_jd_of_ut(jd_ut: f64, tz_hours: f64) -> f64 {
 }
 
 /// Days-from-civil (Howard Hinnant's algorithm); day 0 = 1970-01-01.
+///
+/// Valid proleptic-Gregorian dates in 1..=9999 route through
+/// `jyotish_core::exact::civil_day_number`; out-of-range inputs keep
+/// the signed fallback.
 fn days_from_civil(y_in: i64, m: u32, d: u32) -> i64 {
+    if (1..=9999).contains(&y_in) && (1..=12).contains(&m) && (1..=31).contains(&d) {
+        return jyotish_core::exact::civil_day_number(y_in as u64, m as u64, d as u64) as i64
+            - 719_468;
+    }
     let mut y = y_in;
     if m <= 2 {
         y -= 1;
@@ -3061,6 +3069,17 @@ mod tests {
         assert_eq!(civil_from_days(days_from_civil(1990, 1, 1)), (1990, 1, 1));
         assert_eq!(civil_from_days(days_from_civil(2000, 2, 29)), (2000, 2, 29));
         assert_eq!(civil_from_days(days_from_civil(1900, 3, 1)), (1900, 3, 1));
+        // Valid proleptic-Gregorian dates use exact::civil_day_number.
+        let start = days_from_civil(1800, 1, 1);
+        let end = days_from_civil(2399, 12, 31);
+        for days in start..=end {
+            let (ey, em, ed) = civil_from_days(days);
+            let exact = jyotish_core::exact::civil_day_number(ey as u64, em as u64, ed as u64)
+                as i64
+                - 719_468;
+            assert_eq!(days, exact, "civil day mismatch at {ey}-{em}-{ed}");
+            assert_eq!(days_from_civil(ey, em, ed), exact);
+        }
     }
 
     #[test]

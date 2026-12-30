@@ -430,8 +430,33 @@ pub const VIMSOTTARI_ADHIPATI_IDS: [u8; 9] = [8, 5, 0, 1, 2, 7, 4, 6, 3];
 pub const VIMSOTTARI_YEARS_BY_PLANET_ID: [f64; 9] =
     [6.0, 10.0, 7.0, 17.0, 16.0, 20.0, 19.0, 18.0, 7.0];
 
-/// Index of each planet id within [`VIMSOTTARI_ADHIPATI_IDS`].
-const ADHIPATI_INDEX_BY_PLANET_ID: [usize; 9] = [2, 3, 4, 8, 6, 1, 7, 5, 0];
+/// Index of a planet id within the Vimshottari adhipati order, derived
+/// from the verified integer mapping in [`jyotish_core::exact_dasha`].
+fn adhipati_pos_of_planet_id(planet_id: u8) -> usize {
+    (0..9)
+        .find(|&pos| jyotish_core::exact_dasha::lord_id_of_pos(pos as u64) as u8 == planet_id)
+        .unwrap_or_else(|| panic!("planet id {planet_id} is not a Vimshottari lord"))
+}
+
+/// Vimshottari adhipati ids from the verified integer core.
+pub(crate) fn vimshottari_adhipati_ids() -> [u8; 9] {
+    let mut ids = [0u8; 9];
+    for (pos, slot) in ids.iter_mut().enumerate() {
+        *slot = jyotish_core::exact_dasha::lord_id_of_pos(pos as u64) as u8;
+    }
+    ids
+}
+
+/// Vimshottari years (whole years as `f64`) by planet id, derived from
+/// the verified milliyears table in [`jyotish_core::exact_dasha`].
+pub(crate) fn vimshottari_years_by_planet_id() -> [f64; 9] {
+    let mut years = [0.0f64; 9];
+    for pos in 0..9u64 {
+        let id = jyotish_core::exact_dasha::lord_id_of_pos(pos) as usize;
+        years[id] = jyotish_core::exact_dasha::md_years_milli(pos) as f64 / 1000.0;
+    }
+    years
+}
 
 /// One flat dasha row at the requested depth, mirroring a Python
 /// `[lords_tuple, (Y, M, D, fractional_hour), duration_years]` row with
@@ -521,7 +546,15 @@ pub struct DashaNode {
 // `jyotish_core::solar`).
 
 /// Days from civil 1970-01-01 (Hinnant's `days_from_civil`).
+///
+/// Valid proleptic-Gregorian dates in 1..=9999 route through
+/// [`jyotish_core::exact::civil_day_number`]; the fallback preserves the
+/// signed formula for out-of-range inputs.
 fn days_from_civil(y_in: i64, m: i64, d: i64) -> i64 {
+    if (1..=9999).contains(&y_in) && (1..=12).contains(&m) && (1..=31).contains(&d) {
+        return jyotish_core::exact::civil_day_number(y_in as u64, m as u64, d as u64) as i64
+            - 719_468;
+    }
     let y = if m <= 2 { y_in - 1 } else { y_in };
     let era = y.div_euclid(400);
     let yoe = y - era * 400; // [0, 399]
@@ -536,10 +569,34 @@ fn days_from_civil(y_in: i64, m: i64, d: i64) -> i64 {
 /// and by `sidereal_year / 12`, days rounded (Python `round`, half to
 /// even via `f64::round_ties_even` to match banker's rounding on the
 /// exact `.5` cases the oracle could hit).
+///
+/// Valid ordered proleptic-Gregorian dates in 1..=9999 use the verified
+/// rational implementation [`jyotish_core::exact::balance_ymd_exact`].
+/// Reverse-ordered or out-of-range dates keep the historical `f64`
+/// path (the exact function operates on unsigned Nat dates).
 pub(crate) fn panchanga_date_diff(
     date1: (i64, i64, i64),
     date2: (i64, i64, i64),
 ) -> (i64, i64, i64) {
+    let valid = |d: (i64, i64, i64)| -> Option<(u64, u64, u64)> {
+        if (1..=9999).contains(&d.0)
+            && (1..=12).contains(&d.1)
+            && (1..=31).contains(&d.2)
+        {
+            Some((d.0 as u64, d.1 as u64, d.2 as u64))
+        } else {
+            None
+        }
+    };
+    if let (Some(d1), Some(d2)) = (valid(date1), valid(date2)) {
+        if jyotish_core::exact::civil_day_number(d2.0, d2.1, d2.2)
+            >= jyotish_core::exact::civil_day_number(d1.0, d1.1, d1.2)
+        {
+            let (y, m, d) =
+                jyotish_core::exact::balance_ymd_exact(d1.0, d1.1, d1.2, d2.0, d2.1, d2.2);
+            return (y as i64, m as i64, d as i64);
+        }
+    }
     let days1 = days_from_civil(date1.0, date1.1, date1.2);
     let days2 = days_from_civil(date2.0, date2.1, date2.2);
     let mut rem = (days2 - days1) as f64;
@@ -792,15 +849,16 @@ pub(crate) fn dasa_start_jd_ut_with_mode<E: Ephemeris>(
 /// `get_dhasa_bhukthi`: tribhagi uses `round(years / 3, 6)` per lord and
 /// `H = 40`; otherwise the plain dict and `H = 120`.
 fn working_years(tribhagi: bool) -> ([f64; 9], f64) {
+    let base = vimshottari_years_by_planet_id();
     if tribhagi {
         let mut w = [0.0_f64; 9];
-        for (i, &y) in VIMSOTTARI_YEARS_BY_PLANET_ID.iter().enumerate() {
+        for (i, &y) in base.iter().enumerate() {
             // Python: round(v * (1.0/3.0), 6)
             w[i] = (y * (1.0 / 3.0) * 1.0e6).round() / 1.0e6;
         }
         (w, TRIBHAGI_HUMAN_LIFE_SPAN_YEARS)
     } else {
-        (VIMSOTTARI_YEARS_BY_PLANET_ID, HUMAN_LIFE_SPAN_YEARS)
+        (base, HUMAN_LIFE_SPAN_YEARS)
     }
 }
 
@@ -808,16 +866,26 @@ fn working_years(tribhagi: bool) -> ([f64; 9], f64) {
 /// `vimsottari_adhipati(nak, seed_star=3)`:
 /// `adhipati_list[(nak - 3 + 3) % 9]`.
 pub fn vimshottari_lord_id_for_nakshatra(nak_idx_0based: usize) -> u8 {
-    vimshottari_lord_id_for_nakshatra_seed(nak_idx_0based, DEFAULT_SEED_STAR)
+    if nak_idx_0based <= i64::MAX as usize {
+        jyotish_core::exact_dasha::lord_id_of_nak(nak_idx_0based as u64) as u8
+    } else {
+        // Preserve the historical signed rem_euclid for out-of-domain
+        // indexes above i64::MAX.
+        let idx = (nak_idx_0based as i64).rem_euclid(9) as u64;
+        jyotish_core::exact_dasha::lord_id_of_pos(idx) as u8
+    }
 }
 
 /// Seed lord for a 0-based nakshatra index and 1-based `seed_star`
 /// (PyJHora `vimsottari_adhipati(nak, seed_star)`).
 pub fn vimshottari_lord_id_for_nakshatra_seed(nak_idx_0based: usize, seed_star: usize) -> u8 {
+    if seed_star == DEFAULT_SEED_STAR {
+        return vimshottari_lord_id_for_nakshatra(nak_idx_0based);
+    }
     let nak = nak_idx_0based as i64;
     let seed = seed_star as i64;
-    let idx = (nak - seed + 3).rem_euclid(9) as usize;
-    VIMSOTTARI_ADHIPATI_IDS[idx]
+    let idx = (nak - seed + 3).rem_euclid(9) as u64;
+    jyotish_core::exact_dasha::lord_id_of_pos(idx) as u8
 }
 
 // ---------------------------------------------------------------------------
@@ -858,22 +926,16 @@ fn bhukti_starts_ut<E: Ephemeris>(
     mode: DashaYearMode,
     antardhasa_option: u8,
 ) -> Result<Vec<(u8, f64)>, String> {
-    let base_idx = ADHIPATI_INDEX_BY_PLANET_ID[md_lord_id as usize] as i64;
-    let start_shift: i64 = match antardhasa_option {
-        3 | 4 => 1,
-        5 | 6 => -1,
-        _ => 0,
-    };
-    let dir: i64 = if matches!(antardhasa_option, 1 | 3 | 5) {
-        1
-    } else {
-        -1
-    };
+    let base_idx = adhipati_pos_of_planet_id(md_lord_id) as u64;
     let mut starts = Vec::with_capacity(9);
     let mut cursor = md_start_jd_ut;
     for i in 0..9_usize {
-        let idx = (base_idx + start_shift + dir * i as i64).rem_euclid(9) as usize;
-        let child_id = VIMSOTTARI_ADHIPATI_IDS[idx];
+        let pos = jyotish_core::exact_dasha::antardhasa_pos(
+            antardhasa_option as u64,
+            base_idx,
+            i as u64,
+        );
+        let child_id = jyotish_core::exact_dasha::lord_id_of_pos(pos) as u8;
         starts.push((child_id, cursor));
         if i < 8 {
             let factor = working[child_id as usize] * working[md_lord_id as usize] / span_years;
@@ -897,11 +959,12 @@ fn antara_starts_ut<E: Ephemeris>(
     span_years: f64,
     mode: DashaYearMode,
 ) -> Result<Vec<(u8, f64)>, String> {
-    let start_idx = ADHIPATI_INDEX_BY_PLANET_ID[bhukti_lord_id as usize];
+    let start_idx = adhipati_pos_of_planet_id(bhukti_lord_id) as u64;
     let mut starts = Vec::with_capacity(9);
     let mut cursor = bhukti_start_jd_ut;
     for i in 0..9_usize {
-        let child_id = VIMSOTTARI_ADHIPATI_IDS[(start_idx + i) % 9];
+        let pos = jyotish_core::exact_dasha::antardhasa_pos(1, start_idx, i as u64);
+        let child_id = jyotish_core::exact_dasha::lord_id_of_pos(pos) as u8;
         starts.push((child_id, cursor));
         if i < 8 {
             let factor = working[child_id as usize]
@@ -976,21 +1039,15 @@ fn emit_recursive_nominal<E: Ephemeris>(
         return Ok(());
     }
     let parent_id = *prefix_ids.last().expect("prefix non-empty");
-    let base_idx = ADHIPATI_INDEX_BY_PLANET_ID[parent_id as usize] as i64;
-    let start_shift: i64 = match antardhasa_option {
-        3 | 4 => 1,
-        5 | 6 => -1,
-        _ => 0,
-    };
-    let dir: i64 = if matches!(antardhasa_option, 1 | 3 | 5) {
-        1
-    } else {
-        -1
-    };
+    let base_idx = adhipati_pos_of_planet_id(parent_id) as u64;
     let mut cursor = start_jd_ut;
-    for i in 0..9_i64 {
-        let idx = (base_idx + start_shift + dir * i).rem_euclid(9) as usize;
-        let child_id = VIMSOTTARI_ADHIPATI_IDS[idx];
+    for i in 0..9_u64 {
+        let pos = jyotish_core::exact_dasha::antardhasa_pos(
+            antardhasa_option as u64,
+            base_idx,
+            i,
+        );
+        let child_id = jyotish_core::exact_dasha::lord_id_of_pos(pos) as u8;
         let child_years = parent_years * (working[child_id as usize] / span_years);
         prefix_ids.push(child_id);
         emit_recursive_nominal(
@@ -1139,11 +1196,12 @@ pub fn vimshottari_rows_with_options<E: Ephemeris>(
     // `vimsottari_mahadasa`: 9 successive starts, each step a period end
     // (`drik._get_dhasa_end_jd`, `vimsottari.py:107-114`).
     // md_end: next MD start, last MD's computed end (`vimsottari.py:316-323`).
-    let seed_adhipati_idx = ADHIPATI_INDEX_BY_PLANET_ID[seed_lord_id as usize];
+    let seed_adhipati_idx = adhipati_pos_of_planet_id(seed_lord_id) as u64;
     let mut md_items: Vec<(u8, f64, f64, f64)> = Vec::with_capacity(9); // (lord id, start UT, end UT, working years)
     let mut cursor = seed_start_jd_ut;
     for i in 0..9_usize {
-        let lord_id = VIMSOTTARI_ADHIPATI_IDS[(seed_adhipati_idx + i) % 9];
+        let pos = (seed_adhipati_idx + i as u64) % 9;
+        let lord_id = jyotish_core::exact_dasha::lord_id_of_pos(pos) as u8;
         let years = working[lord_id as usize];
         let next = dasa_end_jd_ut_with_mode(eph, cursor, years, year_mode)?;
         md_items.push((lord_id, cursor, next, years));
@@ -1698,12 +1756,14 @@ mod tests {
             assert_eq!(balance.lord, lord_expected, "seed lord for moon {moon_lon}");
             assert_eq!(rows[0].lords[0], lord_expected);
             // Adhipati order wraps consistently from the seed lord.
-            let seed_idx = ADHIPATI_INDEX_BY_PLANET_ID[PLANET_NAMES
+            let seed_id = PLANET_NAMES
                 .iter()
                 .position(|&n| n == lord_expected)
-                .unwrap()];
+                .unwrap() as u8;
+            let seed_idx = adhipati_pos_of_planet_id(seed_id) as u64;
+            let adhipati = vimshottari_adhipati_ids();
             for (i, row) in rows.iter().enumerate() {
-                let expect_id = VIMSOTTARI_ADHIPATI_IDS[(seed_idx + i) % 9];
+                let expect_id = adhipati[(seed_idx as usize + i) % 9];
                 assert_eq!(row.lords[0], PLANET_NAMES[expect_id as usize]);
             }
         }
@@ -2477,6 +2537,109 @@ for tag, rows in (("VIM", vrows), ("ASHT", arows)):
                 })
             })
         }));
+    }
+
+    #[test]
+    fn exact_seed_tables_and_constants_match_authoritative_maps() {
+        let adhipati = vimshottari_adhipati_ids();
+        assert_eq!(adhipati, VIMSOTTARI_ADHIPATI_IDS);
+        let years = vimshottari_years_by_planet_id();
+        assert_eq!(years, VIMSOTTARI_YEARS_BY_PLANET_ID);
+        for pos in 0..9u64 {
+            let id = jyotish_core::exact_dasha::lord_id_of_pos(pos);
+            assert_eq!(adhipati[pos as usize], id as u8);
+            assert_eq!(
+                years[id as usize],
+                jyotish_core::exact_dasha::md_years_milli(pos) as f64 / 1000.0
+            );
+            assert_eq!(adhipati_pos_of_planet_id(id as u8) as u64, pos);
+        }
+        for nak in 0..27usize {
+            let expected = jyotish_core::exact_dasha::lord_id_of_nak(nak as u64) as u8;
+            assert_eq!(vimshottari_lord_id_for_nakshatra(nak), expected);
+            assert_eq!(
+                vimshottari_lord_id_for_nakshatra_seed(nak, DEFAULT_SEED_STAR),
+                expected
+            );
+            assert_eq!(
+                expected,
+                VIMSOTTARI_ADHIPATI_IDS
+                    [jyotish_core::exact_dasha::lord_pos_of_nak(nak as u64) as usize]
+            );
+        }
+        for seed_star in 1..=27usize {
+            for nak in 0..27usize {
+                let idx = (nak as i64 - seed_star as i64 + 3).rem_euclid(9) as u64;
+                let expected = jyotish_core::exact_dasha::lord_id_of_pos(idx) as u8;
+                assert_eq!(
+                    vimshottari_lord_id_for_nakshatra_seed(nak, seed_star),
+                    expected,
+                    "nak={nak} seed_star={seed_star}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn antardhasa_option_orderings_match_exact_positions() {
+        let eph = StubEphemeris::new(MOON_LON);
+        for opt in 1..=6u8 {
+            let (balance, rows) = vimshottari_rows_with_options(
+                &eph,
+                JD_UT,
+                TZ,
+                None,
+                2,
+                false,
+                DashaYearMode::Sidereal,
+                DEFAULT_SEED_STAR,
+                opt,
+            )
+            .unwrap();
+            let seed_id = vimshottari_lord_id_for_nakshatra(balance.nakshatra_idx_0based);
+            let seed_pos = adhipati_pos_of_planet_id(seed_id) as u64;
+            assert_eq!(rows.len(), 81);
+            for i in 0..9u64 {
+                let pos = jyotish_core::exact_dasha::antardhasa_pos(opt as u64, seed_pos, i);
+                let expected_id = jyotish_core::exact_dasha::lord_id_of_pos(pos) as usize;
+                assert_eq!(
+                    rows[i as usize].lords[1], PLANET_NAMES[expected_id],
+                    "opt={opt} child {i}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn balance_ymd_matches_exact_dates_and_historical_reference() {
+        fn reference(days: i64) -> (i64, i64, i64) {
+            let mut rem = days as f64;
+            let years = rem.div_euclid(SIDEREAL_YEAR_DAYS) as i64;
+            rem -= years as f64 * SIDEREAL_YEAR_DAYS;
+            let months = rem.div_euclid(SIDEREAL_YEAR_DAYS / 12.0) as i64;
+            rem -= months as f64 * (SIDEREAL_YEAR_DAYS / 12.0);
+            (years, months, rem.round_ties_even() as i64)
+        }
+        // Sample the first 100k days (~274 years) after 1990-01-01,
+        // including leap/century boundaries.
+        for offset in (0..=100_000i64).step_by(7) {
+            let (y, m, d, _) = jd_local_to_tuple(2_447_892.5 + offset as f64);
+            let got = panchanga_date_diff((1990, 1, 1), (y, m, d));
+            let exact = jyotish_core::exact::balance_ymd_exact(
+                1990, 1, 1, y as u64, m as u64, d as u64,
+            );
+            assert_eq!(
+                got,
+                (exact.0 as i64, exact.1 as i64, exact.2 as i64),
+                "offset={offset} date={y}-{m}-{d}"
+            );
+            assert_eq!(got, reference(offset), "offset={offset} reference");
+        }
+        // Reverse-ordered dates keep the historical signed f64 path.
+        assert_eq!(
+            panchanga_date_diff((1990, 1, 2), (1990, 1, 1)),
+            reference(-1)
+        );
     }
 
     #[test]

@@ -169,7 +169,8 @@ fn sphuta_point(longitude_deg: f64) -> SphutaPoint {
     let lon = longitude_deg.rem_euclid(360.0);
     let (sign_idx, degree_in_sign) = sign_of_longitude(lon);
     let (nakshatra_index, pada) = nakshatra_pada(lon);
-    let lord_planet = NAKSHATRA_LORDS[nakshatra_index];
+    let lord_planet =
+        jyotish_core::exact_dasha::lord_id_of_nak(nakshatra_index as u64) as u8;
     SphutaPoint {
         longitude_deg: lon,
         sign_idx,
@@ -366,6 +367,18 @@ mod tests {
         assert!((point.degree_in_sign - degree_in_sign).abs() < 1e-4);
         assert_eq!(point.nakshatra_index, nakshatra_index);
         assert_eq!(point.lord_planet, lord_planet);
+    }
+
+    #[test]
+    fn nakshatra_lord_table_and_sphuta_match_exact_core() {
+        for nak in 0..27usize {
+            let exact = jyotish_core::exact_dasha::lord_id_of_nak(nak as u64) as u8;
+            assert_eq!(NAKSHATRA_LORDS[nak], exact, "nak {nak}");
+            let lon = (nak as f64 + 0.5) * (360.0 / 27.0);
+            let point = sphuta_point(lon);
+            assert_eq!(point.nakshatra_index, nak);
+            assert_eq!(point.lord_planet, exact, "sphuta nak {nak}");
+        }
     }
 
     #[test]

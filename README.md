@@ -143,7 +143,7 @@ One workspace, 24 crates, one lockfile.
 
 - `cargo test --workspace`: 433 passed, 26 ignored (the ignored tests need
   Swiss Ephemeris data files).
-- Lean: 251 public theorems and 194 definitions (plus 8 private helper lemmas), build green, no `sorry`; verified single-file CLI (`lake exe leanSpecCli`) with 730 differential checks passing.
+- Lean: 524 public theorems and 338 definitions (plus 8 private helper lemmas), build green, no `sorry`; verified single-file CLI (`lake exe leanSpecCli`) with 730 differential checks passing.
 - Endpoint parity matrix against the hosted PyJHora service: 0 failures.
   Remaining differences are listed in [docs/API.md](docs/API.md).
 - Accuracy details and tolerances are in the API and Lean documents.
@@ -178,6 +178,32 @@ throughput. Scale with separate processes/containers, not threads.
 A 200-request sequential run plus 40 concurrent requests completed with zero
 failures. Machine load moves these numbers by tens of percent; the ratios are
 the reliable part.
+
+### Rust revalidation (2026-12-30)
+
+Rerun after the exact-integer production wiring using
+`scripts/bench_api.py` on the same Ryzen 5 2500U (release build, bundled
+`ephe/`, one keep-alive HTTP connection, 200 unique `chart/full` requests):
+
+| Measure | Revalidated Rust | Old Rust baseline |
+|---|---:|---:|
+| Startup to `/readyz` 200 | 0.01 s median (0.01-0.22) | 0.02-0.6 s |
+| `chart/full`, first request | 188 ms | 130-230 ms |
+| `chart/full`, unique charts | 66 ms median (63-140) | 130-180 ms |
+| `chart/full`, cached repeat | 0.58 ms median (0.49-0.82) | 3.5-5.2 ms |
+| `panchanga` | 2.57 ms median (2.15-3.20) | 52-136 ms |
+| `dasha` level 1 | 3.40 ms median (3.08-3.92) | 9.7-10 ms |
+| `strength` | 3.45 ms median (3.25-41.85) | 55-56 ms |
+| RSS at startup | 7.21 MB | 5.8-6.7 MB |
+| RSS after 200 unique charts | 28.32 MB | 28-31 MB |
+| 200 sequential / 40 concurrent | 14.41 s, 13.88 charts/s, 0 failures / 40/40 OK in 82 ms | zero failures |
+
+The harness measures client-perceived round-trip latency over one persistent
+connection, so short/cached endpoint times are lower than the earlier
+one-shot measurements; treat that as a client-overhead methodology
+difference, not purely a compute speedup. `chart/full` first request and RSS
+after 200 unique charts stay within the old range, RSS at startup is about
+0.5 MB higher, and no Rust metric regressed materially.
 
 Two implementation details drive most of the gap:
 

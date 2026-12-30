@@ -2081,13 +2081,16 @@ mod tests {
         let mut cache = ChartCache {
             entries: HashMap::new(),
             order: VecDeque::new(),
-            ttl: Duration::from_millis(20),
+            ttl: Duration::from_secs(60),
             max: 2,
         };
         let v = axum::body::Bytes::from_static(b"{\"x\":1}");
         cache.put("a".into(), v);
         assert_eq!(cache.get("a").as_deref(), Some(&b"{\"x\":1}"[..]));
-        std::thread::sleep(Duration::from_millis(30));
+        // Force expiry deterministically instead of sleeping 30 ms: under
+        // loaded CI runners a scheduler delay can exceed a short wall-clock
+        // TTL between put and get, making this assertion flaky.
+        cache.ttl = Duration::ZERO;
         assert_eq!(cache.get("a"), None, "entry must expire after TTL");
     }
 

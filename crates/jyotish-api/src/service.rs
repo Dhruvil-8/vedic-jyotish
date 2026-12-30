@@ -2982,11 +2982,6 @@ pub fn muhurta_at<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value,
     Ok(out)
 }
 
-/// Nakshatra lords in the standard Ashwini..Revati cycle.
-const NAKSHATRA_LORDS: [&str; 9] = [
-    "Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury",
-];
-
 /// `POST /api/v1/chart/muhurtha/evaluate` (and the `muhurta/evaluate`
 /// engine endpoint): electional verdict with score, quality,
 /// Tarabala/Chandrabala, Disha Shoola and recommendation.
@@ -3028,7 +3023,8 @@ pub fn muhurtha_evaluate<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result
 
     let weekday = WEEKDAY_NAMES[(b.vaara as usize) % 7].to_string();
     let nakshatra_idx = b.nakshatra_index.saturating_sub(1) % 27;
-    let nakshatra_lord = NAKSHATRA_LORDS[nakshatra_idx % 9].to_string();
+    let nakshatra_lord_id = jyotish_core::exact_dasha::lord_id_of_nak(nakshatra_idx as u64) as usize;
+    let nakshatra_lord = PLANET_NAMES[nakshatra_lord_id].to_string();
     // PyJHora `drik.brahma_muhurtha`: two night-muhurtas before sunrise,
     // with night_muhurta = (next_sunrise - sunset) / 15.
     let next_sunrise = jyotish_panchanga::sunrise_jd_ut_with_mode(

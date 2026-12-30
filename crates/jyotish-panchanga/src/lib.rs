@@ -303,6 +303,11 @@
 
 use jyotish_ephem::Ephemeris;
 
+/// Proleptic-Gregorian civil day number re-exported from the verified
+/// integer core (`jyotish_core::exact::civil_day_number`) for downstream
+/// calendar helpers that already depend on this crate.
+pub use jyotish_core::exact::civil_day_number;
+
 /// Planet ID for the Sun in [`Ephemeris::planet_longitude`].
 pub const SUN_ID: u8 = 0;
 /// Planet ID for the Moon in [`Ephemeris::planet_longitude`].

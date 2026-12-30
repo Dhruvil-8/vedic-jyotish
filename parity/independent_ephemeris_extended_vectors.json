@@ -1,0 +1,1000 @@
+{
+  "metadata": {
+    "description": "Independent reference samples for parity/check_independent_ephemeris_extended.py. Raw values are from NASA/JPL Horizons; no PyJHora/Swiss-derived numbers are stored here.",
+    "reference_service": "NASA/JPL Horizons On-Line Ephemeris System API (https://ssd.jpl.nasa.gov/api/horizons.api)",
+    "horizons_api_version": "1.2",
+    "horizons_ephemeris": "DE441 (JPL Horizons production DE44x ephemeris; successor to DE440 for these bodies)",
+    "retrieved_utc": "2026-12-30T03:01:37Z",
+    "center": "500@399 (Earth geocenter)",
+    "planet_bodies": {
+      "Mercury": "199",
+      "Venus": "299",
+      "Mars": "499",
+      "Jupiter": "599",
+      "Saturn": "699"
+    },
+    "planet_epochs_utc": [
+      "1800-01-01T00:00:00",
+      "1850-06-15T12:00:00",
+      "1900-01-01T00:00:00",
+      "1950-07-04T06:00:00",
+      "2000-01-01T12:00:00",
+      "2024-01-01T00:00:00",
+      "2050-03-20T18:00:00",
+      "2100-08-15T03:00:00",
+      "2200-01-01T00:00:00"
+    ],
+    "planet_epoch_note": "Horizons has no Saturn ephemeris after A.D. 2250-Jan-05 TDB; the planet grid therefore stops at 2200-01-01 (nine epochs).",
+    "place_samples": [
+      {
+        "label": "Delhi-1990",
+        "date": "01/01/1990",
+        "time": "12:34",
+        "lat": 28.6139,
+        "lon": 77.209,
+        "timezone_offset_hours": 5.5
+      },
+      {
+        "label": "Mumbai-2000",
+        "date": "29/02/2000",
+        "time": "23:59",
+        "lat": 19.076,
+        "lon": 72.8777,
+        "timezone_offset_hours": 5.5
+      },
+      {
+        "label": "Sydney-2025",
+        "date": "15/06/2025",
+        "time": "10:00",
+        "lat": -33.8688,
+        "lon": 151.2093,
+        "timezone_offset_hours": 10.0
+      },
+      {
+        "label": "NewYork-2024",
+        "date": "05/11/2024",
+        "time": "07:30",
+        "lat": 40.7128,
+        "lon": -74.006,
+        "timezone_offset_hours": -5.0
+      },
+      {
+        "label": "London-1950",
+        "date": "04/07/1950",
+        "time": "06:00",
+        "lat": 51.5074,
+        "lon": -0.1278,
+        "timezone_offset_hours": 1.0
+      },
+      {
+        "label": "Reykjavik-2100",
+        "date": "15/08/2100",
+        "time": "03:00",
+        "lat": 64.1466,
+        "lon": -21.9426,
+        "timezone_offset_hours": 0.0
+      },
+      {
+        "label": "Chennai-2024",
+        "date": "20/03/2024",
+        "time": "06:00",
+        "lat": 13.0827,
+        "lon": 80.2707,
+        "timezone_offset_hours": 5.5
+      },
+      {
+        "label": "CapeTown-2080",
+        "date": "31/12/2080",
+        "time": "20:00",
+        "lat": -33.9249,
+        "lon": 18.4241,
+        "timezone_offset_hours": 2.0
+      }
+    ],
+    "geometric_vector_query": {
+      "EPHEM_TYPE": "'VECTORS'",
+      "CENTER": "'500@399'",
+      "TLIST_TYPE": "'JD'",
+      "TIME_TYPE": "'TDB'",
+      "REF_PLANE": "'ECLIPTIC'",
+      "REF_SYSTEM": "'ICRF'",
+      "VEC_TABLE": "'1'",
+      "VEC_CORR": "'NONE'",
+      "OUT_UNITS": "'AU-D'",
+      "OBJ_DATA": "'NO'",
+      "MAKE_EPHEM": "'YES'",
+      "CAL_FORMAT": "'JD'",
+      "note": "Geometric (no light-time/aberration/deflection) geocentric position, ecliptic of J2000.0, AU. Moon state uses VEC_TABLE='2' for position and velocity."
+    },
+    "apparent_obs_query": {
+      "EPHEM_TYPE": "'OBSERVER'",
+      "CENTER": "'500@399'",
+      "TLIST_TYPE": "'JD'",
+      "TIME_TYPE": "'TT'",
+      "QUANTITIES": "'31'",
+      "OBJ_DATA": "'NO'",
+      "MAKE_EPHEM": "'YES'",
+      "note": "ObsEcLon/ObsEcLat: observer-centered IAU76/80 ecliptic-of-date apparent longitude/latitude including light-time, gravitational deflection and stellar aberration, degrees."
+    },
+    "time_scales": {
+      "jd_tt_queried": "JD_UT + Delta-T_seconds/86400 using the same Swiss-default Delta-T model as check_independent_ephemeris.py so reference and Rust evaluate at the same TT/TDB physical epoch.",
+      "jd_tdb_queried": "Set equal to JD_TT; |TDB-TT| < 2 ms."
+    }
+  },
+  "planet_epochs": [
+    {
+      "label": "1800-01-01T00:00:00",
+      "date_utc": "1800-01-01T00:00:00",
+      "jd_ut": 2378496.5,
+      "delta_t_seconds": 18.604686,
+      "jd_tt_queried": 2378496.500215332,
+      "jd_tdb_queried": 2378496.500215332,
+      "planets": {
+        "Mercury": {
+          "horizons_command": "199",
+          "geometric_ecliptic_j2000_au": [
+            0.013997408762,
+            -0.706637962847,
+            0.039447090245
+          ],
+          "apparent_obs_ec_lon_deg": 268.3433931,
+          "apparent_obs_ec_lat_deg": 3.2203941
+        },
+        "Venus": {
+          "horizons_command": "299",
+          "geometric_ecliptic_j2000_au": [
+            -0.389655490731,
+            -0.587080810091,
+            0.04000336902
+          ],
+          "apparent_obs_ec_lon_deg": 233.6271137,
+          "apparent_obs_ec_lat_deg": 3.272244
+        },
+        "Mars": {
+          "horizons_command": "499",
+          "geometric_ecliptic_j2000_au": [
+            -0.871246763332,
+            -2.066523634233,
+            0.003829878595
+          ],
+          "apparent_obs_ec_lon_deg": 244.3356917,
+          "apparent_obs_ec_lat_deg": 0.1228242
+        },
+        "Jupiter": {
+          "horizons_command": "599",
+          "geometric_ecliptic_j2000_au": [
+            0.195515413596,
+            4.175125786973,
+            -0.020216658196
+          ],
+          "apparent_obs_ec_lon_deg": 84.5269169,
+          "apparent_obs_ec_lat_deg": -0.3033285
+        },
+        "Saturn": {
+          "horizons_command": "699",
+          "geometric_ecliptic_j2000_au": [
+            -5.461089920677,
+            6.152873649956,
+            0.097796150002
+          ],
+          "apparent_obs_ec_lon_deg": 128.7991616,
+          "apparent_obs_ec_lat_deg": 0.6628655
+        }
+      },
+      "moon_state_geometric_ecliptic_j2000": {
+        "position_au": [
+          0.00258946034060354,
+          -0.0003978978515716293,
+          -0.0001667454313016652
+        ],
+        "velocity_au_per_day": [
+          0.0001231500100512605,
+          0.0005618187550952672,
+          3.355604505907554e-05
+        ]
+      }
+    },
+    {
+      "label": "1850-06-15T12:00:00",
+      "date_utc": "1850-06-15T12:00:00",
+      "jd_ut": 2396924.0,
+      "delta_t_seconds": 9.419665,
+      "jd_tt_queried": 2396924.000109024,
+      "jd_tdb_queried": 2396924.000109024,
+      "planets": {
+        "Mercury": {
+          "horizons_command": "199",
+          "geometric_ecliptic_j2000_au": [
+            0.114774357759,
+            0.557274169194,
+            -0.04098251478
+          ],
+          "apparent_obs_ec_lon_deg": 76.2718642,
+          "apparent_obs_ec_lat_deg": -4.1388472
+        },
+        "Venus": {
+          "horizons_command": "299",
+          "geometric_ecliptic_j2000_au": [
+            -0.565157640976,
+            1.347600161317,
+            0.041504138337
+          ],
+          "apparent_obs_ec_lon_deg": 110.6501264,
+          "apparent_obs_ec_lat_deg": 1.6093881
+        },
+        "Mars": {
+          "horizons_command": "499",
+          "geometric_ecliptic_j2000_au": [
+            -1.562205949347,
+            1.316971524582,
+            0.04732517287
+          ],
+          "apparent_obs_ec_lon_deg": 137.7694992,
+          "apparent_obs_ec_lat_deg": 1.3156354
+        },
+        "Jupiter": {
+          "horizons_command": "599",
+          "geometric_ecliptic_j2000_au": [
+            -5.366944924863,
+            1.229171363002,
+            0.121562896914
+          ],
+          "apparent_obs_ec_lon_deg": 165.004951,
+          "apparent_obs_ec_lat_deg": 1.2621409
+        },
+        "Saturn": {
+          "horizons_command": "699",
+          "geometric_ecliptic_j2000_au": [
+            9.111140895863,
+            3.530116419486,
+            -0.402377243012
+          ],
+          "apparent_obs_ec_lon_deg": 19.0822268,
+          "apparent_obs_ec_lat_deg": -2.3664612
+        }
+      },
+      "moon_state_geometric_ecliptic_j2000": {
+        "position_au": [
+          -0.002284242993481079,
+          0.000944631878811209,
+          7.421238728279596e-05
+        ],
+        "velocity_au_per_day": [
+          -0.0002579483038582465,
+          -0.000552308212806754,
+          5.22496879650043e-05
+        ]
+      }
+    },
+    {
+      "label": "1900-01-01T00:00:00",
+      "date_utc": "1900-01-01T00:00:00",
+      "jd_ut": 2415020.5,
+      "delta_t_seconds": -1.990764,
+      "jd_tt_queried": 2415020.4999769586,
+      "jd_tdb_queried": 2415020.4999769586,
+      "planets": {
+        "Mercury": {
+          "horizons_command": "199",
+          "geometric_ecliptic_j2000_au": [
+            -0.190491586406,
+            -1.126006514452,
+            0.022176279666
+          ],
+          "apparent_obs_ec_lon_deg": 258.9977019,
+          "apparent_obs_ec_lat_deg": 1.1264221
+        },
+        "Venus": {
+          "horizons_command": "299",
+          "geometric_ecliptic_j2000_au": [
+            0.896741246017,
+            -1.157033393747,
+            -0.043261001067
+          ],
+          "apparent_obs_ec_lon_deg": 306.3743718,
+          "apparent_obs_ec_lat_deg": -1.6830905
+        },
+        "Mars": {
+          "horizons_command": "499",
+          "geometric_ecliptic_j2000_au": [
+            0.632254083768,
+            -2.3158641936,
+            -0.039293663045
+          ],
+          "apparent_obs_ec_lon_deg": 283.867675,
+          "apparent_obs_ec_lat_deg": -0.9254021
+        },
+        "Jupiter": {
+          "horizons_command": "599",
+          "geometric_ecliptic_j2000_au": [
+            -2.819152431239,
+            -5.423545194165,
+            0.085590527752
+          ],
+          "apparent_obs_ec_lon_deg": 241.1358829,
+          "apparent_obs_ec_lat_deg": 0.8142907
+        },
+        "Saturn": {
+          "horizons_command": "699",
+          "geometric_ecliptic_j2000_au": [
+            -0.170079812389,
+            -11.021704052506,
+            0.191369991193
+          ],
+          "apparent_obs_ec_lon_deg": 267.7167386,
+          "apparent_obs_ec_lat_deg": 1.0076898
+        }
+      },
+      "moon_state_geometric_ecliptic_j2000": {
+        "position_au": [
+          0.0001635238597147691,
+          -0.002456647225637049,
+          4.70753626499533e-05
+        ],
+        "velocity_au_per_day": [
+          0.0006122972597270995,
+          6.802152459454949e-05,
+          5.481247113986599e-05
+        ]
+      }
+    },
+    {
+      "label": "1950-07-04T06:00:00",
+      "date_utc": "1950-07-04T06:00:00",
+      "jd_ut": 2433466.75,
+      "delta_t_seconds": 29.126271,
+      "jd_tt_queried": 2433466.7503371094,
+      "jd_tdb_queried": 2433466.7503371094,
+      "planets": {
+        "Mercury": {
+          "horizons_command": "199",
+          "geometric_ecliptic_j2000_au": [
+            -0.091406887001,
+            1.274124426806,
+            0.0114027554
+          ],
+          "apparent_obs_ec_lon_deg": 93.3965357,
+          "apparent_obs_ec_lat_deg": 0.5037999
+        },
+        "Venus": {
+          "horizons_command": "299",
+          "geometric_ecliptic_j2000_au": [
+            0.47228556849,
+            1.211969123264,
+            -0.036809122339
+          ],
+          "apparent_obs_ec_lon_deg": 68.0096654,
+          "apparent_obs_ec_lat_deg": -1.6274261
+        },
+        "Mars": {
+          "horizons_command": "499",
+          "geometric_ecliptic_j2000_au": [
+            -1.184697851959,
+            -0.214434968598,
+            -0.001306754164
+          ],
+          "apparent_obs_ec_lon_deg": 189.56503,
+          "apparent_obs_ec_lat_deg": -0.0603434
+        },
+        "Jupiter": {
+          "horizons_command": "599",
+          "geometric_ecliptic_j2000_au": [
+            4.057798888391,
+            -1.634626740027,
+            -0.084917848138
+          ],
+          "apparent_obs_ec_lon_deg": 337.3678124,
+          "apparent_obs_ec_lat_deg": -1.1100394
+        },
+        "Saturn": {
+          "horizons_command": "699",
+          "geometric_ecliptic_j2000_au": [
+            -9.499148580999,
+            2.488255814506,
+            0.342592005314
+          ],
+          "apparent_obs_ec_lon_deg": 164.6254917,
+          "apparent_obs_ec_lat_deg": 1.9971879
+        }
+      },
+      "moon_state_geometric_ecliptic_j2000": {
+        "position_au": [
+          0.002420894721801795,
+          -0.0009060792112589928,
+          -8.917859144344834e-05
+        ],
+        "velocity_au_per_day": [
+          0.00024127478047863,
+          0.000532075774282906,
+          4.602366499798125e-05
+        ]
+      }
+    },
+    {
+      "label": "2000-01-01T12:00:00",
+      "date_utc": "2000-01-01T12:00:00",
+      "jd_ut": 2451545.0,
+      "delta_t_seconds": 63.828915,
+      "jd_tt_queried": 2451545.0007387605,
+      "jd_tdb_queried": 2451545.0007387605,
+      "planets": {
+        "Mercury": {
+          "horizons_command": "199",
+          "geometric_ecliptic_j2000_au": [
+            0.047069990929,
+            -1.414531734399,
+            -0.024596059668
+          ],
+          "apparent_obs_ec_lon_deg": 271.8892635,
+          "apparent_obs_ec_lat_deg": -0.9948186
+        },
+        "Venus": {
+          "horizons_command": "299",
+          "geometric_ecliptic_j2000_au": [
+            -0.54115389501,
+            -0.999908654591,
+            0.041018028269
+          ],
+          "apparent_obs_ec_lon_deg": 241.5657744,
+          "apparent_obs_ec_lat_deg": 2.0663549
+        },
+        "Mars": {
+          "horizons_command": "499",
+          "geometric_ecliptic_j2000_au": [
+            1.567864229345,
+            -0.980644451522,
+            -0.034463354723
+          ],
+          "apparent_obs_ec_lon_deg": 327.9632889,
+          "apparent_obs_ec_lat_deg": -1.0677752
+        },
+        "Jupiter": {
+          "horizons_command": "599",
+          "geometric_ecliptic_j2000_au": [
+            4.178321872253,
+            1.971341189385,
+            -0.101781142411
+          ],
+          "apparent_obs_ec_lon_deg": 25.2530683,
+          "apparent_obs_ec_lat_deg": -1.2621868
+        },
+        "Saturn": {
+          "horizons_command": "699",
+          "geometric_ecliptic_j2000_au": [
+            6.583555069268,
+            5.602751973377,
+            -0.369071812037
+          ],
+          "apparent_obs_ec_lon_deg": 40.3956367,
+          "apparent_obs_ec_lat_deg": -2.4448533
+        }
+      },
+      "moon_state_geometric_ecliptic_j2000": {
+        "position_au": [
+          -0.001949007049595638,
+          -0.001838437905742896,
+          0.0002424530613453205
+        ],
+        "velocity_au_per_day": [
+          0.0003717376493917957,
+          -0.0004221163857149286,
+          -6.653872485610842e-06
+        ]
+      }
+    },
+    {
+      "label": "2024-01-01T00:00:00",
+      "date_utc": "2024-01-01T00:00:00",
+      "jd_ut": 2460310.5,
+      "delta_t_seconds": 69.1,
+      "jd_tt_queried": 2460310.5007997686,
+      "jd_tdb_queried": 2460310.5007997686,
+      "planets": {
+        "Mercury": {
+          "horizons_command": "199",
+          "geometric_ecliptic_j2000_au": [
+            -0.108783196739,
+            -0.768883454987,
+            0.041619173136
+          ],
+          "apparent_obs_ec_lon_deg": 262.2816924,
+          "apparent_obs_ec_lat_deg": 3.0649826
+        },
+        "Venus": {
+          "horizons_command": "299",
+          "geometric_ecliptic_j2000_au": [
+            -0.54937576146,
+            -1.045821363642,
+            0.040273008016
+          ],
+          "apparent_obs_ec_lon_deg": 242.6122963,
+          "apparent_obs_ec_lat_deg": 1.9498256
+        },
+        "Mars": {
+          "horizons_command": "499",
+          "geometric_ecliptic_j2000_au": [
+            -0.127481862141,
+            -2.420352775811,
+            -0.023161010845
+          ],
+          "apparent_obs_ec_lon_deg": 267.3083415,
+          "apparent_obs_ec_lat_deg": -0.5504977
+        },
+        "Jupiter": {
+          "horizons_command": "599",
+          "geometric_ecliptic_j2000_au": [
+            3.659031075882,
+            2.585819235661,
+            -0.092865665977
+          ],
+          "apparent_obs_ec_lon_deg": 35.5823812,
+          "apparent_obs_ec_lat_deg": -1.1854765
+        },
+        "Saturn": {
+          "horizons_command": "699",
+          "geometric_ecliptic_j2000_au": [
+            9.161938662073,
+            -4.685382922481,
+            -0.29334929777
+          ],
+          "apparent_obs_ec_lon_deg": 333.2435329,
+          "apparent_obs_ec_lat_deg": -1.6341214
+        }
+      },
+      "moon_state_geometric_ecliptic_j2000": {
+        "position_au": [
+          -0.002459799989289986,
+          0.001112791821592655,
+          0.000168272595728301
+        ],
+        "velocity_au_per_day": [
+          -0.0002365708986156224,
+          -0.0005057565601826641,
+          -3.423465965220467e-05
+        ]
+      }
+    },
+    {
+      "label": "2050-03-20T18:00:00",
+      "date_utc": "2050-03-20T18:00:00",
+      "jd_ut": 2469886.25,
+      "delta_t_seconds": 74.643701,
+      "jd_tt_queried": 2469886.2508639316,
+      "jd_tdb_queried": 2469886.2508639316,
+      "planets": {
+        "Mercury": {
+          "horizons_command": "199",
+          "geometric_ecliptic_j2000_au": [
+            1.115858034013,
+            0.27713655869,
+            0.012194075596
+          ],
+          "apparent_obs_ec_lon_deg": 14.6414519,
+          "apparent_obs_ec_lat_deg": 0.6084336
+        },
+        "Venus": {
+          "horizons_command": "299",
+          "geometric_ecliptic_j2000_au": [
+            1.49481448673,
+            0.515988264235,
+            -0.021572080575
+          ],
+          "apparent_obs_ec_lon_deg": 19.7382715,
+          "apparent_obs_ec_lat_deg": -0.7791814
+        },
+        "Mars": {
+          "horizons_command": "499",
+          "geometric_ecliptic_j2000_au": [
+            0.141431372022,
+            -1.28234428228,
+            -0.005845861098
+          ],
+          "apparent_obs_ec_lon_deg": 276.9948239,
+          "apparent_obs_ec_lat_deg": -0.265883
+        },
+        "Jupiter": {
+          "horizons_command": "599",
+          "geometric_ecliptic_j2000_au": [
+            -1.915800743483,
+            4.384514611178,
+            0.046742353179
+          ],
+          "apparent_obs_ec_lon_deg": 114.3083246,
+          "apparent_obs_ec_lat_deg": 0.5654374
+        },
+        "Saturn": {
+          "horizons_command": "699",
+          "geometric_ecliptic_j2000_au": [
+            6.119409495978,
+            -8.563701421862,
+            -0.055886424751
+          ],
+          "apparent_obs_ec_lon_deg": 306.2490459,
+          "apparent_obs_ec_lat_deg": -0.309081
+        }
+      },
+      "moon_state_geometric_ecliptic_j2000": {
+        "position_au": [
+          0.002025085164501569,
+          -0.001288207603402825,
+          0.0002132570655525129
+        ],
+        "velocity_au_per_day": [
+          0.0003291451290728761,
+          0.0005370496833801335,
+          -6.894981211338423e-06
+        ]
+      }
+    },
+    {
+      "label": "2100-08-15T03:00:00",
+      "date_utc": "2100-08-15T03:00:00",
+      "jd_ut": 2488295.625,
+      "delta_t_seconds": 93.469119,
+      "jd_tt_queried": 2488295.6260818187,
+      "jd_tdb_queried": 2488295.6260818187,
+      "planets": {
+        "Mercury": {
+          "horizons_command": "199",
+          "geometric_ecliptic_j2000_au": [
+            -1.182577023469,
+            0.557816405886,
+            0.029530138732
+          ],
+          "apparent_obs_ec_lon_deg": 156.1416947,
+          "apparent_obs_ec_lat_deg": 1.2989005
+        },
+        "Venus": {
+          "horizons_command": "299",
+          "geometric_ecliptic_j2000_au": [
+            -0.109782717897,
+            0.89185272958,
+            -0.035651089689
+          ],
+          "apparent_obs_ec_lon_deg": 98.4196954,
+          "apparent_obs_ec_lat_deg": -2.2595061
+        },
+        "Mars": {
+          "horizons_command": "499",
+          "geometric_ecliptic_j2000_au": [
+            -2.427777346094,
+            0.89365510609,
+            0.045208700513
+          ],
+          "apparent_obs_ec_lon_deg": 161.190196,
+          "apparent_obs_ec_lat_deg": 1.0046022
+        },
+        "Jupiter": {
+          "horizons_command": "599",
+          "geometric_ecliptic_j2000_au": [
+            -5.652525842094,
+            -1.809700438085,
+            0.118864569141
+          ],
+          "apparent_obs_ec_lon_deg": 199.1555109,
+          "apparent_obs_ec_lat_deg": 1.1422673
+        },
+        "Saturn": {
+          "horizons_command": "699",
+          "geometric_ecliptic_j2000_au": [
+            -9.53124027008,
+            -3.612691754985,
+            0.421958364047
+          ],
+          "apparent_obs_ec_lon_deg": 202.1622262,
+          "apparent_obs_ec_lat_deg": 2.3649412
+        }
+      },
+      "moon_state_geometric_ecliptic_j2000": {
+        "position_au": [
+          -0.0003671910944813184,
+          -0.00246453889051169,
+          -0.0002213212831168986
+        ],
+        "velocity_au_per_day": [
+          0.000596372324102478,
+          -0.0001052384704186533,
+          1.257221670613677e-05
+        ]
+      }
+    },
+    {
+      "label": "2200-01-01T00:00:00",
+      "date_utc": "2200-01-01T00:00:00",
+      "jd_ut": 2524593.5,
+      "delta_t_seconds": 162.997323,
+      "jd_tt_queried": 2524593.501886543,
+      "jd_tdb_queried": 2524593.501886543,
+      "planets": {
+        "Mercury": {
+          "horizons_command": "199",
+          "geometric_ecliptic_j2000_au": [
+            0.463946018125,
+            -0.907211998215,
+            -0.024591487866
+          ],
+          "apparent_obs_ec_lon_deg": 299.8770514,
+          "apparent_obs_ec_lat_deg": -1.4053638
+        },
+        "Venus": {
+          "horizons_command": "299",
+          "geometric_ecliptic_j2000_au": [
+            -0.455191909806,
+            -1.399728673579,
+            0.028013504802
+          ],
+          "apparent_obs_ec_lon_deg": 254.7731402,
+          "apparent_obs_ec_lat_deg": 1.0652104
+        },
+        "Mars": {
+          "horizons_command": "499",
+          "geometric_ecliptic_j2000_au": [
+            -0.732284077125,
+            0.414499431642,
+            0.050425099045
+          ],
+          "apparent_obs_ec_lon_deg": 153.2880171,
+          "apparent_obs_ec_lat_deg": 3.4397812
+        },
+        "Jupiter": {
+          "horizons_command": "599",
+          "geometric_ecliptic_j2000_au": [
+            4.8360109851,
+            -2.619348995964,
+            -0.097395198453
+          ],
+          "apparent_obs_ec_lon_deg": 334.3511393,
+          "apparent_obs_ec_lat_deg": -1.0247008
+        },
+        "Saturn": {
+          "horizons_command": "699",
+          "geometric_ecliptic_j2000_au": [
+            8.589571417474,
+            -5.956591966109,
+            -0.253257249269
+          ],
+          "apparent_obs_ec_lon_deg": 328.0529764,
+          "apparent_obs_ec_lat_deg": -1.4006573
+        }
+      },
+      "moon_state_geometric_ecliptic_j2000": {
+        "position_au": [
+          -0.0001749502297079593,
+          0.002689495341176951,
+          -0.0002035941410521516
+        ],
+        "velocity_au_per_day": [
+          -0.0005630119344548018,
+          -2.81148846350506e-05,
+          -2.682894287875381e-05
+        ]
+      }
+    }
+  ],
+  "panchanga_samples": [
+    {
+      "label": "Delhi-1990",
+      "date": "01/01/1990",
+      "time": "12:34",
+      "lat": 28.6139,
+      "lon": 77.209,
+      "timezone_offset_hours": 5.5,
+      "jd_ut": 2447892.7944444446,
+      "delta_t_seconds": 56.856716,
+      "jd_tt_queried": 2447892.7951025083,
+      "jd_tdb_queried": 2447892.7951025083,
+      "Sun": {
+        "horizons_command": "10",
+        "geometric_ecliptic_j2000_au": [
+          0.183362188376,
+          -0.966084120352,
+          -2.128472e-05
+        ]
+      },
+      "Moon": {
+        "horizons_command": "301",
+        "geometric_ecliptic_j2000_au": [
+          0.002212377518,
+          -0.001244599595,
+          5.4392e-05
+        ]
+      }
+    },
+    {
+      "label": "Mumbai-2000",
+      "date": "29/02/2000",
+      "time": "23:59",
+      "lat": 19.076,
+      "lon": 72.8777,
+      "timezone_offset_hours": 5.5,
+      "jd_ut": 2451604.270138889,
+      "delta_t_seconds": 63.876838,
+      "jd_tt_queried": 2451604.270878204,
+      "jd_tdb_queried": 2451604.270878204,
+      "Sun": {
+        "horizons_command": "10",
+        "geometric_ecliptic_j2000_au": [
+          0.933927893767,
+          -0.331007751534,
+          6.68434e-07
+        ]
+      },
+      "Moon": {
+        "horizons_command": "301",
+        "geometric_ecliptic_j2000_au": [
+          0.000409861526,
+          -0.002668101581,
+          0.000101950677
+        ]
+      }
+    },
+    {
+      "label": "Sydney-2025",
+      "date": "15/06/2025",
+      "time": "10:00",
+      "lat": -33.8688,
+      "lon": 151.2093,
+      "timezone_offset_hours": 10.0,
+      "jd_ut": 2460841.5,
+      "delta_t_seconds": 68.955587,
+      "jd_tt_queried": 2460841.500798097,
+      "jd_tdb_queried": 2460841.500798097,
+      "Sun": {
+        "horizons_command": "10",
+        "geometric_ecliptic_j2000_au": [
+          0.109457625055,
+          1.009760760713,
+          -6.2636173e-05
+        ]
+      },
+      "Moon": {
+        "horizons_command": "301",
+        "geometric_ecliptic_j2000_au": [
+          0.001543918446,
+          -0.002077516816,
+          -0.000161736208
+        ]
+      }
+    },
+    {
+      "label": "NewYork-2024",
+      "date": "05/11/2024",
+      "time": "07:30",
+      "lat": 40.7128,
+      "lon": -74.006,
+      "timezone_offset_hours": -5.0,
+      "jd_ut": 2460620.0208333335,
+      "delta_t_seconds": 69.015928,
+      "jd_tt_queried": 2460620.021632129,
+      "jd_tdb_queried": 2460620.021632129,
+      "Sun": {
+        "horizons_command": "10",
+        "geometric_ecliptic_j2000_au": [
+          -0.722172541582,
+          -0.679233218082,
+          3.9536665e-05
+        ]
+      },
+      "Moon": {
+        "horizons_command": "301",
+        "geometric_ecliptic_j2000_au": [
+          -8.2919715e-05,
+          -0.002616309965,
+          -0.000234869112
+        ]
+      }
+    },
+    {
+      "label": "London-1950",
+      "date": "04/07/1950",
+      "time": "06:00",
+      "lat": 51.5074,
+      "lon": -0.1278,
+      "timezone_offset_hours": 1.0,
+      "jd_ut": 2433466.7083333335,
+      "delta_t_seconds": 29.126226,
+      "jd_tt_queried": 2433466.7086704425,
+      "jd_tdb_queried": 2433466.7086704425,
+      "Sun": {
+        "horizons_command": "10",
+        "geometric_ecliptic_j2000_au": [
+          -0.217486803601,
+          0.99317490714,
+          0.0001096876
+        ]
+      },
+      "Moon": {
+        "horizons_command": "301",
+        "geometric_ecliptic_j2000_au": [
+          0.002410732051,
+          -0.000928208565,
+          -9.1092166e-05
+        ]
+      }
+    },
+    {
+      "label": "Reykjavik-2100",
+      "date": "15/08/2100",
+      "time": "03:00",
+      "lat": 64.1466,
+      "lon": -21.9426,
+      "timezone_offset_hours": 0.0,
+      "jd_ut": 2488295.625,
+      "delta_t_seconds": 93.469119,
+      "jd_tt_queried": 2488295.6260818187,
+      "jd_tdb_queried": 2488295.6260818187,
+      "Sun": {
+        "horizons_command": "10",
+        "geometric_ecliptic_j2000_au": [
+          -0.787657516243,
+          0.637050616479,
+          -0.000132276347
+        ]
+      },
+      "Moon": {
+        "horizons_command": "301",
+        "geometric_ecliptic_j2000_au": [
+          -0.000367191094,
+          -0.002464538891,
+          -0.000221321283
+        ]
+      }
+    },
+    {
+      "label": "Chennai-2024",
+      "date": "20/03/2024",
+      "time": "06:00",
+      "lat": 13.0827,
+      "lon": 80.2707,
+      "timezone_offset_hours": 5.5,
+      "jd_ut": 2460389.5208333335,
+      "delta_t_seconds": 69.079549,
+      "jd_tt_queried": 2460389.521632865,
+      "jd_tdb_queried": 2460389.521632865,
+      "Sun": {
+        "horizons_command": "10",
+        "geometric_ecliptic_j2000_au": [
+          0.995804417397,
+          -0.007634460968,
+          -2.596903e-06
+        ]
+      },
+      "Moon": {
+        "horizons_command": "301",
+        "geometric_ecliptic_j2000_au": [
+          -0.001421141476,
+          0.002259611771,
+          0.000235406456
+        ]
+      }
+    },
+    {
+      "label": "CapeTown-2080",
+      "date": "31/12/2080",
+      "time": "20:00",
+      "lat": -33.9249,
+      "lon": 18.4241,
+      "timezone_offset_hours": 2.0,
+      "jd_ut": 2481130.25,
+      "delta_t_seconds": 85.093962,
+      "jd_tt_queried": 2481130.250984884,
+      "jd_tdb_queried": 2481130.250984884,
+      "Sun": {
+        "horizons_command": "10",
+        "geometric_ecliptic_j2000_au": [
+          0.168071729617,
+          -0.968853087102,
+          0.000172864488
+        ]
+      },
+      "Moon": {
+        "horizons_command": "301",
+        "geometric_ecliptic_j2000_au": [
+          -0.002422189572,
+          0.000464665307,
+          2.7885405e-05
+        ]
+      }
+    }
+  ]
+}

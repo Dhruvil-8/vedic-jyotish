@@ -192,16 +192,6 @@ pub fn panchanga_windows(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
     let moment = service::parse_place_moment(req)?;
     let rise_mode = service::parse_rise_set_mode(req)?;
     let eph = ephemeris_lahiri(cfg);
-    let tithi = jyotish_panchanga::tithi_window_at_with_mode(
-        &eph,
-        moment.jd_ut,
-        moment.lat,
-        moment.lon,
-        moment.tz,
-        rise_mode,
-    )
-    .map_err(|e| internal_err("PanchangaError", &e))?;
-    let karana = jyotish_panchanga::karana_window_from_tithi(&tithi, moment.jd_ut);
     let basics = jyotish_panchanga::panchanga_at_with_mode(
         &eph,
         moment.jd_ut,
@@ -211,21 +201,55 @@ pub fn panchanga_windows(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
         rise_mode,
     )
     .map_err(|e| internal_err("PanchangaError", &e))?;
-    let next_sunrise = jyotish_panchanga::sunrise_jd_ut_with_mode(
+
+    // Partial-report semantics mirror `panchanga_extended_at_with_mode`:
+    // at polar dates the tithi/karana and Choghadiya windows need sunrise
+    // and next sunrise, which do not exist. Surface explicit *_error keys
+    // instead of failing the whole endpoint with HTTP 500.
+    let tithi_result = jyotish_panchanga::tithi_window_at_with_mode(
         &eph,
-        moment.jd_ut + 1.0,
+        moment.jd_ut,
         moment.lat,
         moment.lon,
         moment.tz,
         rise_mode,
-    )
-    .map_err(|e| internal_err("PanchangaError", &e))?;
-    let gauri = jyotish_panchanga::gauri_choghadiya_windows(
-        basics.sunrise_jd_ut,
-        basics.sunset_jd_ut,
-        next_sunrise,
-        basics.vaara,
     );
+    let karana_result = tithi_result
+        .as_ref()
+        .ok()
+        .map(|t| jyotish_panchanga::karana_window_from_tithi(t, moment.jd_ut));
+
+    let day_ok = basics.sunrise_jd_ut.is_finite() && basics.sunset_jd_ut.is_finite();
+    let next_sunrise = if day_ok {
+        jyotish_panchanga::sunrise_jd_ut_with_mode(
+            &eph,
+            moment.jd_ut + 1.0,
+            moment.lat,
+            moment.lon,
+            moment.tz,
+            rise_mode,
+        )
+        .ok()
+    } else {
+        None
+    };
+    let windows_ok = day_ok && next_sunrise.is_some();
+    let gauri = next_sunrise.map(|next| {
+        jyotish_panchanga::gauri_choghadiya_windows(
+            basics.sunrise_jd_ut,
+            basics.sunset_jd_ut,
+            next,
+            basics.vaara,
+        )
+    });
+    let north = next_sunrise.map(|next| {
+        jyotish_panchanga::north_choghadiya_windows(
+            basics.sunrise_jd_ut,
+            basics.sunset_jd_ut,
+            next,
+            basics.vaara,
+        )
+    });
     let gauri_json = |s: &jyotish_panchanga::GauriSegment| {
         json!({
             "type_index": s.type_index,
@@ -235,12 +259,6 @@ pub fn panchanga_windows(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
             "end": iso(s.end_jd_ut, moment.tz),
         })
     };
-    let north = jyotish_panchanga::north_choghadiya_windows(
-        basics.sunrise_jd_ut,
-        basics.sunset_jd_ut,
-        next_sunrise,
-        basics.vaara,
-    );
     let north_json = |s: &jyotish_panchanga::NorthChoghadiyaSegment| {
         json!({
             "name": s.name,
@@ -251,35 +269,65 @@ pub fn panchanga_windows(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
     let next_mesha = jyotish_panchanga::next_solar_year_jd_ut(&eph, moment.jd_ut)
         .map_err(|e| internal_err("PanchangaError", &e))?;
     let mut out = json!({
-        "tithi_window": {
-            "index": tithi.index,
-            "name": jyotish_panchanga::tithi_name(tithi.index),
-            "start": iso(tithi.start_jd_ut, moment.tz),
-            "end": iso(tithi.end_jd_ut, moment.tz),
-            "start_jd_ut": tithi.start_jd_ut,
-            "end_jd_ut": tithi.end_jd_ut,
-        },
-        "karana_window": {
-            "index": karana.index,
-            "name": jyotish_panchanga::karana_name(karana.index),
-            "start": iso(karana.start_jd_ut, moment.tz),
-            "end": iso(karana.end_jd_ut, moment.tz),
-            "start_jd_ut": karana.start_jd_ut,
-            "end_jd_ut": karana.end_jd_ut,
-        },
-        "gauri_choghadiya": {
-            "convention": "Gauri Choghadiya (engine gauri tables)",
-            "day": gauri[..8.min(gauri.len())].iter().map(gauri_json).collect::<Vec<_>>(),
-            "night": gauri[8.min(gauri.len())..].iter().map(gauri_json).collect::<Vec<_>>(),
-        },
-        "choghadiya": {
-            "convention": "North Indian Choghadiya (Amrit-Kaal-Shubh-Rog-Char-Udveg-Labh)",
-            "day": north.day.iter().map(north_json).collect::<Vec<_>>(),
-            "night": north.night.iter().map(north_json).collect::<Vec<_>>(),
-        },
         "next_mesha_solar_date": {"jd_ut": next_mesha, "local": iso(next_mesha, moment.tz)},
         "note": "Tithi/karana windows are exact crossing searches; Choghadiya windows are the engine tables (see jyotish-panchanga docs).",
     });
+    if let Some(e) = &basics.sunrise_error {
+        out["sunrise_error"] = json!(e);
+    }
+    if let Some(e) = &basics.sunset_error {
+        out["sunset_error"] = json!(e);
+    }
+    match tithi_result {
+        Ok(tithi) => {
+            out["tithi_window"] = json!({
+                "index": tithi.index,
+                "name": jyotish_panchanga::tithi_name(tithi.index),
+                "start": iso(tithi.start_jd_ut, moment.tz),
+                "end": iso(tithi.end_jd_ut, moment.tz),
+                "start_jd_ut": tithi.start_jd_ut,
+                "end_jd_ut": tithi.end_jd_ut,
+            });
+            if let Some(karana) = karana_result {
+                out["karana_window"] = json!({
+                    "index": karana.index,
+                    "name": jyotish_panchanga::karana_name(karana.index),
+                    "start": iso(karana.start_jd_ut, moment.tz),
+                    "end": iso(karana.end_jd_ut, moment.tz),
+                    "start_jd_ut": karana.start_jd_ut,
+                    "end_jd_ut": karana.end_jd_ut,
+                });
+            }
+        }
+        Err(e) => {
+            out["tithi_window"] = Value::Null;
+            out["tithi_window_error"] = json!(e);
+            out["karana_window"] = Value::Null;
+            out["karana_window_error"] =
+                json!(format!("karana window unavailable: tithi window unavailable ({e})"));
+        }
+    }
+    if windows_ok {
+        let gauri = gauri.expect("checked above");
+        out["gauri_choghadiya"] = json!({
+            "convention": "Gauri Choghadiya (engine gauri tables)",
+            "day": gauri[..8.min(gauri.len())].iter().map(gauri_json).collect::<Vec<_>>(),
+            "night": gauri[8.min(gauri.len())..].iter().map(gauri_json).collect::<Vec<_>>(),
+        });
+        let north = north.expect("checked above");
+        out["choghadiya"] = json!({
+            "convention": "North Indian Choghadiya (Amrit-Kaal-Shubh-Rog-Char-Udveg-Labh)",
+            "day": north.day.iter().map(north_json).collect::<Vec<_>>(),
+            "night": north.night.iter().map(north_json).collect::<Vec<_>>(),
+        });
+    } else {
+        out["gauri_choghadiya_error"] = json!(
+            "gauri choghadiya unavailable: no sunrise/sunset/next sunrise on the local dates (polar day/night)"
+        );
+        out["choghadiya_error"] = json!(
+            "north choghadiya unavailable: no sunrise/sunset/next sunrise on the local dates (polar day/night)"
+        );
+    }
     if req.get("rise_set_mode").is_some_and(|v| !v.is_null()) {
         out["rise_set_mode"] = json!(match rise_mode {
             jyotish_panchanga::RiseSetMode::Hindu => "hindu",
@@ -1428,6 +1476,32 @@ mod tests {
             panchanga_windows(&cfg(), &req).unwrap_err().status_code(),
             axum::http::StatusCode::UNPROCESSABLE_ENTITY
         );
+    }
+
+    #[test]
+    fn panchanga_windows_polar_is_partial_report_not_error() {
+        for (date, tz) in [("21/06/2024", 2.0), ("21/12/2024", 1.0)] {
+            let req = json!({
+                "date": date,
+                "time": "12:00",
+                "lat": 69.6492,
+                "lon": 18.9553,
+                "timezone_offset_hours": tz,
+            });
+            let out = panchanga_windows(&cfg(), &req)
+                .expect("polar panchanga windows must return a partial report");
+            assert!(out["tithi_window"].is_null());
+            assert!(out["tithi_window_error"].as_str().is_some());
+            assert!(out["karana_window"].is_null());
+            assert!(out["karana_window_error"].as_str().is_some());
+            assert!(out["sunrise_error"].as_str().is_some());
+            assert!(out["sunset_error"].as_str().is_some());
+            assert!(out["gauri_choghadiya_error"].as_str().is_some());
+            assert!(out["choghadiya_error"].as_str().is_some());
+            assert!(out.get("gauri_choghadiya").is_none());
+            assert!(out.get("choghadiya").is_none());
+            assert!(out["next_mesha_solar_date"]["jd_ut"].is_number());
+        }
     }
 
     #[test]

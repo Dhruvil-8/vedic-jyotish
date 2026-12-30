@@ -251,7 +251,7 @@ crate output; field names are documented in the source and in
 |---|---|---|
 | `/api/v1/ext/panchanga/exact-rise-set` | place | exact Swiss sunrise/sunset/moonrise/moonset (ISO + UT JD) |
 | `/api/v1/ext/panchanga/sign-entries` | birth_data, optional target/direction | next/previous Sun and Moon sign entries, Mesha solar year |
-| `/api/v1/ext/panchanga/windows` | place, optional `rise_set_mode` | tithi/karana windows, Gauri and North Choghadiya, next Mesha |
+| `/api/v1/ext/panchanga/windows` | place, optional `rise_set_mode` | tithi/karana windows, Gauri and North Choghadiya, next Mesha; at polar dates returns a partial 200 (`tithi_window`/`karana_window` null + `*_error`, Choghadiya omitted + `*_error`, `sunrise_error`/`sunset_error`) |
 | `/api/v1/ext/panchanga/nakshatra-pada` | `longitude` | sign, degree-in-sign, nakshatra, pada |
 
 ### Vratha

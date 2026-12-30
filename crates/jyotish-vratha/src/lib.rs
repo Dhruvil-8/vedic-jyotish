@@ -507,6 +507,11 @@ fn gregorian_ymd_from_jd_local(jd_local: f64) -> (i64, u32, u32) {
 
 /// Local JD (fraction .5 at local midnight) of a civil date.
 fn jd_local_from_ymd(y: i64, m: u32, d: u32) -> f64 {
+    if (1..=9999).contains(&y) && (1..=12).contains(&m) && (1..=31).contains(&d) {
+        return jyotish_panchanga::civil_day_number(y as u64, m as u64, d as u64) as f64
+            + 1_721_120.0
+            - 0.5;
+    }
     let y_in = y;
     let y = if m <= 2 { y_in - 1 } else { y_in };
     let era = y.div_euclid(400);
@@ -1633,7 +1638,14 @@ pub fn festivals_for_date_filtered<E: Ephemeris>(
 
 /// JDN (JD at noon) of a Gregorian date (Fliegel–Van Flandern), for
 /// local-noon sampling in [`festivals_between_dates`].
+///
+/// Valid dates in 1..=9999 route through the verified integer civil day
+/// number re-exported by `jyotish_panchanga`.
 fn jdn_from_civil(year: i64, month: u32, day: u32) -> i64 {
+    if (1..=9999).contains(&year) && (1..=12).contains(&month) && (1..=31).contains(&day) {
+        return jyotish_panchanga::civil_day_number(year as u64, month as u64, day as u64) as i64
+            + 1_721_120;
+    }
     let a = (14 - month as i64).div_euclid(12);
     let y = year + 4800 - a;
     let m = month as i64 + 12 * a - 3;
@@ -2286,6 +2298,23 @@ mod tests {
         assert_eq!(gregorian_ymd_from_jd_local(2451545.0), (2000, 1, 1));
         assert_eq!(gregorian_ymd_from_jd_local(2440587.5), (1970, 1, 1));
         assert_eq!(gregorian_ymd_from_jd_local(2461040.5), (2025, 12, 31));
+        let cases: &[(i64, u32, u32)] = &[
+            (1800, 1, 1),
+            (1900, 3, 1),
+            (1990, 1, 1),
+            (2000, 2, 29),
+            (2100, 3, 1),
+            (2399, 12, 31),
+        ];
+        for &(y, m, d) in cases {
+            let exact = jyotish_panchanga::civil_day_number(y as u64, m as u64, d as u64);
+            assert_eq!(jdn_from_civil(y, m, d), exact as i64 + 1_721_120);
+            assert_eq!(
+                jd_local_from_ymd(y, m, d),
+                exact as f64 + 1_721_120.0 - 0.5
+            );
+            assert_eq!(gregorian_ymd_from_jd_local(jd_local_from_ymd(y, m, d)), (y, m, d));
+        }
     }
 
     #[test]

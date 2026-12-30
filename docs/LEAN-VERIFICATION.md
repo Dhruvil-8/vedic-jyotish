@@ -2,8 +2,12 @@
 
 Status: VERIFIED (independent audit of the 179-theorem Round 9 state
 passed; Round 10 expanded to 212 public theorems, Round 11 to 244, and
-Round 12 (event seeds + applicability) to 251 public theorems, all built
-warning-free; see section 3).
+Round 12 (event seeds + applicability) to 251, Round 13 (dasha-year modes,
+event clock fractions, remaining graha tables) to 304, Round 14 (rotated
+balances, depth 4-6 nominal recursion, extra bespoke tables) to 372, and
+Round 15 (varga method/override semantics, bounded rational ephemeris/JD
+rows, partial binary64 bit-layout/classification model) to 524 public
+theorems, all built warning-free; see section 3).
 This document summarizes, with
 theorem-level traceability, what the Lean spec in `lean/LeanSpec.lean`
 machine-checks about the PyJHora-to-Rust port arithmetic core, what it
@@ -12,8 +16,8 @@ instead (parity oracle tests). It is an evidence summary for the owner
 gate "full Lean verification before publishing", with the boundary of
 "full" stated explicitly in section 5.
 
-Artifact under discussion: `lean/LeanSpec.lean` (4324 lines; 251 public
-theorems plus 8 private helper lemmas, and 194 definitions by
+Artifact under discussion: `lean/LeanSpec.lean` (8596 lines; 524 public
+theorems plus 8 private helper lemmas, and 338 definitions by
 `grep -c '^theorem'` / `grep -c '^def '`), built with the pinned toolchain
 `leanprover/lean4:v4.38.0-rc2` (`lean/lean-toolchain`), core-only library
 (`lean/lakefile.lean` declares no dependencies; only Lean core tactics
@@ -39,6 +43,9 @@ Round labels follow the expansion-task sequence that produced the file.
 | Round 10 | 33 (212) | 16 | Complete varga injectivity for all injective factors D2-D8, D11, D12 (`d2Sign_seg_inj`..`d12Sign_seg_inj`) plus D12 surjectivity (`d12Sign_surj`); higher vargas D81, D108, D144, D150 (`d81Sign`, `d108Sign`, `d144Sign`, `d150UniformSign`, `d150DevaKeralamSign` with `< 12` bounds) and exact Chandra Kala Nadi 150-interval `1/504`-degree grid (`cknGrid504_length` = 151, `cknGrid504_strictMono`, `cknGrid504_all_from_vargas`, `cknGrid504_covers_all_vargas`); dynamic per-chart Ashtakavarga (`bavOffsets`, `bavInSign`, `savInSign`, `bavChartTotal_eq`, and `savChartTotal_337` proved for all `pos : Nat -> Nat`) plus Trikona Sodhana (`trikonaReduce_le`, `trikonaReduce_idem`); perturbation stability (`div_band_margin_stable`) and Tribhagi half-integer exclusion (`tribhagi_never_half_integer`); parameterized `DashaSystem` abstraction (`nextPos_lt`, `balance_le_period`, `balance_nonneg`). |
 | Round 11 | 15 (244) | 21 | Reference-extension round (LeanSpec §§13): corrected D2 to the current Rust Uma Shambhu layout (matching refreshed `parity/vectors.json`); factor dispatcher `vargaSign` / `vargaSignLon` with `< 12` theorem for all 23 factors (including D81/D108/D144/D150); exact rational half-even rounding `roundQuotRem` / `roundHalfEvenNat` with proved half-unit error bound; proleptic Gregorian `civilDayNumber` / `julianDayNumber` (8 JDN parity examples) and exact micro-day `balanceYmd` (`panchanga_date_diff`) with month `< 12`, day `≤ 30`, and all 8 vimshottari `balance_raw` vector triples proved by `decide`; `antardhasa_option` 1..6 orderings (`antardhasaPos` range, injectivity, option-1/2 closed forms, nine nominal depth-2 rows with length and parent bound); `emittedRows` cycle-multiplicity length theorem; unified `DashaKind` dispatcher over all 11 formalized families with lord `< 9` and balance `≤ 30000` bounds; single-file verified CLI `leanSpecCli` (`lake exe leanSpecCli`) and `parity/check_lean_executable.py` (716 differential checks passing). |
 | Round 12 | 7 (251) | 18 | Event-seeded and applicability round (LeanSpec §§14-15): Tithi/Karana/Yoga seed-lord tables (`tithiSeedLord`, `karanaSeedLord`, `yogaSeedLord`) with range proofs and the `eventSeedLord` dispatcher `< 9`; rational clock-fraction upper-clamp model (`clampFractionNumerator_le`); applicability gating full house-owner strength cascade (`Applicability.*`: `HOUSE_OWNERS`/`HOUSE_STRENGTHS` tables, rāśi-dṛṣṭi, occupant counts, stronger-planet rules 1-4 + degree tiebreak, Scorpio/Aquarius owner override, nine conditional-system bits) with `houseOwnerTable_lt_9`, `applicableBits_length`, and Delhi/Chennai oracle bitmask examples proved by `decide`; CLI `E` and `G` commands; parity suite expanded to 730 checks (12 event seed + 2 applicability). |
+| Round 13 | 53 (304) | 34 | Dasha-year and remaining-table round (LeanSpec §§16-17): `DashaYearMode` (`sidereal`, `savana360`, `tropical`, `meanSidereal`, `lunar`) with exact nanoday constants, positivity/day bounds/order/monotonicity/offset proofs; exact rational `eventClock`/`AngleSegment`/`ExactClockSegment` models for clock fractions with valid-clock clamp bounds and Ujjain examples; pure-integer tables for Tara, Saptharishi, Panchasvara, Naisargika, Karaka, and Kaala seed/period/weight properties with examples. Remaining full runtime/event system row generation and f64 clock paths remain out of scope. |
+| Round 14 | 68 (372) | 34 | Rotated-balance and recursion round (LeanSpec §18): generalized Ashtottari/Shastihayani rotated balance fractions with default-agreement theorems; nominal depth 4-6 recursive child duration/tiling/row-count arithmetic and emission-cycle multipliers for dasha families; additional pure-integer tables/properties for Rashmi, Moola, Aayu (Pindayu/Nisargayu/combustion/Tithi dwell), and Buddhigathi. Full runtime row generation, ephemeris-dependent crossings, and f64 clock paths remain out of scope. |
+| Round 15 | 152 (524) | 76 | Deeper-models round (LeanSpec §§19-21): varga method/override semantics pure-integer mirror (`method`/`chart_method` ranges, D2 default/effective-method precedence, D2 variants 1-6, D150 1-8, `base_rasi`/`count_from_end_of_sign` projection, D2 method-5 Kashinatha sign model via `Applicability.houseOwner`, method-1 agreement with existing `vargaSign`); bounded rational ephemeris + JD-anchored row model (`RationalJd` 1e-9-day ticks, conditional `BoundedEphemeris` monotonicity/Lipschitz/error hypotheses, first-crossing bracketing/uniqueness/error bounds, fixed-point dasha row contiguity/clamping and partial cursor/last-child semantics); partial IEEE-754 binary64 bit-layout/classification model (sign/exponent/fraction fields, exhaustive disjoint kinds, exponent/significand bounds, canonical zero/infinity, NaN payload condition, structural/quantization lemmas). Adds 4 structures, 1 inductive, 36 examples. Still unmodeled: real Swiss ephemeris values/f64 evaluation, true-sidereal Sun crossings, full runtime row emission, real f64 arithmetic/rounding semantics, JSON/API plumbing and f64 varga degree scaling. |
 
 Total varga coverage in the Lean spec: all 23 factors D2, D3, D4,
 D5, D6, D7, D8, D9, D10, D11, D12, D16, D20, D24, D27, D30, D40, D45,
@@ -189,10 +196,11 @@ Status: VERIFIED.
   against the Rust table externally and flagged only documentation
   wording/traceability items, which are fixed in this revision. No proof
   statement was weakened.
-- Latest local verification (2026-12-29, toolchain `v4.38.0-rc2`): clean
-  `lake build` success, no warnings, 251 public theorems / 8 private helper
-  lemmas / 194 definitions; no `sorry`/`admit`/`axiom`/`native_decide`;
-  `parity/check_lean_executable.py` reports 730 passed, 0 failed.
+- Latest local verification (2026-12-30, toolchain `v4.38.0-rc2`): clean
+  `lake build` success, no warnings, 524 public theorems / 8 private helper
+  lemmas / 338 definitions / 7 structures / 3 inductives / 261 examples; no
+  `sorry`/`admit`/`axiom`/`native_decide`; `parity/check_lean_executable.py`
+  reports 730 passed, 0 failed.
 - This file is the verification summary of record.
 
 ## 4. Explicit NON-coverage (final list)
@@ -208,7 +216,11 @@ Items updated by Round 11 state explicitly which sub-parts are now covered:
    period-end dating (`dasa_start_jd_ut`, `dasa_end_jd_ut`, true Sun-arc
    solcross searches, sunrise/sunset searches), year-duration resolution
    (true/mean/savana sidereal years), f64 ephemeris/time arithmetic, and
-   time-of-day/fractional-JD conversions.
+   time-of-day/fractional-JD conversions in f64. Round 15 adds a conditional
+   bounded rational ephemeris/JD model (`RationalJd`, `BoundedEphemeris`,
+   crossing-bracketing and error bounds, fixed-point dasha row arithmetic),
+   but it is an abstract/bounded model, not a proof of Swiss Ephemeris
+   values or true Sun-arc runtime rows.
 2. Calendar balance triples: **now formalized** in exact rational
    micro-day arithmetic as `balanceYmd` (month `< 12`, day `≤ 30`, proved
    half-to-even rounding error at most half a unit, and all 8 oracle
@@ -222,7 +234,10 @@ Items updated by Round 11 state explicitly which sub-parts are now covered:
    runtime, emitted-duration f64 rounding (`py_round` / Python
    `round_duration`), cycle-duplication interaction with individual systems
    beyond the generic `emittedRows` length theorem, tribhagi row variants,
-   and actual JD-anchored rows.
+   and actual JD-anchored rows. Round 15 adds fixed-point `dashaRows`,
+   `clampJdStart`, and `childRowsWithParentEnd` contiguity/last-child
+   arithmetic; full runtime depth-1..6 emission and cycle duplication remain
+   outside.
 4. Clock-time/event-seeded systems: the Tithi/Karana/Yoga seed-lord
    tables are now formalized (Round 12: `tithiSeedLord`,
    `karanaSeedLord`, `yogaSeedLord`, `eventSeedLord`), and the rational
@@ -243,19 +258,25 @@ Items updated by Round 11 state explicitly which sub-parts are now covered:
 6. Generalized `seed_star` rotations: lord positions under rotation
    are machine-checked (round 8: clone-family affine forms, Ashtottari
    and Shastihayani `%28` segment rotations, with default-agreement
-   theorems; Vimshottari generalized seed in round 4). What is NOT
-   formalized is the rotated-frame *balance fraction* for rotated
-   Ashtottari/Shastihayani segments (count-based fractions under the
-   `%28` labelling quirk); default-seed balances are fully verified
-   (rounds 4-5).
+   theorems; Vimshottari generalized seed in round 4), and Round 14 adds
+   generalized rotated Ashtottari/Shastihayani balance fractions with
+   default-agreement theorems. Full runtime seed-row generation and exact
+   boundary/rounding interaction remain outside.
 7. f64 evaluation details: `tribhagi_never_half_integer`,
    `div_band_margin_stable`, and the exact rational rounding theorem
    `roundHalfEvenNat_spec` formalize half-integer exclusion, margin
-   stability, and nearest-half-even error bounds. Raw IEEE-754 bit-level
-   semantics, f64 emitted durations, and hardware rounding remain unmodeled
-   (the Lean spec has no f64 model).
+   stability, and nearest-half-even error bounds. Round 15 adds a partial
+   IEEE-754 binary64 bit-layout/classification model (§21: sign/11-bit
+   exponent/52-bit fraction, exhaustive disjoint kinds, exponent/significand
+   bounds, canonical zero/infinity, NaN payload condition, structural and
+   small quantization lemmas). Real floating-point arithmetic, IEEE rounding
+   with overflow/underflow/inexact flags, NaN propagation, f64 emitted
+   durations, and hardware/Rust f64 equivalence remain unmodeled.
 8. Rust refinement: the pure-integer mirrors in `crates/jyotish-core/src/exact.rs`
-   and `exact_dasha.rs` are Aeneas-translated (`lean-aeneas/JyotishCore.lean`)
+   and `exact_dasha.rs` are Aeneas-translated (`lean-aeneas/JyotishCore.lean`);
+   verified integer helpers for civil-day/JDN, `balance_ymd`, dasha orderings,
+   seed lords, nakshatra lords, and Vimshottari milliyears are wired into
+   production paths (f64 boundary paths intentionally retain oracle semantics)
    and refined to LeanSpec for all 25 callable translated functions (36 public
    theorems across `Refinement*.lean`, `#print axioms` standard axioms only;
    build warning-free). Still NOT refined: the production f64 engine paths,
@@ -263,9 +284,19 @@ Items updated by Round 11 state explicitly which sub-parts are now covered:
    32,618 exact Rust-vs-Lean checks) remains additional evidence, not a
    replacement for the refinement proofs of the integer core.
 9. Actual JD-anchored dasha rows: `subPeriodCums_tiling` proves the
-   exact-rational nominal tiling of the nine children, but the runtime
-   timestamps are produced by true Sun crossings and remain covered by
-   the parity oracle harnesses, not by this tiling theorem.
+   exact-rational nominal tiling of the nine children. Round 15 adds the
+   abstract `BoundedEphemeris` crossing model and fixed-point `dashaRows`/
+   clamp/cursor arithmetic under explicit monotonicity/Lipschitz/error
+   hypotheses; runtime timestamps are still produced by true Sun crossings
+   and Swiss/f64 evaluation, so real rows remain covered by the parity oracle
+   harnesses rather than this bounded model.
+10. Varga method/override semantics: Round 15 (§19) models pure-integer
+   method ranges, D2 default/effective-method precedence, D2 variants 1-6,
+   D150 methods 1-8, `base_rasi`/`count_from_end_of_sign` projection, D2
+   method-5 Kashinatha signs via `Applicability.houseOwner`, and method-1
+   agreement with `vargaSign`. Still outside: f64 within-sign degree scaling,
+   floating-point boundary quirks, degrees under D2 method 5, and JSON/API
+   validation/error plumbing.
 10. Varga injectivity scope: segment injectivity is proved for all
    factors `<= 12` (`D2`–`D12`, plus `D12` surjectivity). For factors
    greater than 12, injectivity is mathematically impossible (more
@@ -298,9 +329,9 @@ Pre-publish checklist (re-run at current HEAD):
       `LeanSpec` library and `leanSpecCli` executable.
 - [x] Sorry scan clean (expect no matches):
       `grep -nE 'sorry|admit|native_decide|^axiom ' lean/LeanSpec.lean`.
-- [x] Counts match this document (251 public theorems + 8 private helper
-      lemmas / 194 definitions, 4324 lines at time of writing; update both
-      together if LeanSpec changes):
+- [x] Counts match this document (524 public theorems + 8 private helper
+      lemmas / 338 definitions / 7 structures / 3 inductives / 261 examples,
+      8596 lines at time of writing; update both together if LeanSpec changes):
       `grep -c '^theorem' lean/LeanSpec.lean`
       `grep -c '^def ' lean/LeanSpec.lean`
 - [x] Independent re-verification reported for the round-1..8 153-theorem

@@ -10,8 +10,14 @@ permissions:
   contents: read
 
 env:
-  # lean-aeneas/lakefile.lean currently requires this absolute path.
-  AENEAS_BACKEND_DIR: /home/delta/.local/aeneas/backends/lean
+  # Pinned Aeneas release used by the optional lean-aeneas job. The job
+  # downloads and verifies this asset when no local backend is available.
+  # Optional repository variable AENEAS_BACKEND_DIR may point at a
+  # pre-provisioned backend (e.g. on a self-hosted runner).
+  AENEAS_BACKEND_DIR: ${{ vars.AENEAS_BACKEND_DIR }}
+  AENEAS_RELEASE_TAG: nightly-2026.12.29-f06cd91
+  AENEAS_RELEASE_URL: https://github.com/AeneasVerif/aeneas/releases/download/nightly-2026.12.29-f06cd91/aeneas-linux-x86_64.tar.gz
+  AENEAS_RELEASE_SHA256: 03284ffecef9af04e1c1b2c253d02cf15fc344729e9892caf8ebb828af529ad8
 
 jobs:
   lean-differential:
@@ -72,6 +78,21 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Capture provenance
+        run: |
+          python3 scripts/capture_provenance.py --output "$RUNNER_TEMP/provenance.json" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload provenance JSON
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: provenance-${{ github.run_id }}-${{ github.job }}
+          path: ${{ runner.temp }}/provenance.json
+          if-no-files-found: warn
+
+      - name: OpenAPI/API contract check
+        run: python3 parity/check_openapi_contract.py
+
       - name: Lean executable differential check
         env:
           SKIP_LEAN_BUILD: "1"
@@ -86,12 +107,65 @@ jobs:
       - name: Independent JPL ephemeris validation (cached fixture)
         run: python3 parity/check_independent_ephemeris.py --offline
 
+      - name: Expanded independent JPL ephemeris validation (planets/asc/panchanga)
+        run: python3 parity/check_independent_ephemeris_extended.py --offline
+
+      - name: Deep independent JPL ephemeris validation (houses/rise-set/crossings)
+        run: python3 parity/check_independent_ephemeris_deep.py --offline
+
   lean-aeneas:
-    name: lean-aeneas build (requires local Aeneas backend)
+    name: lean-aeneas build (pinned Aeneas backend, optional)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+
+      - name: Provision pinned Aeneas backend (optional)
+        id: aeneas-provision
+        shell: bash
+        run: |
+          set -uo pipefail
+          target_dir="$RUNNER_TEMP/aeneas"
+          backend_dir="$target_dir/backends/lean"
+
+          # Respect a pre-provisioned backend supplied by the caller.
+          if [ -n "${AENEAS_BACKEND_DIR:-}" ] && [ -d "$AENEAS_BACKEND_DIR" ]; then
+            echo "Using pre-provisioned Aeneas backend at $AENEAS_BACKEND_DIR"
+            echo "AENEAS_BACKEND_DIR=$AENEAS_BACKEND_DIR" >> "$GITHUB_ENV"
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "AENEAS_BACKEND_DIR=$backend_dir" >> "$GITHUB_ENV"
+          if [ -d "$backend_dir" ]; then
+            echo "Using existing Aeneas backend at $backend_dir"
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          archive="$RUNNER_TEMP/aeneas-${AENEAS_RELEASE_TAG}.tar.gz"
+          unpack_dir="${target_dir}.unpack"
+          echo "Downloading pinned Aeneas release ${AENEAS_RELEASE_TAG}..."
+          if curl -fsSL --connect-timeout 20 --max-time 900 --retry 3 --retry-delay 5 "$AENEAS_RELEASE_URL" -o "$archive" \
+            && echo "${AENEAS_RELEASE_SHA256}  ${archive}" | sha256sum -c - \
+            && rm -rf "$unpack_dir" \
+            && mkdir -p "$unpack_dir" \
+            && tar -xzf "$archive" -C "$unpack_dir" \
+            && [ -d "$unpack_dir/backends/lean" ]; then
+            rm -rf "$target_dir"
+            mv "$unpack_dir" "$target_dir"
+            if [ -d "$backend_dir" ]; then
+              echo "Aeneas backend provisioned at $backend_dir"
+              if [ -x "$target_dir/aeneas" ]; then
+                echo "Aeneas version: $("$target_dir/aeneas" -version 2>&1 || true)"
+              fi
+              echo "available=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          rm -rf "$unpack_dir"
+          echo "available=false" >> "$GITHUB_OUTPUT"
+          echo "::warning title=Aeneas backend unavailable::Could not provision pinned Aeneas release ${AENEAS_RELEASE_TAG} (download/checksum/extract failed); lean-aeneas build will be skipped and no Aeneas result is claimed."
 
       - name: Check Aeneas dependency path
         id: aeneas
@@ -100,12 +174,12 @@ jobs:
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Aeneas backend unavailable::Skipping lean-aeneas build: $AENEAS_BACKEND_DIR is absent. Make the lakefile dependency portability fix or provision Aeneas; no Aeneas result is claimed."
+            echo "::notice title=Aeneas backend unavailable::Skipping lean-aeneas build: $AENEAS_BACKEND_DIR is absent. Provision pinned Aeneas (${AENEAS_RELEASE_TAG}) or set AENEAS_BACKEND_DIR; no Aeneas result is claimed."
             {
               echo "### lean-aeneas build skipped"
               echo ""
               echo "Aeneas Lean backend not found at \`$AENEAS_BACKEND_DIR\`."
-              echo "The build was not run; no Aeneas verification result is claimed."
+              echo "Pinned release \`${AENEAS_RELEASE_TAG}\` could not be provisioned; the build was not run and no Aeneas verification result is claimed."
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
@@ -150,3 +224,268 @@ jobs:
         if: steps.aeneas.outputs.available == 'true'
         working-directory: lean-aeneas
         run: lake build
+
+      - name: Capture provenance
+        if: always()
+        run: |
+          python3 scripts/capture_provenance.py --output "$RUNNER_TEMP/provenance-aeneas.json" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  oracle-parity:
+    name: oracle parity (PyJHora + pyswisseph, optional)
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PYJHORA_RUST_DIR: ${{ github.workspace }}
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+      # Optional repository variables (Settings -> Secrets and variables ->
+      # Actions -> Variables). Leave all unset to skip cleanly. Runner-level
+      # PYJHORA_DIR / PYJHORA_REPO / PYJHORA_REF / PYJHORA_EPHE_DIR env vars
+      # are honored as fallbacks when the corresponding variable is unset.
+      ORACLE_CHECKOUT_PATH: ${{ vars.PYJHORA_DIR }}
+      ORACLE_REPO_URL: ${{ vars.PYJHORA_REPO }}
+      ORACLE_REF: ${{ vars.PYJHORA_REF }}
+      ORACLE_EPHE_DIR: ${{ vars.PYJHORA_EPHE_DIR }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Resolve optional PyJHora oracle checkout
+        id: oracle
+        shell: bash
+        env:
+          # Optional secret, only used if the oracle checkout is private.
+          ORACLE_SECRET_TOKEN: ${{ secrets.PYJHORA_TOKEN }}
+        run: |
+          set -uo pipefail
+          checkout_dir="${ORACLE_CHECKOUT_PATH:-${PYJHORA_DIR:-}}"
+          source_desc="pre-provisioned checkout"
+          repo_url="${ORACLE_REPO_URL:-${PYJHORA_REPO:-}}"
+          ref="${ORACLE_REF:-${PYJHORA_REF:-}}"
+          token="${PYJHORA_TOKEN:-${ORACLE_SECRET_TOKEN:-}}"
+
+          if [ -n "$checkout_dir" ] && [ -d "$checkout_dir" ]; then
+            echo "Using pre-provisioned PyJHora checkout at $checkout_dir"
+          elif [ -n "$repo_url" ]; then
+            checkout_dir="$RUNNER_TEMP/pyjhora"
+            source_desc="fetched PYJHORA_REPO"
+            rm -rf "$checkout_dir"
+            echo "Fetching PyJHora oracle from configured repository (ref: ${ref:-default})..."
+            clone_rc=1
+            if git init -q "$checkout_dir" && git -C "$checkout_dir" remote add origin "$repo_url"; then
+              fetch_args=(fetch --depth 1)
+              if [ -n "$ref" ]; then
+                fetch_args+=(origin "$ref")
+              else
+                fetch_args+=(origin)
+              fi
+              if [ -n "$token" ]; then
+                # Export only for the git credential helper child process.
+                export PYJHORA_TOKEN="$token"
+                if git -C "$checkout_dir" \
+                  -c credential.helper= \
+                  -c credential.helper='!f() { echo username=x-access-token; echo "password=${PYJHORA_TOKEN}"; }; f' \
+                  "${fetch_args[@]}" \
+                  && git -C "$checkout_dir" checkout -q --detach FETCH_HEAD; then
+                  clone_rc=0
+                fi
+              else
+                if git -C "$checkout_dir" "${fetch_args[@]}" \
+                  && git -C "$checkout_dir" checkout -q --detach FETCH_HEAD; then
+                  clone_rc=0
+                fi
+              fi
+            fi
+            if [ "$clone_rc" -ne 0 ]; then
+              echo "::warning title=PyJHora oracle unavailable::Configured PYJHORA_REPO checkout could not be fetched; oracle-parity is skipped and no parity result is claimed."
+              echo "available=false" >> "$GITHUB_OUTPUT"
+              echo "reason=configured PYJHORA_REPO checkout could not be fetched" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          elif [ -n "$checkout_dir" ]; then
+            echo "::notice title=PyJHora oracle unavailable::Configured PYJHORA_DIR path does not exist ($checkout_dir); oracle-parity is skipped and no parity result is claimed."
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "reason=configured PYJHORA_DIR path does not exist" >> "$GITHUB_OUTPUT"
+            exit 0
+          else
+            echo "::notice title=PyJHora oracle unavailable::No PyJHora checkout configured (set repository variable PYJHORA_DIR to an existing checkout path or PYJHORA_REPO to a git URL); oracle-parity is skipped and no parity result is claimed."
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "reason=no PyJHora checkout is configured" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ ! -d "$checkout_dir/jhora" ] || [ ! -f "$checkout_dir/app/service.py" ]; then
+            echo "::warning title=PyJHora oracle unavailable::Checkout at $checkout_dir is missing jhora/ or app/service.py (expected PyJHora-HF-Space layout); oracle-parity is skipped and no parity result is claimed."
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "reason=checkout is missing jhora/ or app/service.py" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          ephe_dir="${ORACLE_EPHE_DIR:-${PYJHORA_EPHE_DIR:-}}"
+          if [ -z "$ephe_dir" ] && [ -d "$checkout_dir/jhora/data/ephe" ]; then
+            ephe_dir="$checkout_dir/jhora/data/ephe"
+          fi
+          if [ -z "$ephe_dir" ] && [ -d "$GITHUB_WORKSPACE/ephe" ]; then
+            ephe_dir="$GITHUB_WORKSPACE/ephe"
+          fi
+          if [ -z "$ephe_dir" ] || [ ! -d "$ephe_dir" ] \
+            || [ ! -f "$ephe_dir/sepl_18.se1" ] || [ ! -f "$ephe_dir/semo_18.se1" ]; then
+            echo "::warning title=PyJHora oracle unavailable::No usable Swiss Ephemeris directory (need sepl_18.se1 and semo_18.se1 via PYJHORA_EPHE_DIR, the oracle checkout, or repo ephe/); oracle-parity is skipped and no parity result is claimed."
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "reason=no usable Swiss Ephemeris directory" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          {
+            echo "PYJHORA_DIR=$checkout_dir"
+            echo "EPHE_DIR=$ephe_dir"
+            echo "EPHE_PATH=$ephe_dir"
+            echo "JHORA_EPHE_DIR=$ephe_dir"
+          } >> "$GITHUB_ENV"
+          echo "available=true" >> "$GITHUB_OUTPUT"
+          echo "reason=checkout ready ($source_desc)"
+          echo "PyJHora oracle checkout: $checkout_dir"
+          echo "Swiss Ephemeris dir:    $ephe_dir"
+
+      - name: Install optional oracle Python dependencies
+        id: oracle-deps
+        if: ${{ steps.oracle.outputs.available == 'true' }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          deps_ok=true
+          if [ -f "$PYJHORA_DIR/requirements.txt" ]; then
+            if ! python3 -m pip install --disable-pip-version-check --no-input -r "$PYJHORA_DIR/requirements.txt"; then
+              deps_ok=false
+            fi
+          fi
+          if [ "$deps_ok" = true ] && ! python3 -m pip install --disable-pip-version-check --no-input "pyswisseph==2.10.3.2"; then
+            deps_ok=false
+          fi
+          if [ "$deps_ok" = true ] && ! python3 -c "import swisseph; print('pyswisseph import ok:', getattr(swisseph, 'version', 'unknown'))"; then
+            deps_ok=false
+          fi
+          if [ "$deps_ok" = true ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Oracle Python environment unavailable::Could not install/import PyJHora requirements or pinned pyswisseph 2.10.3.2; oracle-parity is skipped and no parity result is claimed."
+          fi
+
+      - name: Oracle parity - live Python year-mode Rust test
+        if: ${{ steps.oracle-deps.outputs.available == 'true' }}
+        env:
+          PYTHON: python3
+        run: cargo test -p jyotish-dashas real_ephemeris_year_modes_match_live_python_oracle -- --ignored --nocapture
+
+      - name: Oracle parity - pyswisseph vs Rust ephemeris
+        if: ${{ steps.oracle-deps.outputs.available == 'true' }}
+        run: python3 parity/check_ephem.py
+
+      - name: Oracle parity - chart / arudhas / bhava / varnada
+        if: ${{ steps.oracle-deps.outputs.available == 'true' }}
+        run: python3 parity/check_chart.py
+
+      - name: Oracle parity - sphutas / doshas / argala
+        if: ${{ steps.oracle-deps.outputs.available == 'true' }}
+        run: python3 parity/check_chart_extra.py
+
+      - name: Oracle parity - chart remainder vectors
+        if: ${{ steps.oracle-deps.outputs.available == 'true' }}
+        run: python3 parity/check_chart_remainder.py
+
+      - name: Oracle parity - panchanga vectors
+        if: ${{ steps.oracle-deps.outputs.available == 'true' }}
+        run: python3 parity/check_panchanga.py
+
+      - name: Oracle parity - varga / nakshatra vectors
+        if: ${{ steps.oracle-deps.outputs.available == 'true' }}
+        run: python3 parity/check_vectors.py
+
+      - name: Oracle parity - Ashtakavarga
+        if: ${{ steps.oracle-deps.outputs.available == 'true' }}
+        run: python3 parity/check_ashtakavarga.py
+
+      - name: Oracle parity - Vimshottari dasha
+        if: ${{ steps.oracle-deps.outputs.available == 'true' }}
+        run: python3 parity/check_vimshottari.py
+
+      - name: Oracle parity - graha dasha families
+        if: ${{ steps.oracle-deps.outputs.available == 'true' }}
+        run: python3 parity/check_graha_dashas.py
+
+      - name: Oracle parity - rasi dasha systems
+        if: ${{ steps.oracle-deps.outputs.available == 'true' }}
+        run: python3 parity/check_rasi.py
+
+      - name: Oracle parity - Tajaka
+        if: ${{ steps.oracle-deps.outputs.available == 'true' }}
+        run: python3 parity/check_tajaka.py
+
+      - name: Oracle parity - Yogas
+        if: ${{ steps.oracle-deps.outputs.available == 'true' }}
+        run: python3 parity/check_yogas.py
+
+      - name: Oracle parity - compatibility (exhaustive)
+        if: ${{ steps.oracle-deps.outputs.available == 'true' }}
+        run: python3 parity/check_match.py
+
+      - name: Capture provenance
+        if: always()
+        run: |
+          python3 scripts/capture_provenance.py --output "$RUNNER_TEMP/provenance-oracle.json" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload provenance JSON
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: provenance-${{ github.run_id }}-${{ github.job }}
+          path: ${{ runner.temp }}/provenance-oracle.json
+          if-no-files-found: warn
+
+      - name: Report oracle-parity status
+        if: always()
+        shell: bash
+        env:
+          ORACLE_AVAILABLE: ${{ steps.oracle.outputs.available }}
+          ORACLE_REASON: ${{ steps.oracle.outputs.reason }}
+          ORACLE_DEPS_AVAILABLE: ${{ steps.oracle-deps.outputs.available }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          if [ "${ORACLE_AVAILABLE:-}" != "true" ]; then
+            reason="${ORACLE_REASON:-no PyJHora checkout is configured}"
+            echo "::notice title=oracle-parity skipped::${reason}; no parity result is claimed."
+            {
+              echo "### oracle-parity skipped"
+              echo ""
+              echo "Reason: ${reason}."
+              echo ""
+              echo "No PyJHora/pyswisseph parity result is claimed."
+            } >> "$GITHUB_STEP_SUMMARY"
+          elif [ "${ORACLE_DEPS_AVAILABLE:-}" != "true" ]; then
+            echo "::notice title=oracle-parity skipped::Oracle Python environment unavailable; no parity result is claimed."
+            {
+              echo "### oracle-parity skipped"
+              echo ""
+              echo "Reason: oracle Python dependencies (pyswisseph 2.10.3.2 or PyJHora requirements) could not be prepared."
+              echo ""
+              echo "No PyJHora/pyswisseph parity result is claimed."
+            } >> "$GITHUB_STEP_SUMMARY"
+          elif [ "${JOB_STATUS:-}" = "success" ]; then
+            echo "::notice title=oracle-parity complete::Configured PyJHora/pyswisseph parity checks passed."
+            {
+              echo "### oracle-parity passed"
+              echo ""
+              echo "Configured PyJHora/pyswisseph core parity scripts completed successfully."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning title=oracle-parity incomplete::One or more oracle parity checks failed; no successful parity result is claimed."
+            {
+              echo "### oracle-parity failed"
+              echo ""
+              echo "One or more oracle parity checks failed. No successful parity result is claimed."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi

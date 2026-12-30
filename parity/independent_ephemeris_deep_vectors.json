@@ -1,0 +1,1856 @@
+{
+  "metadata": {
+    "description": "Independent Horizons reference vectors for parity/check_independent_ephemeris_deep.py. Raw values are from NASA/JPL Horizons (DE441); no PyJHora/Swiss-derived numbers are stored here.",
+    "reference_service": "NASA/JPL Horizons On-Line Ephemeris System API (https://ssd.jpl.nasa.gov/api/horizons.api)",
+    "horizons_api_version": "1.2",
+    "horizons_ephemeris": "DE441 (JPL Horizons production DE44x ephemeris; successor to DE440 for these bodies)",
+    "retrieved_utc": "2026-12-30T03:22:29Z",
+    "center": "500@399 (Earth geocenter)",
+    "geometric_vector_query": {
+      "EPHEM_TYPE": "'VECTORS'",
+      "CENTER": "'500@399'",
+      "TLIST_TYPE": "'JD'",
+      "TIME_TYPE": "'TDB'",
+      "REF_PLANE": "'ECLIPTIC'",
+      "REF_SYSTEM": "'ICRF'",
+      "VEC_TABLE": "'1'",
+      "VEC_CORR": "'NONE'",
+      "OUT_UNITS": "'AU-D'",
+      "OBJ_DATA": "'NO'",
+      "MAKE_EPHEM": "'YES'",
+      "CAL_FORMAT": "'JD'",
+      "note": "Geometric (no light-time/aberration/deflection) geocentric position, ecliptic of J2000.0, AU."
+    },
+    "time_scales": {
+      "jd_tt_queried": "JD_UT + Delta-T_seconds/86400 using the same Swiss-default Delta-T model as check_independent_ephemeris.py so reference and Rust evaluate at the same TT/TDB physical epoch.",
+      "jd_tdb_queried": "Set equal to JD_TT; |TDB-TT| < 2 ms."
+    },
+    "grids": {
+      "panchanga": {
+        "label": "panchanga-1990-01-01T12Z..1990-01-02T12Z",
+        "jd_start_ut": 2447893.0,
+        "step_days": 0.020833333333333332,
+        "count": 49,
+        "bodies": [
+          "Sun",
+          "Moon"
+        ]
+      },
+      "ingress": [
+        {
+          "label": "Sun-Capricorn-1990",
+          "jd_start_ut": 2447904.6666666665,
+          "step_days": 0.08333333333333333,
+          "count": 25,
+          "boundary_deg": 270.0,
+          "expected_sign_index": 9
+        },
+        {
+          "label": "Sun-Aries-2024",
+          "jd_start_ut": 2460413.125,
+          "step_days": 0.08333333333333333,
+          "count": 25,
+          "boundary_deg": 0.0,
+          "expected_sign_index": 0
+        }
+      ]
+    }
+  },
+  "panchanga_grid": {
+    "label": "panchanga-1990-01-01T12Z..1990-01-02T12Z",
+    "nodes": [
+      {
+        "jd_ut": 2447893.0,
+        "delta_t_seconds": 56.857083,
+        "jd_tt_queried": 2447893.000658068,
+        "jd_tdb_queried": 2447893.000658068,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.186893696886,
+            -0.965403898655,
+            -2.1125226e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002265944153,
+            -0.001134492681,
+            6.5039435e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.0208333335,
+        "delta_t_seconds": 56.85712,
+        "jd_tt_queried": 2447893.021491402,
+        "jd_tdb_queried": 2447893.021491402,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.187251480093,
+            -0.965334246731,
+            -2.1109144e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002271079513,
+            -0.00112318387,
+            6.6110475e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.0416666665,
+        "delta_t_seconds": 56.857157,
+        "jd_tt_queried": 2447893.0423247353,
+        "jd_tdb_queried": 2447893.0423247353,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.187609237326,
+            -0.965264464086,
+            -2.1093078e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002276160212,
+            -0.00111184858,
+            6.717992e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.0625,
+        "delta_t_seconds": 56.857194,
+        "jd_tt_queried": 2447893.0631580693,
+        "jd_tdb_queried": 2447893.0631580693,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.187966968569,
+            -0.965194550725,
+            -2.1077029e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.0022811861,
+            -0.001100487067,
+            6.8247744e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.0833333335,
+        "delta_t_seconds": 56.857231,
+        "jd_tt_queried": 2447893.083991403,
+        "jd_tdb_queried": 2447893.083991403,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.188324673761,
+            -0.965124506663,
+            -2.1060998e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.00228615703,
+            -0.001089099587,
+            6.9313921e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.1041666665,
+        "delta_t_seconds": 56.857268,
+        "jd_tt_queried": 2447893.1048247367,
+        "jd_tdb_queried": 2447893.1048247367,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.188682352838,
+            -0.965054331916,
+            -2.1044983e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002291072853,
+            -0.0010776864,
+            7.0378423e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.125,
+        "delta_t_seconds": 56.857306,
+        "jd_tt_queried": 2447893.1256580707,
+        "jd_tdb_queried": 2447893.1256580707,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.189040005757,
+            -0.964984026495,
+            -2.1028987e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002295933424,
+            -0.001066247765,
+            7.1441224e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.1458333335,
+        "delta_t_seconds": 56.857343,
+        "jd_tt_queried": 2447893.1464914046,
+        "jd_tdb_queried": 2447893.1464914046,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.189397632468,
+            -0.964913590411,
+            -2.1013009e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002300738598,
+            -0.001054783942,
+            7.2502298e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.1666666665,
+        "delta_t_seconds": 56.85738,
+        "jd_tt_queried": 2447893.167324738,
+        "jd_tdb_queried": 2447893.167324738,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.189755232906,
+            -0.964843023681,
+            -2.0997049e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002305488231,
+            -0.001043295192,
+            7.3561618e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.1875,
+        "delta_t_seconds": 56.857417,
+        "jd_tt_queried": 2447893.188158072,
+        "jd_tdb_queried": 2447893.188158072,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.190112807051,
+            -0.964772326311,
+            -2.0981108e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002310182181,
+            -0.001031781776,
+            7.4619157e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.2083333335,
+        "delta_t_seconds": 56.857454,
+        "jd_tt_queried": 2447893.208991406,
+        "jd_tdb_queried": 2447893.208991406,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.190470354838,
+            -0.964701498317,
+            -2.0965186e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002314820307,
+            -0.001020243958,
+            7.567489e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.2291666665,
+        "delta_t_seconds": 56.857491,
+        "jd_tt_queried": 2447893.2298247395,
+        "jd_tdb_queried": 2447893.2298247395,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.190827876217,
+            -0.964630539712,
+            -2.0949283e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002319402469,
+            -0.001008682001,
+            7.6728789e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.25,
+        "delta_t_seconds": 56.857529,
+        "jd_tt_queried": 2447893.2506580735,
+        "jd_tdb_queried": 2447893.2506580735,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.191185371122,
+            -0.964559450511,
+            -2.09334e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002323928529,
+            -0.000997096171,
+            7.7780829e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.2708333335,
+        "delta_t_seconds": 56.857566,
+        "jd_tt_queried": 2447893.271491407,
+        "jd_tdb_queried": 2447893.271491407,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.191542839535,
+            -0.96448823072,
+            -2.0917538e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002328398349,
+            -0.00098548673,
+            7.8830983e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.2916666665,
+        "delta_t_seconds": 56.857603,
+        "jd_tt_queried": 2447893.2923247404,
+        "jd_tdb_queried": 2447893.2923247404,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.191900281374,
+            -0.96441688036,
+            -2.0901695e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002332811793,
+            -0.000973853947,
+            7.9879224e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.3125,
+        "delta_t_seconds": 56.85764,
+        "jd_tt_queried": 2447893.3131580744,
+        "jd_tdb_queried": 2447893.3131580744,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.192257696621,
+            -0.964345399436,
+            -2.0885873e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002337168727,
+            -0.000962198087,
+            8.0925526e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.3333333335,
+        "delta_t_seconds": 56.857677,
+        "jd_tt_queried": 2447893.3339914083,
+        "jd_tdb_queried": 2447893.3339914083,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.192615085211,
+            -0.964273787965,
+            -2.0870073e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002341469017,
+            -0.000950519419,
+            8.1969863e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.3541666665,
+        "delta_t_seconds": 56.857714,
+        "jd_tt_queried": 2447893.354824742,
+        "jd_tdb_queried": 2447893.354824742,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.192972447092,
+            -0.964202045959,
+            -2.0854293e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002345712531,
+            -0.000938818211,
+            8.3012209e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.375,
+        "delta_t_seconds": 56.857751,
+        "jd_tt_queried": 2447893.375658076,
+        "jd_tdb_queried": 2447893.375658076,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.193329782216,
+            -0.964130173431,
+            -2.0838536e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002349899137,
+            -0.000927094733,
+            8.4052537e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.3958333335,
+        "delta_t_seconds": 56.857789,
+        "jd_tt_queried": 2447893.3964914097,
+        "jd_tdb_queried": 2447893.3964914097,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.193687090541,
+            -0.964058170392,
+            -2.08228e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002354028708,
+            -0.000915349255,
+            8.5090821e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.4166666665,
+        "delta_t_seconds": 56.857826,
+        "jd_tt_queried": 2447893.4173247432,
+        "jd_tdb_queried": 2447893.4173247432,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.194044371976,
+            -0.963986036863,
+            -2.0807086e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002358101113,
+            -0.000903582048,
+            8.6127034e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.4375,
+        "delta_t_seconds": 56.857863,
+        "jd_tt_queried": 2447893.438158077,
+        "jd_tdb_queried": 2447893.438158077,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.194401626537,
+            -0.963913772846,
+            -2.0791396e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002362116226,
+            -0.000891793384,
+            8.7161152e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.4583333335,
+        "delta_t_seconds": 56.8579,
+        "jd_tt_queried": 2447893.458991411,
+        "jd_tdb_queried": 2447893.458991411,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.194758854132,
+            -0.963841378359,
+            -2.0775728e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002366073922,
+            -0.000879983534,
+            8.8193146e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.4791666665,
+        "delta_t_seconds": 56.857937,
+        "jd_tt_queried": 2447893.4798247446,
+        "jd_tdb_queried": 2447893.4798247446,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.195116054721,
+            -0.963768853416,
+            -2.0760083e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002369974076,
+            -0.000868152774,
+            8.9222992e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.5,
+        "delta_t_seconds": 56.857974,
+        "jd_tt_queried": 2447893.5006580786,
+        "jd_tdb_queried": 2447893.5006580786,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.195473228253,
+            -0.963696198028,
+            -2.0744462e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002373816565,
+            -0.000856301376,
+            9.0250662e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.5208333335,
+        "delta_t_seconds": 56.858012,
+        "jd_tt_queried": 2447893.5214914125,
+        "jd_tdb_queried": 2447893.5214914125,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.19583037468,
+            -0.96362341221,
+            -2.0728865e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002377601268,
+            -0.000844429617,
+            9.1276132e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.5416666665,
+        "delta_t_seconds": 56.858049,
+        "jd_tt_queried": 2447893.5423247456,
+        "jd_tdb_queried": 2447893.5423247456,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.196187493934,
+            -0.963550495977,
+            -2.0713292e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002381328064,
+            -0.000832537771,
+            9.2299375e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.5625,
+        "delta_t_seconds": 56.858086,
+        "jd_tt_queried": 2447893.5631580795,
+        "jd_tdb_queried": 2447893.5631580795,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.196544585999,
+            -0.963477449336,
+            -2.0697744e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002384996833,
+            -0.000820626115,
+            9.3320364e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.5833333335,
+        "delta_t_seconds": 56.858123,
+        "jd_tt_queried": 2447893.5839914135,
+        "jd_tdb_queried": 2447893.5839914135,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.196901650792,
+            -0.963404272307,
+            -2.068222e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002388607459,
+            -0.000808694927,
+            9.4339074e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.6041666665,
+        "delta_t_seconds": 56.85816,
+        "jd_tt_queried": 2447893.604824747,
+        "jd_tdb_queried": 2447893.604824747,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.197258688297,
+            -0.963330964896,
+            -2.0666722e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002392159826,
+            -0.000796744484,
+            9.535548e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.625,
+        "delta_t_seconds": 56.858197,
+        "jd_tt_queried": 2447893.625658081,
+        "jd_tdb_queried": 2447893.625658081,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.197615698447,
+            -0.96325752712,
+            -2.0651249e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002395653817,
+            -0.000784775065,
+            9.6369554e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.6458333335,
+        "delta_t_seconds": 56.858235,
+        "jd_tt_queried": 2447893.646491415,
+        "jd_tdb_queried": 2447893.646491415,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.197972681193,
+            -0.963183958992,
+            -2.0635801e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.00239908932,
+            -0.000772786949,
+            9.7381271e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.6666666665,
+        "delta_t_seconds": 56.858272,
+        "jd_tt_queried": 2447893.6673247484,
+        "jd_tdb_queried": 2447893.6673247484,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.19832963647,
+            -0.963110260529,
+            -2.062038e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002402466222,
+            -0.000760780417,
+            9.8390606e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.6875,
+        "delta_t_seconds": 56.858309,
+        "jd_tt_queried": 2447893.6881580823,
+        "jd_tdb_queried": 2447893.6881580823,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.198686564259,
+            -0.963036431737,
+            -2.0604986e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002405784413,
+            -0.00074875575,
+            9.9397532e-05
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.7083333335,
+        "delta_t_seconds": 56.858346,
+        "jd_tt_queried": 2447893.7089914163,
+        "jd_tdb_queried": 2447893.7089914163,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.199043464495,
+            -0.962962472633,
+            -2.0589618e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002409043783,
+            -0.000736713228,
+            0.000100402023
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.7291666665,
+        "delta_t_seconds": 56.858383,
+        "jd_tt_queried": 2447893.7298247498,
+        "jd_tdb_queried": 2447893.7298247498,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.199400337136,
+            -0.962888383229,
+            -2.0574277e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002412244223,
+            -0.000724653135,
+            0.000101404055
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.75,
+        "delta_t_seconds": 56.85842,
+        "jd_tt_queried": 2447893.7506580837,
+        "jd_tdb_queried": 2447893.7506580837,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.199757182118,
+            -0.962814163541,
+            -2.0558963e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002415385628,
+            -0.000712575754,
+            0.000102403601
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.7708333335,
+        "delta_t_seconds": 56.858458,
+        "jd_tt_queried": 2447893.7714914177,
+        "jd_tdb_queried": 2447893.7714914177,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.200113999399,
+            -0.962739813581,
+            -2.0543678e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002418467891,
+            -0.000700481368,
+            0.000103400635
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.7916666665,
+        "delta_t_seconds": 56.858495,
+        "jd_tt_queried": 2447893.792324751,
+        "jd_tdb_queried": 2447893.792324751,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.200470788912,
+            -0.962665333366,
+            -2.052842e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002421490909,
+            -0.000688370262,
+            0.000104395131
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.8125,
+        "delta_t_seconds": 56.858532,
+        "jd_tt_queried": 2447893.8131580846,
+        "jd_tdb_queried": 2447893.8131580846,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.200827550641,
+            -0.962590722902,
+            -2.051319e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.00242445458,
+            -0.000676242721,
+            0.000105387066
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.8333333335,
+        "delta_t_seconds": 56.858569,
+        "jd_tt_queried": 2447893.8339914186,
+        "jd_tdb_queried": 2447893.8339914186,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.201184284521,
+            -0.962515982208,
+            -2.0497989e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002427358801,
+            -0.00066409903,
+            0.000106376411
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.8541666665,
+        "delta_t_seconds": 56.858606,
+        "jd_tt_queried": 2447893.854824752,
+        "jd_tdb_queried": 2447893.854824752,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.201540990485,
+            -0.962441111298,
+            -2.0482817e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002430203474,
+            -0.000651939477,
+            0.000107363143
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.875,
+        "delta_t_seconds": 56.858644,
+        "jd_tt_queried": 2447893.875658086,
+        "jd_tdb_queried": 2447893.875658086,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.201897668517,
+            -0.962366110181,
+            -2.0467674e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002432988501,
+            -0.000639764347,
+            0.000108347236
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.8958333335,
+        "delta_t_seconds": 56.858681,
+        "jd_tt_queried": 2447893.89649142,
+        "jd_tdb_queried": 2447893.89649142,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.20225431855,
+            -0.962290978872,
+            -2.0452561e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002435713783,
+            -0.00062757393,
+            0.000109328664
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.9166666665,
+        "delta_t_seconds": 56.858718,
+        "jd_tt_queried": 2447893.9173247535,
+        "jd_tdb_queried": 2447893.9173247535,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.202610940521,
+            -0.96221571739,
+            -2.0437478e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002438379226,
+            -0.000615368514,
+            0.000110307402
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.9375,
+        "delta_t_seconds": 56.858755,
+        "jd_tt_queried": 2447893.9381580874,
+        "jd_tdb_queried": 2447893.9381580874,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.202967534411,
+            -0.962140325741,
+            -2.0422424e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002440984736,
+            -0.000603148386,
+            0.000111283424
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.9583333335,
+        "delta_t_seconds": 56.858792,
+        "jd_tt_queried": 2447893.9589914214,
+        "jd_tdb_queried": 2447893.9589914214,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.203324100155,
+            -0.962064803941,
+            -2.0407402e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.00244353022,
+            -0.000590913838,
+            0.000112256706
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447893.9791666665,
+        "delta_t_seconds": 56.858829,
+        "jd_tt_queried": 2447893.979824755,
+        "jd_tdb_queried": 2447893.979824755,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.203680637704,
+            -0.961989152006,
+            -2.0392409e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002446015587,
+            -0.00057866516,
+            0.000113227222
+          ]
+        }
+      },
+      {
+        "jd_ut": 2447894.0,
+        "delta_t_seconds": 56.858867,
+        "jd_tt_queried": 2447894.000658089,
+        "jd_tdb_queried": 2447894.000658089,
+        "Sun": {
+          "horizons_command": "10",
+          "geometric_ecliptic_j2000_au": [
+            0.204037147008,
+            -0.961913369947,
+            -2.0377449e-05
+          ]
+        },
+        "Moon": {
+          "horizons_command": "301",
+          "geometric_ecliptic_j2000_au": [
+            0.002448440747,
+            -0.000566402642,
+            0.000114194946
+          ]
+        }
+      }
+    ]
+  },
+  "ingress_grids": {
+    "Sun-Capricorn-1990": {
+      "boundary_deg": 270.0,
+      "expected_sign_index": 9,
+      "nodes": [
+        {
+          "jd_ut": 2447904.6666666665,
+          "delta_t_seconds": 56.877967,
+          "jd_tt_queried": 2447904.6673249765,
+          "jd_tdb_queried": 2447904.6673249765,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.381818479099,
+              -0.90637621792,
+              -1.9817232e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2447904.75,
+          "delta_t_seconds": 56.878116,
+          "jd_tt_queried": 2447904.7506583114,
+          "jd_tdb_queried": 2447904.7506583114,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.383162239916,
+              -0.905813714156,
+              -1.9854128e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2447904.833333333,
+          "delta_t_seconds": 56.878266,
+          "jd_tt_queried": 2447904.8339916463,
+          "jd_tdb_queried": 2447904.8339916463,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.384505181796,
+              -0.905249261466,
+              -1.9890949e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2447904.9166666665,
+          "delta_t_seconds": 56.878416,
+          "jd_tt_queried": 2447904.9173249817,
+          "jd_tdb_queried": 2447904.9173249817,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.385847301982,
+              -0.904682860905,
+              -1.9927675e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2447905.0,
+          "delta_t_seconds": 56.878566,
+          "jd_tt_queried": 2447905.0006583165,
+          "jd_tdb_queried": 2447905.0006583165,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.387188597664,
+              -0.904114513554,
+              -1.9964285e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2447905.083333333,
+          "delta_t_seconds": 56.878715,
+          "jd_tt_queried": 2447905.0839916514,
+          "jd_tdb_queried": 2447905.0839916514,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.388529066082,
+              -0.903544220476,
+              -2.0000758e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2447905.1666666665,
+          "delta_t_seconds": 56.878865,
+          "jd_tt_queried": 2447905.167324987,
+          "jd_tdb_queried": 2447905.167324987,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.38986870451,
+              -0.90297198272,
+              -2.0037076e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2447905.25,
+          "delta_t_seconds": 56.879015,
+          "jd_tt_queried": 2447905.250658322,
+          "jd_tdb_queried": 2447905.250658322,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.391207510139,
+              -0.902397801373,
+              -2.0073219e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2447905.333333333,
+          "delta_t_seconds": 56.879165,
+          "jd_tt_queried": 2447905.3339916565,
+          "jd_tdb_queried": 2447905.3339916565,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.392545480195,
+              -0.90182167751,
+              -2.0109166e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2447905.4166666665,
+          "delta_t_seconds": 56.879315,
+          "jd_tt_queried": 2447905.417324992,
+          "jd_tdb_queried": 2447905.417324992,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.393882611907,
+              -0.901243612204,
+              -2.0144899e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2447905.5,
+          "delta_t_seconds": 56.879464,
+          "jd_tt_queried": 2447905.5006583272,
+          "jd_tdb_queried": 2447905.5006583272,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.395218902497,
+              -0.900663606538,
+              -2.0180398e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2447905.583333333,
+          "delta_t_seconds": 56.879614,
+          "jd_tt_queried": 2447905.5839916617,
+          "jd_tdb_queried": 2447905.5839916617,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.396554349191,
+              -0.900081661593,
+              -2.0215644e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2447905.6666666665,
+          "delta_t_seconds": 56.879764,
+          "jd_tt_queried": 2447905.667324997,
+          "jd_tdb_queried": 2447905.667324997,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.397888949192,
+              -0.899497778464,
+              -2.0250619e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2447905.75,
+          "delta_t_seconds": 56.879914,
+          "jd_tt_queried": 2447905.7506583324,
+          "jd_tdb_queried": 2447905.7506583324,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.39922269972,
+              -0.898911958238,
+              -2.0285304e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2447905.833333333,
+          "delta_t_seconds": 56.880064,
+          "jd_tt_queried": 2447905.8339916673,
+          "jd_tdb_queried": 2447905.8339916673,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.400555597988,
+              -0.898324202012,
+              -2.031968e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2447905.9166666665,
+          "delta_t_seconds": 56.880214,
+          "jd_tt_queried": 2447905.917325002,
+          "jd_tdb_queried": 2447905.917325002,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.401887641215,
+              -0.897734510882,
+              -2.035373e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2447906.0,
+          "delta_t_seconds": 56.880363,
+          "jd_tt_queried": 2447906.0006583375,
+          "jd_tdb_queried": 2447906.0006583375,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.403218826594,
+              -0.897142885958,
+              -2.0387436e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2447906.083333333,
+          "delta_t_seconds": 56.880513,
+          "jd_tt_queried": 2447906.0839916724,
+          "jd_tdb_queried": 2447906.0839916724,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.404549151338,
+              -0.896549328343,
+              -2.0420779e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2447906.1666666665,
+          "delta_t_seconds": 56.880663,
+          "jd_tt_queried": 2447906.1673250077,
+          "jd_tdb_queried": 2447906.1673250077,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.405878612675,
+              -0.89595383914,
+              -2.0453743e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2447906.25,
+          "delta_t_seconds": 56.880813,
+          "jd_tt_queried": 2447906.2506583426,
+          "jd_tdb_queried": 2447906.2506583426,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.407207207762,
+              -0.895356419483,
+              -2.0486311e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2447906.333333333,
+          "delta_t_seconds": 56.880963,
+          "jd_tt_queried": 2447906.3339916775,
+          "jd_tdb_queried": 2447906.3339916775,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.408534933824,
+              -0.894757070482,
+              -2.0518464e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2447906.4166666665,
+          "delta_t_seconds": 56.881113,
+          "jd_tt_queried": 2447906.417325013,
+          "jd_tdb_queried": 2447906.417325013,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.409861788057,
+              -0.894155793262,
+              -2.0550187e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2447906.5,
+          "delta_t_seconds": 56.881263,
+          "jd_tt_queried": 2447906.5006583477,
+          "jd_tdb_queried": 2447906.5006583477,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.411187767668,
+              -0.893552588947,
+              -2.0581463e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2447906.583333333,
+          "delta_t_seconds": 56.881413,
+          "jd_tt_queried": 2447906.5839916826,
+          "jd_tdb_queried": 2447906.5839916826,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.412512869838,
+              -0.892947458677,
+              -2.0612275e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2447906.6666666665,
+          "delta_t_seconds": 56.881563,
+          "jd_tt_queried": 2447906.667325018,
+          "jd_tdb_queried": 2447906.667325018,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.413837091766,
+              -0.892340403586,
+              -2.0642608e-05
+            ]
+          }
+        }
+      ]
+    },
+    "Sun-Aries-2024": {
+      "boundary_deg": 0.0,
+      "expected_sign_index": 0,
+      "nodes": [
+        {
+          "jd_ut": 2460413.125,
+          "delta_t_seconds": 69.073283,
+          "jd_tt_queried": 2460413.1257994594,
+          "jd_tdb_queried": 2460413.1257994594,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.92385450146,
+              0.389472482468,
+              -2.4754105e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2460413.2083333335,
+          "delta_t_seconds": 69.073261,
+          "jd_tt_queried": 2460413.2091327924,
+          "jd_tdb_queried": 2460413.2091327924,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.923319372151,
+              0.390798795396,
+              -2.4793883e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2460413.2916666665,
+          "delta_t_seconds": 69.073238,
+          "jd_tt_queried": 2460413.2924661255,
+          "jd_tdb_queried": 2460413.2924661255,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.922782357406,
+              0.392124300044,
+              -2.4834566e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2460413.375,
+          "delta_t_seconds": 69.073216,
+          "jd_tt_queried": 2460413.3757994585,
+          "jd_tdb_queried": 2460413.3757994585,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.922243458686,
+              0.393448993744,
+              -2.4876162e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2460413.4583333335,
+          "delta_t_seconds": 69.073194,
+          "jd_tt_queried": 2460413.459132792,
+          "jd_tdb_queried": 2460413.459132792,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.921702677447,
+              0.394772873846,
+              -2.491868e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2460413.5416666665,
+          "delta_t_seconds": 69.073172,
+          "jd_tt_queried": 2460413.5424661245,
+          "jd_tdb_queried": 2460413.5424661245,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.921160015167,
+              0.396095937665,
+              -2.4962125e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2460413.625,
+          "delta_t_seconds": 69.073149,
+          "jd_tt_queried": 2460413.6257994575,
+          "jd_tdb_queried": 2460413.6257994575,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.920615473309,
+              0.397418182565,
+              -2.5006504e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2460413.7083333335,
+          "delta_t_seconds": 69.073127,
+          "jd_tt_queried": 2460413.709132791,
+          "jd_tdb_queried": 2460413.709132791,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.920069053344,
+              0.398739605904,
+              -2.5051822e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2460413.7916666665,
+          "delta_t_seconds": 69.073105,
+          "jd_tt_queried": 2460413.7924661236,
+          "jd_tdb_queried": 2460413.7924661236,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.919520756745,
+              0.400060205044,
+              -2.5098086e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2460413.875,
+          "delta_t_seconds": 69.073083,
+          "jd_tt_queried": 2460413.875799457,
+          "jd_tdb_queried": 2460413.875799457,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.918970584987,
+              0.401379977357,
+              -2.5145301e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2460413.9583333335,
+          "delta_t_seconds": 69.07306,
+          "jd_tt_queried": 2460413.95913279,
+          "jd_tdb_queried": 2460413.95913279,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.918418539547,
+              0.402698920217,
+              -2.519347e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2460414.0416666665,
+          "delta_t_seconds": 69.073038,
+          "jd_tt_queried": 2460414.042466123,
+          "jd_tdb_queried": 2460414.042466123,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.917864621907,
+              0.404017031008,
+              -2.5242598e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2460414.125,
+          "delta_t_seconds": 69.073016,
+          "jd_tt_queried": 2460414.125799456,
+          "jd_tdb_queried": 2460414.125799456,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.917308833546,
+              0.405334307119,
+              -2.5292689e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2460414.2083333335,
+          "delta_t_seconds": 69.072994,
+          "jd_tt_queried": 2460414.2091327896,
+          "jd_tdb_queried": 2460414.2091327896,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.916751175944,
+              0.406650745958,
+              -2.5343746e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2460414.2916666665,
+          "delta_t_seconds": 69.072971,
+          "jd_tt_queried": 2460414.292466122,
+          "jd_tdb_queried": 2460414.292466122,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.916191650604,
+              0.407966344883,
+              -2.5395772e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2460414.375,
+          "delta_t_seconds": 69.072949,
+          "jd_tt_queried": 2460414.375799455,
+          "jd_tdb_queried": 2460414.375799455,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.915630258996,
+              0.409281101345,
+              -2.544877e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2460414.4583333335,
+          "delta_t_seconds": 69.072927,
+          "jd_tt_queried": 2460414.4591327887,
+          "jd_tdb_queried": 2460414.4591327887,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.915067002608,
+              0.410595012757,
+              -2.5502741e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2460414.5416666665,
+          "delta_t_seconds": 69.072905,
+          "jd_tt_queried": 2460414.5424661213,
+          "jd_tdb_queried": 2460414.5424661213,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.914501882954,
+              0.411908076487,
+              -2.5557689e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2460414.625,
+          "delta_t_seconds": 69.072882,
+          "jd_tt_queried": 2460414.6257994547,
+          "jd_tdb_queried": 2460414.6257994547,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.913934901492,
+              0.413220290038,
+              -2.5613613e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2460414.7083333335,
+          "delta_t_seconds": 69.07286,
+          "jd_tt_queried": 2460414.709132788,
+          "jd_tdb_queried": 2460414.709132788,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.913366059748,
+              0.41453165077,
+              -2.5670515e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2460414.7916666665,
+          "delta_t_seconds": 69.072838,
+          "jd_tt_queried": 2460414.792466121,
+          "jd_tdb_queried": 2460414.792466121,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.912795359202,
+              0.415842156153,
+              -2.5728397e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2460414.875,
+          "delta_t_seconds": 69.072816,
+          "jd_tt_queried": 2460414.875799454,
+          "jd_tdb_queried": 2460414.875799454,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.912222801355,
+              0.417151803622,
+              -2.5787257e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2460414.9583333335,
+          "delta_t_seconds": 69.072793,
+          "jd_tt_queried": 2460414.9591327873,
+          "jd_tdb_queried": 2460414.9591327873,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.911648387707,
+              0.418460590624,
+              -2.5847096e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2460415.0416666665,
+          "delta_t_seconds": 69.072771,
+          "jd_tt_queried": 2460415.04246612,
+          "jd_tdb_queried": 2460415.04246612,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.911072119757,
+              0.419768514612,
+              -2.5907914e-05
+            ]
+          }
+        },
+        {
+          "jd_ut": 2460415.125,
+          "delta_t_seconds": 69.072749,
+          "jd_tt_queried": 2460415.125799453,
+          "jd_tdb_queried": 2460415.125799453,
+          "Sun": {
+            "horizons_command": "10",
+            "geometric_ecliptic_j2000_au": [
+              0.910493999009,
+              0.421075573042,
+              -2.5969709e-05
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

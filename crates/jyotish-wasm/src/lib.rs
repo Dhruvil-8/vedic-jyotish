@@ -122,7 +122,7 @@ impl JsEphemeris {
         let read = |name: &str| -> Option<String> {
             Reflect::get(&self.provider, &JsValue::from_str(name))
                 .ok()
-                .and_then(|v| v.as_str().map(|s| canonical_ayan(s.to_string())))
+                .and_then(|v| v.as_string().map(canonical_ayan))
         };
         if let Some(a) = read("ayanamsa") {
             ayan = a;
@@ -130,22 +130,22 @@ impl JsEphemeris {
         if let Some(n) = Reflect::get(&self.provider, &JsValue::from_str("nodeType"))
             .or_else(|_| Reflect::get(&self.provider, &JsValue::from_str("node_type")))
             .ok()
-            .and_then(|v| v.as_str().map(|s| canonical_node(s.to_string())))
+            .and_then(|v| v.as_string().map(canonical_node))
         {
             node = n;
         }
         if let Ok(prof) = Reflect::get(&self.provider, &JsValue::from_str("profile")) {
             if prof.is_object() {
                 if let Ok(v) = Reflect::get(&prof, &JsValue::from_str("ayanamsa")) {
-                    if let Some(a) = v.as_str() {
-                        ayan = canonical_ayan(a.to_string());
+                    if let Some(a) = v.as_string() {
+                        ayan = canonical_ayan(a);
                     }
                 }
                 if let Ok(v) = Reflect::get(&prof, &JsValue::from_str("node_type"))
                     .or_else(|_| Reflect::get(&prof, &JsValue::from_str("nodeType")))
                 {
-                    if let Some(n) = v.as_str() {
-                        node = canonical_node(n.to_string());
+                    if let Some(n) = v.as_string() {
+                        node = canonical_node(n);
                     }
                 }
             }
