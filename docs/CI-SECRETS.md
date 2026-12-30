@@ -131,6 +131,7 @@ environment variables):
 - `python3 parity/check_tajaka.py` - Tajaka annual chart + sahams
 - `python3 parity/check_yogas.py` - Ava-Saha + classical yogas
 - `python3 parity/check_match.py` - exhaustive compatibility oracle dump
+- `python3 parity/check_all_endpoints.py` with `HOSTED_BASE=http://127.0.0.1:17869` against a locally started `uvicorn app.main:app` from the configured PyJHora checkout — full 43-row REST + MCP endpoint matrix (25 pass, 9 documented divergences, 9 extension rows, 0 failures against the local PyJHora FastAPI layout)
 
 Harnesses whose Rust example hard-codes a Windows-only ephemeris path
 (`check_panchanga_ext.py`, `check_varnada_chakra.py`, `check_strengths.py`)
@@ -202,7 +203,16 @@ credential is needed for that directory.
   to a complete `.se1` directory. Missing or wrong ephemeris data is not
   parity-grade and must not be represented as such.
 
-## 4. Provenance capture
+## 4. Live API / MCP gate
+
+`lean-verification.yml` (`lean-differential` job) also builds
+`jyotish-api` and runs `python3 parity/check_live_api.py`, which starts the
+real server locally with bundled `ephe/` and checks readiness, validation,
+polar partial reports, three-profile concurrent isolation, HTTP + stdio MCP
+(49 tools), and missing-`EPHE_PATH` 503 behavior. No repository variables or
+secrets are needed.
+
+## 5. Provenance capture
 
 `scripts/capture_provenance.py` is stdlib-only and needs no secrets. Both
 the `lean-differential`/`lean-aeneas` jobs and the `oracle-parity` job run
@@ -226,7 +236,7 @@ Generated provenance JSON is diagnostic evidence and should not be
 committed. Use `python3 scripts/capture_provenance.py --output FILE` to write
 a copy locally; `--root` and `--ephe-dir` override discovery.
 
-## 5. Security checklist
+## 6. Security checklist
 
 - Keep `permissions: contents: read`; never grant write tokens to optional
   oracle/Aeneas jobs.

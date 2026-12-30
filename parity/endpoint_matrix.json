@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-12T04:55:19.734350+00:00",
+  "generated_at": "2026-12-30T05:20:46.091177+00:00",
   "mode": "online",
   "rust_port": 17870,
-  "hosted_base": "https://dhruvil8-pyjhora.hf.space",
+  "hosted_base": "http://127.0.0.1:17869",
   "observed_endpoint_state": {
     "POST /api/v1/chart/tajaka": "divergence",
     "POST /api/v1/chart/eclipse": "pass",
@@ -15,6 +15,8 @@
     "capabilities-shape",
     "eclipse-contact-labels",
     "eclipse-hosted-null-maximum",
+    "mcp-hosted-older-toolset",
+    "samples-fixture-body",
     "samples-name-set",
     "tajaka-hosted-sahams-bug",
     "yogas-text-block"
@@ -32,6 +34,8 @@
     "eclipse-hosted-null-maximum",
     "lagna-lahiri-frame",
     "mcp-hosted-extra-tools",
+    "mcp-hosted-older-toolset",
+    "samples-fixture-body",
     "samples-name-set",
     "tajaka-hosted-sahams-bug",
     "yogas-text-block"
@@ -47,7 +51,7 @@
       "endpoint": "GET /api/v1/capabilities",
       "case": "capabilities",
       "class": "divergence",
-      "details": "[capabilities-shape] hosted_impl_only=['eclipse_list'] rust_impl_only=['muhurta'] rust_planned=[]"
+      "details": "[capabilities-shape] hosted_impl_only=['eclipse_list'] rust_impl_only=['complete_chart', 'muhurta', 'muhurtha_verdict'] rust_planned=[]"
     },
     {
       "endpoint": "POST /api/v1/chart/full",
@@ -58,8 +62,8 @@
     {
       "endpoint": "POST /api/v1/chart/full",
       "case": "mumbai",
-      "class": "pass",
-      "details": "subset core exact (asc/planets)"
+      "class": "divergence",
+      "details": "[upagrahas-approx-tier] upagraha Gulika h=315.686066 r=136.399265; [upagrahas-approx-tier] upagraha Maandi h=329.53229 r=147.332994"
     },
     {
       "endpoint": "POST /api/v1/chart/full",
@@ -137,7 +141,7 @@
       "endpoint": "POST /api/v1/chart/sphutas",
       "case": "delhi",
       "class": "pass",
-      "details": "sphutas exact-tier exact within 0.002 deg (14 keys, max diff 0.000264 on deha) only_h=[] only_r=[]"
+      "details": "sphutas exact-tier exact within 0.002 deg (14 keys, max diff 0.000284 on deha) only_h=[] only_r=[]"
     },
     {
       "endpoint": "POST /api/v1/chart/doshas",
@@ -191,7 +195,7 @@
       "endpoint": "GET /api/v1/samples",
       "case": "list",
       "class": "divergence",
-      "details": "[samples-name-set] only_hosted=[] only_rust=['chart_full', 'compatibility_north', 'dasha_vimshottari', 'panchanga'] common=0"
+      "details": "[samples-name-set] only_hosted=['annual_dasha_mudda', 'bhava_chalit', 'dasha_narayana', 'dasha_yogini', 'eclipse_solar', 'longevity', 'muhurta', 'strength'] only_rust=[] common=4"
     },
     {
       "endpoint": "POST /api/v1/chart/tajaka",
@@ -221,7 +225,7 @@
       "endpoint": "GET /api/v1/samples/{name}",
       "case": "chart_full",
       "class": "divergence",
-      "details": "[samples-name-set] hosted 404 (empty samples dir on deployment), rust 200 with body"
+      "details": "[samples-fixture-body] sample bodies differ h_keys=['birth_data', 'profile', 'modules'] r_keys=['birth_data', 'modules', 'profile']"
     },
     {
       "endpoint": "/api/v1/ext/panchanga/exact-rise-set",
@@ -263,7 +267,7 @@
       "endpoint": "/api/v1/ext/eclipse/magnitude",
       "case": "reykjavik-2026-08-12",
       "class": "extension",
-      "details": "found=True imcce=1.0023136484870663 (anchor >0.5, Reykjavik 2026-08-12) raw_attr=20 event=True"
+      "details": "found=True imcce=1.0023136485633388 (anchor >0.5, Reykjavik 2026-08-12) raw_attr=20 event=True"
     },
     {
       "endpoint": "/api/v1/ext/chart/bhava-spans",
@@ -280,8 +284,8 @@
     {
       "endpoint": "POST /mcp/ tools/list",
       "case": "http",
-      "class": "pass",
-      "details": "rust 44 tools; hosted carries all 44 (hosted n=17)"
+      "class": "divergence",
+      "details": "[mcp-hosted-older-toolset] rust=49 (19 core + 3 add-on + 27 ext); hosted older toolset missing Rust core additions ['evaluate_muhurtha', 'get_complete_chart', 'get_muhurta_windows', 'get_rasi_chart', 'get_varga_chart']"
     },
     {
       "endpoint": "POST /mcp/ tools/call get_panchanga",
@@ -293,7 +297,7 @@
       "endpoint": "MCP stdio",
       "case": "tools/list+ping+get_panchanga",
       "class": "pass",
-      "details": "44 tools (14 core + 3 add-on + 27 ext), ping ok, tithi=5"
+      "details": "49 tools (19 core + 3 add-on + 27 ext), ping ok, tithi=5"
     }
   ]
 }

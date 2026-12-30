@@ -93,6 +93,11 @@ jobs:
       - name: OpenAPI/API contract check
         run: python3 parity/check_openapi_contract.py
 
+      - name: Live API + MCP + profile-isolation gate
+        run: |
+          cargo build --locked -p jyotish-api --bin jyotish-api
+          python3 parity/check_live_api.py --binary target/debug/jyotish-api
+
       - name: Lean executable differential check
         env:
           SKIP_LEAN_BUILD: "1"
@@ -432,6 +437,26 @@ jobs:
       - name: Oracle parity - compatibility (exhaustive)
         if: ${{ steps.oracle-deps.outputs.available == 'true' }}
         run: python3 parity/check_match.py
+
+      - name: Oracle parity - full 43-row endpoint matrix (local PyJHora FastAPI)
+        if: ${{ steps.oracle-deps.outputs.available == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd "$PYJHORA_DIR" && PYTHONPATH=. python3 -m uvicorn app.main:app --host 127.0.0.1 --port 17869 --log-level warning > "$RUNNER_TEMP/pyjhora-uvicorn.log" 2>&1) &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for _ in $(seq 1 120); do
+            if curl -fsS -o /dev/null http://127.0.0.1:17869/api/v1/capabilities; then ready=1; break; fi
+            sleep 0.5
+          done
+          if [ "$ready" -ne 1 ]; then
+            echo "::warning title=PyJHora local FastAPI unavailable::oracle server did not become ready; full matrix skipped."
+            cat "$RUNNER_TEMP/pyjhora-uvicorn.log" || true
+            exit 1
+          fi
+          HOSTED_BASE=http://127.0.0.1:17869 python3 parity/check_all_endpoints.py
 
       - name: Capture provenance
         if: always()

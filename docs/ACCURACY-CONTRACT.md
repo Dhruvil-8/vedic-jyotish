@@ -35,7 +35,7 @@ validation, and not a formal proof of `f64`, FFI, or external data.
 | Axis | Question answered | Evidence basis | Current status (per repo docs) |
 |---|---|---|---|
 | **Internal consistency** | Does the engine agree with itself across equivalent paths, repeated calls, boundary conventions, profiles, and transports? | Determinism tests, cross-endpoint comparison, Lean/Rust differential, profile-isolation tests. Tier A exact; Tier B per-field tolerance. | Rust tests, Lean/Rust differential (730 checks), and endpoint checks exist; comprehensive cross-endpoint/profile/concurrency matrix pending. |
-| **Reference parity** | Does the engine match pinned PyJHora + pyswisseph under identical inputs, flags, and ephemeris data? | Golden vectors, module harnesses, endpoint matrix. Exact except an explicit documented-divergence allowlist. | Recorded endpoint matrix (2026-12-12): 27 pass, 7 documented divergences, 9 extension checks, 0 stubs, 0 failures (43 rows). Snapshot-bound, not a proof. |
+| **Reference parity** | Does the engine match pinned PyJHora + pyswisseph under identical inputs, flags, and ephemeris data? | Golden vectors, module harnesses, endpoint matrix. Exact except an explicit documented-divergence allowlist. | Recorded endpoint matrix (2026-12-30, local PyJHora FastAPI; public hosted Space returned 404 during run): 25 pass, 9 documented divergences, 9 extension checks, 0 stubs, 0 failures (43 rows). Snapshot-bound, not a proof. |
 | **Independent astronomical truth** | Does the computed astronomy agree with a source independent of Swiss Ephemeris and PyJHora? | Cross-check against JPL DE440/DE441, Horizons, IMCCE/NASA, USNO, with time scale and ayanamsa convention pinned. | **INITIAL BASELINE RATIFIED FOR VALIDATED ROWS**: Sun/Moon 40/40 (max 1.445" tropical, 0.261" sidereal) plus planets 45+45, mean node 9, ascendant 8+8, panchanga 32 = 147/147, plus deep harness 775/775 (houses/MC/ascendant 656 for Placidus/Porphyry/equal × tropical/Lahiri; Sun rise/set 48 plus polar absence/null semantics 14; panchanga boundary side/index probes and transitions 45; two sidereal solar ingresses 12) = **922/922 checks pass** against cached JPL Horizons DE441/independent formulas (stdlib only); initial baseline tolerances are ratified for these scoped rows. Remaining house systems (Koch/Campanus/Regiomontanus/Sripati etc.), eclipses, moonrise/moonset, true node, non-Lahiri profiles, wider grid, and true crossings vs window extrapolation remain **PROPOSED/pending**; polar panchanga windows now return a partial 200 report with explicit `*_error` keys (unit-tested, not independently gated); no full truth claim. |
 | **API contract** | Do request/response shapes, validation, error codes, null/error semantics, determinism, capability reporting, and versioning match the documented contract? | Contract tests and schema checks against `API.md` and `openapi.json` for REST, MCP, WASM, and FFI. | Recorded endpoint matrix has 0 failures; MCP advertises 49 tools on both transports; CI covers wasm smoke and Android build. Static OpenAPI/API inventory checker exists and is wired into CI; runtime response-schema and live behavior/profile-isolation gates pending. |
 
@@ -52,9 +52,9 @@ the ayanamsa/convention separately against its definition.
 **Scope**
 
 - **Lean spec:** `lean/LeanSpec.lean`, pinned toolchain
-  `leanprover/lean4:v4.38.0-rc2`, core-only library. Recorded state: 524
-  public theorems + 8 private helper lemmas, 338 definitions, 7 structures,
-  3 inductives, 261 examples, 8596 lines, warning-free build, no `sorry`,
+  `leanprover/lean4:v4.38.0-rc2`, core-only library. Recorded state: 608
+  public theorems + 8 private helper lemmas, 360 definitions, 9 structures,
+  3 inductives, 282 examples, 10006 lines, warning-free build, no `sorry`,
   `admit`, `native_decide`, or custom axioms (`LEAN-VERIFICATION.md`). Covers
   the nakshatra/pada partition, tithi/yoga/karana bands, all 23 varga factors
   D2-D150 plus Round 15 varga method/override semantics (`method`/
@@ -69,9 +69,12 @@ the ayanamsa/convention separately against its definition.
   JDN/civil-day conversion, antardhasa orderings, event-seed lord tables, the
   integer applicability model, a conditional bounded rational ephemeris/JD
   crossing model (`BoundedEphemeris`), and a partial IEEE-754 binary64
-  bit-layout/classification model (Round 15). The bounded ephemeris and
-  binary64 additions are explicitly conditional/structural models, not proofs
-  of Swiss Ephemeris values or `f64` arithmetic.
+  bit-layout/classification model (Round 15), and exact nominal row
+  emission/cursor/clamping/cycle trees for depths 1-6 and all 11 DashaKind
+  families (Round 16: `emitNominalRows`, `vimClampedChildRows`,
+  `DashaKind.emissionRows`). The bounded ephemeris and binary64 additions are
+  explicitly conditional/structural models, not proofs of Swiss Ephemeris
+  values or `f64` arithmetic.
 - **Rust exact mirror:** `crates/jyotish-core/src/exact.rs` and
   `exact_dasha.rs`, pure `u64` functions only. The Aeneas translation
   (`lean-aeneas/JyotishCore.lean`, 28 generated defs including 25 callable
@@ -376,10 +379,13 @@ tests; the remaining live-Python year-mode test runs in the optional
 2.10.03, and the 28th ignored live-Python year-mode Rust test
 (`real_ephemeris_year_modes_match_live_python_oracle`) passed with
 `PYTHON=/tmp/opencode/oracle-venv/bin/python`; that test is wired into the
-optional `oracle-parity` job. CI still does not run the full
-`check_all_endpoints.py` matrix or live API/profile-isolation behavior
-tests. Workflow files are configured but hosted GitHub run status has not
-been verified here.
+optional `oracle-parity` job. The full `check_all_endpoints.py` 43-row matrix
+is also wired into that job (starting the PyJHora FastAPI locally via
+uvicorn), and the live API/profile-isolation gate runs in
+`lean-differential`. Hosted workflow run on commit `a38970b`: `ci` success,
+`lean-differential` success, `lean-aeneas` (provisioned backend) success,
+`oracle-parity` skipped because no repo variables were configured. The
+subsequent live-gate/matrix workflow edits are pending the next hosted run.
 
 | Gate | Command / evidence | Required result | Timing / status |
 |---|---|---|---|
@@ -390,8 +396,8 @@ been verified here.
 | Lean executable differential | Build `lean`, then `SKIP_LEAN_BUILD=1 python3 parity/check_lean_executable.py` | 0 failed (recorded baseline: 730 passed, 0 failed); never silently drop checks | Per PR; **configured in `lean-verification.yml`** |
 | Edge-case matrix | `python3 parity/check_edge_cases.py` | 0 failed, 0 skipped: recorded 10,767 pass (boundaries, polar, DST/timezone, range/source) | Per PR; **configured in `lean-verification.yml`** |
 | Offline parity / vector harnesses | `parity/check_*.py` vector/differential checks that do not require the hosted service, plus Rust parity/vector tests | 0 failures; only allowlisted documented divergences | Per PR; **partially configured** (edge, OpenAPI, baseline+extended+deep independent-reference, and exact harnesses wired; remaining module vector harnesses still need CI coverage) |
-| Full parity matrix (pinned oracle environment) | `python3 parity/check_all_endpoints.py` plus module checks with Python 3.11, pyswisseph 2.10.03, `PYJHORA_DIR`, `EPHE_DIR` pinned | 0 failures (recorded 43-row matrix: 27 pass, 7 documented divergences, 0 stubs, 9 extension, 0 failures); no new divergence without updating docs/allowlist | **Local core run PASS** (13 selected scripts with PyJHora checkout + pyswisseph 2.10.03, 2026-12-30); optional oracle-parity CI job configured; full `check_all_endpoints.py` matrix and hosted run pending |
-| API contract | Static OpenAPI/API inventory via `python3 parity/check_openapi_contract.py`; live REST/MCP responses, polar null/`*_error`, 422 rules, explicit timezone requirement, determinism, profile isolation | 0 mismatches; MCP 49-tool inventory matches; no profile cross-talk; polar `/api/v1/ext/panchanga/windows` partial-report behavior has a Rust unit test (not a live HTTP gate) | Static check **configured in `lean-verification.yml`**; live behavior/profile-isolation gate **pending**; polar windows regression test added |
+| Full parity matrix (pinned oracle environment) | `python3 parity/check_all_endpoints.py` plus module checks with Python 3.11, pyswisseph 2.10.03, `PYJHORA_DIR`, `EPHE_DIR` pinned | 0 failures (recorded 43-row matrix: 25 pass, 9 documented divergences, 9 extension, 0 stubs, 0 failures); no new divergence without updating docs/allowlist | **Local full matrix PASS** (2026-12-30, 43 rows, 0 failures) against local PyJHora FastAPI (public hosted Space returned 404 during run); 13 selected scripts also pass; wired into optional `oracle-parity` CI job (hosted run pending) |
+| API contract | Static OpenAPI/API inventory via `python3 parity/check_openapi_contract.py`; live REST/MCP gate via `python3 parity/check_live_api.py` (health/readyz, chart/full determinism, 422 validation, polar panchanga + windows partial reports, three-profile concurrent isolation, MCP HTTP + stdio 49 tools, missing-EPHE_PATH 503) | 0 mismatches; MCP 49-tool inventory matches; no profile cross-talk | **Static + live gates configured in `lean-verification.yml`**; local live gate **26/26 passed**; hosted workflow run **pending** |
 | Aeneas refinement | `cd lean-aeneas && lake build`; regenerate `JyotishCore.lean` when `exact.rs`/`exact_dasha.rs` changes | Build warning-free; all callable translated functions have refinement proofs; no `sorry`/axiom | **PASS (integer exact modules)**: 25/25 callable functions proved, 36 theorems, standard axioms only; optional pinned job configured |
 | Independent reference matrix | Baseline + expanded + deep harnesses and cached JPL Horizons DE441 fixtures (`check_independent_ephemeris[_extended|_deep].py --offline`) | 0 exceedances under ratified initial baselines for validated rows; remaining rows required | **INITIAL BASELINE PASS** (40/40 + 147/147 + 775/775 = 922/922; initial baselines ratified for validated rows; remaining matrix **PROPOSED/pending**); baseline + extended + deep **configured in `lean-verification.yml`** |
 | Provenance capture | `python3 scripts/capture_provenance.py` capturing rustc/toolchain, `sweph-sys`/Swiss version, `.se1` checksums, pyswisseph version, PyJHora commit/tree, Python version, OS; upload artifact | Attached to every CI/parity/validation run; required fields asserted | **Capture implemented and configured in `lean-verification.yml`**; checksum/provenance assertion gate **pending** |
@@ -405,12 +411,12 @@ been verified here.
 | Aeneas refinement of Rust exact core | `JyotishCore.lean` generated (28 defs / 25 callable functions, no axioms); `lake build` green/warning-free; 36 compiled refinement theorems across 4 proof files covering all 25 functions | Keep regenerated translation/proofs green on future `exact*.rs` changes; extend to f64/ephemeris only if modeled |
 | Independent astronomical truth validation | Initial baselines ratified for validated rows: Sun/Moon 40/40 + expanded planets/mean-node/ascendant/panchanga 147/147 + deep 775/775 = 922/922 pass vs cached JPL Horizons DE441/independent formulas (stdlib only); deep coverage includes 656 house/MC/ascendant checks (Placidus/Porphyry/equal, tropical/Lahiri), 48 non-polar Sun rise/set + 14 polar semantics, 45 panchanga boundary probes/transitions, and 12 checks for two solar ingresses | Expand remaining house systems (Koch/Campanus/Regiomontanus/Sripati etc.), eclipses, moonrise/moonset, present polar/high-latitude events, true node, other ayanamsas, wider grid, exact panchanga boundary/window times vs true crossings, dasha vs DE440; gate polar windows partial-report regression; publish full report |
 | Ratification of tolerances | **Partially complete:** initial baseline tolerances ratified 2026-12-30 for validated independent-reference rows (longitudes, ascendant, mean node, panchanga indices, Placidus/Porphyry/equal houses, non-polar Sun rise/set and polar absence semantics, panchanga boundary side/index+transitions at +/-120 s, two solar ingresses) and edge-matrix civil-time/polar-classification/source/date/exact-boundary gates; Tier B oracle-parity gates and unvalidated independent rows remain **PROPOSED**; legacy harness thresholds still inconsistent (0.002 deg to 0.05 deg; up to 180 s) | Validate and ratify remaining rows on wider + cross-platform samples; reconcile legacy harness thresholds with ratified tables |
-| CI coverage of verification tiers | `ci.yml` covers workspace tests and 27 ignored real-ephemeris tests (WASM and Android builds); `lean-verification.yml` covers Lean build/sorry scan, exact Rust differential, edge matrix, independent JPL baseline+extended+deep, provenance capture, static OpenAPI contract, optional pinned Aeneas setup, and an optional oracle-parity job; live API behavior tests pending | Verify oracle-parity/Aeneas provisioning and all workflows on hosted GitHub runners; add a live API/profile-isolation gate |
+| CI coverage of verification tiers | `ci.yml` covers workspace tests and 27 ignored real-ephemeris tests (WASM and Android builds); `lean-verification.yml` covers Lean build/sorry scan, exact Rust differential, edge matrix, independent JPL baseline+extended+deep, provenance capture, static OpenAPI contract, live API/MCP/profile-isolation gate (`check_live_api.py`), optional pinned Aeneas setup, and an optional oracle-parity job | Verify oracle-parity/Aeneas provisioning and all workflows on hosted GitHub runners; hosted 49-tool/live behavior remains verified locally pending hosted run |
 | Polar panchanga windows | `/api/v1/ext/panchanga/windows` now returns a partial 200 report at polar dates with explicit `*_error` keys (Tromso summer/winter Rust unit test added); Rust panchanga/windows times remain constant-speed extrapolations, not exact crossings | Keep polar regression test green; gate window behavior separately from true crossing instants if independent crossing data is added |
 | Edge-case coverage | `parity/check_edge_cases.py` + `edge_probe` example: 10,767 checks pass (0 failed, 0 skipped) covering boundaries/fuzz, polar, DST/timezone, date range, source gates, vector regressions | Keep green in CI; expand with oracle-dependent fixtures/tolerances |
 | Provenance pinning | Independent fixtures include Horizons API/DE441 provenance and retrieval timestamps; `scripts/capture_provenance.py` exists and CI uploads provenance artifact; pyswisseph 2.10.03 recorded in docs; `.se1` checksums, linked Swiss version, PyJHora commit, and toolchains not yet asserted as a gate | Capture and assert provenance/checksums in CI and validation reports |
 | OpenAPI/schema gate | Static `parity/check_openapi_contract.py` exists and is wired into `lean-verification.yml`; runtime REST/MCP response schema snapshots and live behavior checks pending | Add runtime schema/snapshot tests for REST and MCP and live API checks |
-| Deeper LeanSpec models (beyond pure integer) | Round 15 adds (a) conditional bounded rational ephemeris/JD crossing + dasha row/clamp model, (b) partial binary64 bit-layout/classification model, (c) pure-integer varga method/override semantics; real Swiss values, true Sun-crossing rows, f64 arithmetic/rounding, full runtime row emission, and JSON/API plumbing remain outside | Extend only with faithful models/assumptions where feasible; keep parity oracle tests for unmodeled runtime behavior; do not claim full f64/ephemeris formal verification |
+| Deeper LeanSpec models (beyond pure integer) | Round 15 adds (a) conditional bounded rational ephemeris/JD crossing + dasha row/clamp model, (b) partial binary64 bit-layout/classification model, (c) pure-integer varga method/override semantics; Round 16 adds exact nominal depth-1-6 row emission/cursor/clamping/cycle arithmetic for all 11 DashaKind families. Real Swiss values, true Sun-crossing/JD runtime rows, f64 arithmetic/rounding, and JSON/API plumbing remain outside | Extend only with faithful models/assumptions where feasible; keep parity oracle tests for unmodeled runtime behavior; do not claim full f64/ephemeris formal verification |
 
 ### Non-claims (MUST NOT be stated)
 
@@ -485,9 +491,16 @@ been verified here.
       (28/28 pass locally with the PyJHora environment).
 - [x] Run the 13 selected oracle-parity scripts locally against PyJHora +
       pyswisseph 2.10.03 (all pass).
-- [ ] Verify hosted oracle-parity/Aeneas workflows, run the full
-      `check_all_endpoints.py` matrix, and add a live API/profile-isolation
-      behavior gate.
+- [x] Add live API/MCP/profile-isolation behavior gate
+      (`parity/check_live_api.py`; 26/26 pass locally; wired into
+      `lean-verification.yml`).
+- [x] Hosted CI verified on `a38970b`: `ci` success, `lean-verification`
+      (`lean-differential` + provisioned `lean-aeneas`) success.
+- [x] Full `check_all_endpoints.py` matrix local-oracle PASS (25 pass,
+      9 documented divergences, 9 extension, 0 failures, 43 rows); wired into
+      optional `oracle-parity` job.
+- [ ] Verify the next hosted workflow run (live API gate + full matrix step)
+      and optionally run `oracle-parity` with configured PyJHora variables.
 - [x] Implement baseline + expanded + deep independent reference validation
       harnesses and fixtures (40/40 Sun/Moon + 147/147 planets/mean-node/
       ascendant/panchanga + 775/775 houses/MC/rise-set/polar/boundary/ingress
@@ -504,6 +517,8 @@ been verified here.
       semantics, conditional bounded rational ephemeris/JD row model, and
       partial IEEE-754 binary64 bit-layout/classification model (counts in
       `LEAN-VERIFICATION.md`).
+- [x] Add Round 16 exact nominal row emission/cursor/clamping/cycle behavior
+      for depths 1-6 and all 11 DashaKind families.
 - [ ] Re-run the full gate set at each release and update this contract,
       `ACCURACY.md`, `API.md`, and `LEAN-VERIFICATION.md` in the same change
       whenever tolerances, divergences, counts, or claims change.

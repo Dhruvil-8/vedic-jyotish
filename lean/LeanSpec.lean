@@ -8495,6 +8495,1416 @@ example : binary64RoundShift 5 1 = 2 := by decide
 example : binary64RoundShift 7 1 = 4 := by decide
 
 
+/-! ## 22. Exact nominal row emission, cursor, clamping and cycle behavior
+
+Pure natural-number mirror of the nominal row-emission arithmetic in
+`crates/jyotish-dashas/src/lib.rs` (`emit_recursive_nominal`,
+`emit_children_from_starts`, `vimshottari_rows_with_options`) and the
+clone emission engine in `crates/jyotish-dashas/src/graha.rs`
+(`emit_clone`), with no JD and no floating point.  Durations are in
+milli-years, starts/offsets are exact Nat offsets from the root start.
+
+What is modeled:
+* `cursorEntries` advances a child cursor by accumulated nominal child
+  durations and records each child's offset; `emitNominalRows` recursively
+  expands a parent into `depth` levels of flattened rows with a path,
+  start offset and nominal duration.  Depth 1 is a single leaf; depths
+  `d+1` have exact row count `n^d` for constant branching `n`.
+* Vimshottari uses the existing `nominalChildMilli` / `mdYearsMilli`
+  definitions and the existing `antardhasaPos` rotations for options 1..6:
+  `vimTreeRows` emits one root subtree, `vimRootCycleRows` emits the nine
+  Mahadashas with cumulative root starts plus their descendant rows, and
+  `vimEmissionRows` applies the Rust `_dhasa_cycles` multiplicity through
+  the existing `emittedRows` helper (normal 1, tribhagi 3, duplicating the
+  same root cycle verbatim with the same starts, matching the runtime
+  quirk).  Proved: row counts equal `9^depth` / `3 * 9^depth`
+  (`vimNominalRowCount`), paths have length `depth`, every row lies within
+  its root interval, leaf sums are bounded by the parent, starts are
+  nondecreasing, and one cycle's rows total at most 120,000 milli-years.
+* `vimClampedChildRows` models the `emit_children_from_starts` last-child
+  clamp in Nat offsets: all non-last children end at the next child start
+  and the last child ends at `parentStart + parentMilli`, so the nine
+  clamped rows tile the parent interval exactly (`NominalRowsTile`),
+  preserve order, and sum to the parent duration even when floored
+  nominal children fall short.
+* All eleven `DashaKind` families get a unified `mdYearsAtPos`,
+  `seedCyclePos`, `cycleSumMilli`, and `emissionRows`: Vimshottari uses
+  the nominal-product recursion above; the ten clone families use the
+  Rust equal-split recursion `parent / cycleLen` with children rotated
+  from the parent in cycle order and the root cursor advancing across
+  `emissionCycles * cycleLen` Mahadashas.  Proved for every kind:
+  emitted row count equals the existing `DashaKind.nominalRowCount`,
+  rows total at most `emissionCycles * cycleSumMilli`, starts are ordered,
+  and every row ends within that bound.  The per-cycle period sums for
+  all eleven period tables are proved by rotation lemmas.
+
+Model boundary (intentionally not claimed): Rust runtime boundaries use
+true Sun-arc/mean/savana JD crossings, f64 arithmetic and per-leaf Python
+rounding; this section proves the exact integer nominal arithmetic only.
+For depths 4..6 Rust leaf rows carry nominal durations (not an interval
+clamp); the clamp model here is the depth-2 `emit_children_from_starts`
+shape.  JSON/HTTP plumbing and ephemeris values are outside this model. -/
+structure NominalRow where
+  lords : List Nat
+  startMilli : Nat
+  durationMilli : Nat
+  deriving DecidableEq, Repr
+
+def NominalRow.endMilli (r : NominalRow) : Nat :=
+  r.startMilli + r.durationMilli
+
+def NominalRowsOrdered : List NominalRow → Prop
+  | [] => True
+  | [_] => True
+  | a :: b :: rest => a.startMilli ≤ b.startMilli ∧ NominalRowsOrdered (b :: rest)
+
+structure ChildCursorEntry where
+  pos : Nat
+  offset : Nat
+  duration : Nat
+  deriving DecidableEq, Repr
+
+def cursorEntries (durOf : Nat → Nat) : List Nat → List ChildCursorEntry
+  | [] => []
+  | c :: cs =>
+      let d := durOf c
+      { pos := c, offset := 0, duration := d } ::
+        (cursorEntries durOf cs).map (fun e => { e with offset := e.offset + d })
+
+theorem cursorEntries_length (durOf : Nat → Nat) (l : List Nat) :
+    (cursorEntries durOf l).length = l.length := by
+  induction l with
+  | nil => rfl
+  | cons c cs ih =>
+      simp [cursorEntries, ih]
+
+theorem map_update_offset_duration (es : List ChildCursorEntry) (d : Nat) :
+    ((es.map (fun e => { e with offset := e.offset + d })).map
+      (fun e => e.duration)) = es.map (fun e => e.duration) := by
+  induction es with
+  | nil => rfl
+  | cons a as ih =>
+      simp [ih]
+
+theorem cursorEntries_duration_sum (durOf : Nat → Nat) (l : List Nat) :
+    ((cursorEntries durOf l).map (fun e => e.duration)).sum =
+      (l.map durOf).sum := by
+  induction l with
+  | nil => rfl
+  | cons c cs ih =>
+      simp only [cursorEntries, List.map_cons, List.sum_cons]
+      rw [map_update_offset_duration]
+      rw [ih]
+
+def EntriesContiguous : List ChildCursorEntry → Prop
+  | [] => True
+  | [_] => True
+  | a :: b :: rest => b.offset = a.offset + a.duration ∧ EntriesContiguous (b :: rest)
+
+theorem entriesContiguous_map_offset (es : List ChildCursorEntry) (k : Nat)
+    (h : EntriesContiguous es) :
+    EntriesContiguous (es.map (fun e => { e with offset := e.offset + k })) := by
+  induction es with
+  | nil => trivial
+  | cons a as ih =>
+      cases as with
+      | nil => trivial
+      | cons b bs =>
+          simp only [EntriesContiguous] at h ⊢
+          constructor
+          · dsimp only
+            omega
+          · exact ih h.2
+
+theorem cursorEntries_contiguous (durOf : Nat → Nat) (l : List Nat) :
+    EntriesContiguous (cursorEntries durOf l) := by
+  induction l with
+  | nil => trivial
+  | cons c cs ih =>
+      cases cs with
+      | nil => simp [cursorEntries, EntriesContiguous]
+      | cons c2 cs2 =>
+          simp only [cursorEntries]
+          constructor
+          · simp
+          · exact entriesContiguous_map_offset _ _ ih
+
+theorem cursorEntries_offset_add_duration_le_sum (durOf : Nat → Nat)
+    (l : List Nat) :
+    ∀ e ∈ cursorEntries durOf l,
+      e.offset + e.duration ≤ (l.map durOf).sum := by
+  induction l with
+  | nil => intro e he; simp [cursorEntries] at he
+  | cons c cs ih =>
+      intro e he
+      simp only [cursorEntries, List.mem_cons] at he
+      rcases he with rfl | he
+      · simp
+      · rw [List.map_cons, List.sum_cons]
+        rw [List.mem_map] at he
+        obtain ⟨e0, he0, rfl⟩ := he
+        have h := ih e0 he0
+        dsimp only
+        omega
+
+theorem entriesContiguous_head_le_of_mem_rest :
+    ∀ (es : List ChildCursorEntry), EntriesContiguous es →
+      ∀ (a : ChildCursorEntry) (rest : List ChildCursorEntry),
+        es = a :: rest → ∀ b ∈ rest, a.offset ≤ b.offset := by
+  intro es
+  induction es with
+  | nil => intro h a rest hes; cases hes
+  | cons x xs ih =>
+      intro h a rest hes b hb
+      simp only [List.cons.injEq] at hes
+      obtain ⟨rfl, rfl⟩ := hes
+      cases xs with
+      | nil => simp at hb
+      | cons y ys =>
+          simp only [EntriesContiguous] at h
+          rw [List.mem_cons] at hb
+          rcases hb with rfl | hb
+          · omega
+          · have hge := ih h.2 y ys rfl b hb
+            omega
+
+theorem entriesContiguous_head_end_le_of_mem_rest :
+    ∀ (es : List ChildCursorEntry), EntriesContiguous es →
+      ∀ (a : ChildCursorEntry) (rest : List ChildCursorEntry),
+        es = a :: rest → ∀ b ∈ rest,
+          a.offset + a.duration ≤ b.offset := by
+  intro es
+  induction es with
+  | nil => intro h a rest hes; cases hes
+  | cons x xs ih =>
+      intro h a rest hes b hb
+      simp only [List.cons.injEq] at hes
+      obtain ⟨rfl, rfl⟩ := hes
+      cases xs with
+      | nil => simp at hb
+      | cons y ys =>
+          simp only [EntriesContiguous] at h
+          rw [List.mem_cons] at hb
+          rcases hb with rfl | hb
+          · omega
+          · have hge := ih h.2 y ys rfl b hb
+            omega
+
+theorem cursorEntries_pos_mem (durOf : Nat → Nat) (l : List Nat) :
+    ∀ e ∈ cursorEntries durOf l, e.pos ∈ l := by
+  induction l with
+  | nil => intro e he; simp [cursorEntries] at he
+  | cons c cs ih =>
+      intro e he
+      simp only [cursorEntries, List.mem_cons] at he
+      rcases he with rfl | he
+      · simp
+      · rw [List.mem_map] at he
+        obtain ⟨e0, he0, rfl⟩ := he
+        simp [ih e0 he0]
+
+def emitNominalRows (childrenOf : Nat → List Nat)
+    (childDur : Nat → Nat → Nat) :
+    Nat → Nat → List Nat → Nat → Nat → List NominalRow
+  | 0, _, _, _, _ => []
+  | 1, _, pref, startMilli, parentMilli =>
+      [{ lords := pref, startMilli := startMilli, durationMilli := parentMilli }]
+  | d + 2, pos, pref, startMilli, parentMilli =>
+      let entries := cursorEntries (childDur parentMilli) (childrenOf pos)
+      entries.flatMap (fun e =>
+        emitNominalRows childrenOf childDur (d + 1) e.pos
+          (pref ++ [e.pos]) (startMilli + e.offset) e.duration)
+
+theorem list_sum_map_const_nat_gen {α : Type} (l : List α) (a : Nat) :
+    (l.map (fun _ => a)).sum = l.length * a := by
+  induction l with
+  | nil => simp
+  | cons x xs ih =>
+      simp only [List.map_cons, List.sum_cons, List.length_cons, ih]
+      rw [Nat.add_comm a (xs.length * a), Nat.succ_mul]
+
+theorem emitNominalRows_length {childrenOf : Nat → List Nat}
+    {childDur : Nat → Nat → Nat} {n : Nat}
+    (hlen : ∀ pos, (childrenOf pos).length = n) :
+    ∀ (d pos : Nat) (pref : List Nat) (start parentMilli : Nat),
+      (emitNominalRows childrenOf childDur (d + 1) pos pref start
+        parentMilli).length = n ^ d := by
+  intro d
+  induction d with
+  | zero =>
+      intro pos pref start parentMilli
+      simp [emitNominalRows]
+  | succ d ih =>
+      intro pos pref start parentMilli
+      rw [show d + 1 + 1 = d + 2 by omega]
+      simp only [emitNominalRows]
+      rw [List.length_flatMap]
+      have hmap : List.map
+          (fun e => (emitNominalRows childrenOf childDur (d + 1) e.pos
+            (pref ++ [e.pos]) (start + e.offset) e.duration).length)
+          (cursorEntries (childDur parentMilli) (childrenOf pos)) =
+          List.map (fun _ => n ^ d)
+            (cursorEntries (childDur parentMilli) (childrenOf pos)) := by
+        apply List.map_congr_left
+        intro e _
+        exact ih e.pos (pref ++ [e.pos]) (start + e.offset) e.duration
+      rw [hmap, list_sum_map_const_nat_gen, cursorEntries_length, hlen pos]
+      rw [Nat.mul_comm, ← Nat.pow_succ]
+
+theorem emitNominalRows_lords_length {childrenOf : Nat → List Nat}
+    {childDur : Nat → Nat → Nat} :
+    ∀ (d pos : Nat) (pref : List Nat) (start parentMilli : Nat),
+      ∀ r ∈ emitNominalRows childrenOf childDur (d + 1) pos pref
+        start parentMilli,
+        r.lords.length = pref.length + d := by
+  intro d
+  induction d with
+  | zero =>
+      intro pos pref start parentMilli r hr
+      simp only [emitNominalRows, List.mem_singleton] at hr
+      subst hr
+      simp
+  | succ d ih =>
+      intro pos pref start parentMilli r hr
+      rw [show d + 1 + 1 = d + 2 by omega] at hr
+      simp only [emitNominalRows, List.mem_flatMap] at hr
+      obtain ⟨e, he, hmem⟩ := hr
+      have h := ih e.pos (pref ++ [e.pos]) (start + e.offset) e.duration r hmem
+      rw [h]
+      simp
+      omega
+
+theorem list_sum_map_flatMap_nominal {α : Type} (l : List α)
+    (f : α → List NominalRow) :
+    ((l.flatMap f).map (fun r => r.durationMilli)).sum =
+      (l.map (fun x => ((f x).map (fun r => r.durationMilli)).sum)).sum := by
+  induction l with
+  | nil => rfl
+  | cons a as ih =>
+      simp only [List.flatMap_cons, List.map_append, List.sum_append,
+        List.map_cons, List.sum_cons, ih]
+
+theorem list_sum_map_le_sum_nat {α : Type} (l : List α) (f g : α → Nat)
+    (h : ∀ x ∈ l, f x ≤ g x) :
+    (l.map f).sum ≤ (l.map g).sum := by
+  induction l with
+  | nil => simp
+  | cons a as ih =>
+      simp only [List.map_cons, List.sum_cons]
+      exact Nat.add_le_add (h a (by simp))
+        (ih (fun x hx => h x (by simp [hx])))
+
+theorem emitNominalRows_sum_le {childrenOf : Nat → List Nat}
+    {childDur : Nat → Nat → Nat}
+    (hSum : ∀ pos p, ((childrenOf pos).map (childDur p)).sum ≤ p) :
+    ∀ (d pos : Nat) (pref : List Nat) (start parentMilli : Nat),
+      ((emitNominalRows childrenOf childDur (d + 1) pos pref start
+        parentMilli).map (fun r => r.durationMilli)).sum ≤ parentMilli := by
+  intro d
+  induction d with
+  | zero =>
+      intro pos pref start parentMilli
+      simp [emitNominalRows]
+  | succ d ih =>
+      intro pos pref start parentMilli
+      rw [show d + 1 + 1 = d + 2 by omega]
+      simp only [emitNominalRows]
+      rw [list_sum_map_flatMap_nominal]
+      have hmap := list_sum_map_le_sum_nat
+        (cursorEntries (childDur parentMilli) (childrenOf pos))
+        (fun e => ((emitNominalRows childrenOf childDur (d + 1) e.pos
+          (pref ++ [e.pos]) (start + e.offset) e.duration).map
+            (fun r => r.durationMilli)).sum)
+        (fun e => e.duration)
+        (by
+          intro e _
+          exact ih e.pos (pref ++ [e.pos]) (start + e.offset) e.duration)
+      have hdur : ((cursorEntries (childDur parentMilli) (childrenOf pos)).map
+          (fun e => e.duration)).sum =
+          ((childrenOf pos).map (childDur parentMilli)).sum :=
+        cursorEntries_duration_sum _ _
+      have hsum := hSum pos parentMilli
+      exact Nat.le_trans hmap (by rw [hdur]; exact hsum)
+
+theorem emitNominalRows_bounds {childrenOf : Nat → List Nat}
+    {childDur : Nat → Nat → Nat}
+    (hSum : ∀ pos p, ((childrenOf pos).map (childDur p)).sum ≤ p) :
+    ∀ (d pos : Nat) (pref : List Nat) (start parentMilli : Nat),
+      ∀ r ∈ emitNominalRows childrenOf childDur (d + 1) pos pref
+        start parentMilli,
+        start ≤ r.startMilli ∧
+          r.startMilli + r.durationMilli ≤ start + parentMilli ∧
+          r.durationMilli ≤ parentMilli := by
+  intro d
+  induction d with
+  | zero =>
+      intro pos pref start parentMilli r hr
+      simp only [emitNominalRows, List.mem_singleton] at hr
+      subst hr
+      simp
+  | succ d ih =>
+      intro pos pref start parentMilli r hr
+      rw [show d + 1 + 1 = d + 2 by omega] at hr
+      simp only [emitNominalRows, List.mem_flatMap] at hr
+      obtain ⟨e, he, hmem⟩ := hr
+      have hb := ih e.pos (pref ++ [e.pos]) (start + e.offset) e.duration r hmem
+      have heBound := cursorEntries_offset_add_duration_le_sum
+        (childDur parentMilli) (childrenOf pos) e he
+      have hEntriesSum : ((cursorEntries (childDur parentMilli)
+          (childrenOf pos)).map (fun e => e.duration)).sum =
+          ((childrenOf pos).map (childDur parentMilli)).sum :=
+        cursorEntries_duration_sum _ _
+      have hle : e.offset + e.duration ≤ parentMilli := by
+        have h1 := hSum pos parentMilli
+        omega
+      have hdurLe : e.duration ≤ parentMilli := by omega
+      constructor
+      · omega
+      · constructor <;> omega
+
+theorem NominalRowsOrdered_append_of_cross {a b : List NominalRow}
+    (ha : NominalRowsOrdered a) (hb : NominalRowsOrdered b)
+    (hcross : ∀ x ∈ a, ∀ y ∈ b, x.startMilli ≤ y.startMilli) :
+    NominalRowsOrdered (a ++ b) := by
+  induction a with
+  | nil => simpa using hb
+  | cons x xs ih =>
+      cases xs with
+      | nil =>
+          cases b with
+          | nil => trivial
+          | cons y ys =>
+              simp only [List.singleton_append, NominalRowsOrdered]
+              exact ⟨hcross x (by simp) y (by simp), hb⟩
+      | cons y ys =>
+          simp only [List.cons_append, NominalRowsOrdered] at ha ⊢
+          exact ⟨ha.1, ih ha.2 (fun u hu v hv => hcross u (by simp [hu]) v hv)⟩
+
+theorem ordered_flatMap_entries (F : ChildCursorEntry → List NominalRow)
+    (base : Nat) :
+    ∀ (entries : List ChildCursorEntry),
+      EntriesContiguous entries →
+      (∀ e ∈ entries, NominalRowsOrdered (F e)) →
+      (∀ e ∈ entries, ∀ r ∈ F e,
+        base + e.offset ≤ r.startMilli ∧
+          r.startMilli + r.durationMilli ≤ base + e.offset + e.duration) →
+      NominalRowsOrdered (entries.flatMap F) := by
+  intro entries
+  induction entries with
+  | nil => intro _ _ _; trivial
+  | cons e rest ih =>
+      intro hcontig hord hbounds
+      cases rest with
+      | nil =>
+          simpa using hord e (by simp)
+      | cons e2 rest2 =>
+          simp only [List.flatMap_cons]
+          have htailContig : EntriesContiguous (e2 :: rest2) := by
+            simp only [EntriesContiguous] at hcontig
+            exact hcontig.2
+          have htailOrd :
+              NominalRowsOrdered ((e2 :: rest2).flatMap F) :=
+            ih htailContig
+              (fun e' he' => hord e' (by simp [he']))
+              (fun e' he' => hbounds e' (by simp [he']))
+          have hheadOrd : NominalRowsOrdered (F e) := hord e (by simp)
+          have hcross : ∀ x ∈ F e, ∀ y ∈ (e2 :: rest2).flatMap F,
+              x.startMilli ≤ y.startMilli := by
+            intro x hx y hy
+            rw [List.mem_flatMap] at hy
+            obtain ⟨e', he', hy'⟩ := hy
+            have heq : (e :: e2 :: rest2) = e :: (e2 :: rest2) := rfl
+            have hoff := entriesContiguous_head_end_le_of_mem_rest
+              (e :: e2 :: rest2) hcontig e (e2 :: rest2) rfl e' he'
+            have hb1 := hbounds e (by simp) x hx
+            have hb2 := hbounds e' (by simp [he']) y hy'
+            omega
+          exact NominalRowsOrdered_append_of_cross hheadOrd htailOrd hcross
+
+theorem emitNominalRows_ordered {childrenOf : Nat → List Nat}
+    {childDur : Nat → Nat → Nat}
+    (hSum : ∀ pos p, ((childrenOf pos).map (childDur p)).sum ≤ p) :
+    ∀ (d pos : Nat) (pref : List Nat) (start parentMilli : Nat),
+      NominalRowsOrdered (emitNominalRows childrenOf childDur (d + 1)
+        pos pref start parentMilli) := by
+  intro d
+  induction d with
+  | zero =>
+      intro pos pref start parentMilli
+      simp [emitNominalRows, NominalRowsOrdered]
+  | succ d ih =>
+      intro pos pref start parentMilli
+      rw [show d + 1 + 1 = d + 2 by omega]
+      simp only [emitNominalRows]
+      apply ordered_flatMap_entries
+        (fun e => emitNominalRows childrenOf childDur (d + 1) e.pos
+          (pref ++ [e.pos]) (start + e.offset) e.duration) start
+      · exact cursorEntries_contiguous _ _
+      · intro e _
+        exact ih e.pos (pref ++ [e.pos]) (start + e.offset) e.duration
+      · intro e _ r hr
+        have hb := emitNominalRows_bounds hSum d e.pos (pref ++ [e.pos])
+          (start + e.offset) e.duration r hr
+        exact ⟨hb.1, hb.2.1⟩
+
+
+
+
+def vimChildPositions (opt base : Nat) : List Nat :=
+  (List.range 9).map (fun i => antardhasaPos opt base i)
+
+theorem mdYearsMilli_antardhasa_sum (opt base : Nat)
+    (hopt1 : 1 ≤ opt) (hopt6 : opt ≤ 6) :
+    ((vimChildPositions opt base).map mdYearsMilli).sum = 120000 := by
+  have hb : base % 9 = 0 ∨ base % 9 = 1 ∨ base % 9 = 2 ∨ base % 9 = 3 ∨
+      base % 9 = 4 ∨ base % 9 = 5 ∨ base % 9 = 6 ∨ base % 9 = 7 ∨ base % 9 = 8 := by omega
+  have ho : opt = 1 ∨ opt = 2 ∨ opt = 3 ∨ opt = 4 ∨ opt = 5 ∨ opt = 6 := by omega
+  rcases ho with rfl | rfl | rfl | rfl | rfl | rfl <;>
+    rcases hb with h | h | h | h | h | h | h | h | h <;>
+    simp only [vimChildPositions, antardhasaPos, antardhasaShift, antardhasaStep, h,
+      Nat.add_mod, Nat.mod_mod, List.sum, List.range] <;>
+    decide
+
+theorem mdYearsMilli_range_sum (start : Nat) :
+    ((List.range 9).map (fun i => mdYearsMilli (start + i))).sum = 120000 := by
+  have hb : start % 9 = 0 ∨ start % 9 = 1 ∨ start % 9 = 2 ∨ start % 9 = 3 ∨
+      start % 9 = 4 ∨ start % 9 = 5 ∨ start % 9 = 6 ∨ start % 9 = 7 ∨ start % 9 = 8 := by omega
+  rcases hb with h | h | h | h | h | h | h | h | h <;>
+    simp only [mdYearsMilli, Nat.add_mod, h, Nat.mod_mod, List.sum, List.range] <;>
+    decide
+
+theorem list_sum_div_mul_le (l : List Nat) (parent : Nat) :
+    120000 * (l.map (fun c => (parent * c) / 120000)).sum ≤
+      parent * l.sum := by
+  induction l with
+  | nil => simp
+  | cons a as ih =>
+      simp only [List.map_cons, List.sum_cons]
+      have hdiv : 120000 * ((parent * a) / 120000) ≤ parent * a :=
+        Nat.mul_div_le (parent * a) 120000
+      rw [Nat.mul_add, Nat.mul_add]
+      exact Nat.add_le_add hdiv ih
+
+theorem nominalChildMilli_vimChildPositions_sum_le (parent opt base : Nat)
+    (hopt1 : 1 ≤ opt) (hopt6 : opt ≤ 6) :
+    ((vimChildPositions opt base).map (fun c => nominalChildMilli parent c)).sum ≤
+      parent := by
+  have hweights := mdYearsMilli_antardhasa_sum opt base hopt1 hopt6
+  have hdiv := list_sum_div_mul_le ((vimChildPositions opt base).map mdYearsMilli)
+    parent
+  have hmap : (((vimChildPositions opt base).map mdYearsMilli).map
+      (fun w => (parent * w) / 120000)) =
+      ((vimChildPositions opt base).map (fun c => nominalChildMilli parent c)) := by
+    rw [List.map_map]
+    rfl
+  have hsum : (((vimChildPositions opt base).map mdYearsMilli).sum) = 120000 :=
+    hweights
+  rw [hmap] at hdiv
+  rw [hsum] at hdiv
+  rw [Nat.mul_comm parent 120000] at hdiv
+  exact Nat.le_of_mul_le_mul_left hdiv (by decide)
+
+def vimTreeRows (opt depth seedPos : Nat) : List NominalRow :=
+  emitNominalRows (vimChildPositions opt) nominalChildMilli depth seedPos
+    [seedPos] 0 (mdYearsMilli seedPos)
+
+theorem vimTreeRows_length (opt d seedPos : Nat) :
+    (vimTreeRows opt (d + 1) seedPos).length = 9 ^ d := by
+  unfold vimTreeRows
+  apply emitNominalRows_length
+  intro pos
+  simp [vimChildPositions]
+
+theorem vimTreeRows_lords_length (opt d seedPos : Nat) :
+    ∀ r ∈ vimTreeRows opt (d + 1) seedPos, r.lords.length = 1 + d := by
+  unfold vimTreeRows
+  intro r hr
+  have h := emitNominalRows_lords_length d seedPos [seedPos] 0
+    (mdYearsMilli seedPos) r hr
+  simpa using h
+
+theorem vimTreeRows_sum_le (opt d seedPos : Nat)
+    (hopt1 : 1 ≤ opt) (hopt6 : opt ≤ 6) :
+    ((vimTreeRows opt (d + 1) seedPos).map (fun r => r.durationMilli)).sum ≤
+      mdYearsMilli seedPos := by
+  unfold vimTreeRows
+  exact emitNominalRows_sum_le
+    (fun pos p => nominalChildMilli_vimChildPositions_sum_le p opt pos hopt1 hopt6)
+    d seedPos [seedPos] 0 (mdYearsMilli seedPos)
+
+theorem vimTreeRows_bounds (opt d seedPos : Nat)
+    (hopt1 : 1 ≤ opt) (hopt6 : opt ≤ 6) :
+    ∀ r ∈ vimTreeRows opt (d + 1) seedPos,
+      0 ≤ r.startMilli ∧
+        r.startMilli + r.durationMilli ≤ mdYearsMilli seedPos ∧
+        r.durationMilli ≤ mdYearsMilli seedPos := by
+  unfold vimTreeRows
+  simpa using emitNominalRows_bounds
+    (fun pos p => nominalChildMilli_vimChildPositions_sum_le p opt pos hopt1 hopt6)
+    d seedPos [seedPos] 0 (mdYearsMilli seedPos)
+
+theorem vimTreeRows_ordered (opt d seedPos : Nat)
+    (hopt1 : 1 ≤ opt) (hopt6 : opt ≤ 6) :
+    NominalRowsOrdered (vimTreeRows opt (d + 1) seedPos) := by
+  unfold vimTreeRows
+  exact emitNominalRows_ordered
+    (fun pos p => nominalChildMilli_vimChildPositions_sum_le p opt pos hopt1 hopt6)
+    d seedPos [seedPos] 0 (mdYearsMilli seedPos)
+
+def vimRootEntries (seedPos : Nat) : List ChildCursorEntry :=
+  cursorEntries mdYearsMilli ((List.range 9).map (fun i => (seedPos + i) % 9))
+
+theorem mdYearsMilli_mod (pos : Nat) :
+    mdYearsMilli (pos % 9) = mdYearsMilli pos := by
+  unfold mdYearsMilli
+  rw [Nat.mod_mod]
+
+theorem vimRootEntries_sum (seedPos : Nat) :
+    ((vimRootEntries seedPos).map (fun e => e.duration)).sum = 120000 := by
+  unfold vimRootEntries
+  rw [cursorEntries_duration_sum]
+  rw [List.map_map]
+  have hmap : ((List.range 9).map
+      (mdYearsMilli ∘ fun i => (seedPos + i) % 9)) =
+      ((List.range 9).map (fun i => mdYearsMilli (seedPos + i))) := by
+    apply List.map_congr_left
+    intro i _
+    exact mdYearsMilli_mod (seedPos + i)
+  rw [hmap]
+  exact mdYearsMilli_range_sum seedPos
+
+def vimRootCycleRows (opt depth seedPos : Nat) : List NominalRow :=
+  (vimRootEntries seedPos).flatMap (fun e =>
+    emitNominalRows (vimChildPositions opt) nominalChildMilli depth e.pos
+      [e.pos] e.offset e.duration)
+
+theorem vimRootCycleRows_length (opt d seedPos : Nat) :
+    (vimRootCycleRows opt (d + 1) seedPos).length = 9 ^ (d + 1) := by
+  unfold vimRootCycleRows
+  rw [List.length_flatMap]
+  have hlenChildren : ∀ pos, (vimChildPositions opt pos).length = 9 := by
+    intro pos
+    simp [vimChildPositions]
+  have hmap : List.map
+      (fun e => (emitNominalRows (vimChildPositions opt) nominalChildMilli
+        (d + 1) e.pos [e.pos] e.offset e.duration).length)
+      (vimRootEntries seedPos) =
+      List.map (fun _ => 9 ^ d) (vimRootEntries seedPos) := by
+    apply List.map_congr_left
+    intro e _
+    exact emitNominalRows_length hlenChildren d e.pos [e.pos] e.offset e.duration
+  rw [hmap, list_sum_map_const_nat_gen]
+  have hlenRoot : (vimRootEntries seedPos).length = 9 := by
+    unfold vimRootEntries
+    rw [cursorEntries_length]
+    simp
+  rw [hlenRoot, Nat.mul_comm, ← Nat.pow_succ]
+
+theorem vimRootCycleRows_sum_le (opt d seedPos : Nat)
+    (hopt1 : 1 ≤ opt) (hopt6 : opt ≤ 6) :
+    ((vimRootCycleRows opt (d + 1) seedPos).map
+      (fun r => r.durationMilli)).sum ≤ 120000 := by
+  unfold vimRootCycleRows
+  rw [list_sum_map_flatMap_nominal]
+  have hbound := list_sum_map_le_sum_nat (vimRootEntries seedPos)
+    (fun e => ((emitNominalRows (vimChildPositions opt) nominalChildMilli
+      (d + 1) e.pos [e.pos] e.offset e.duration).map
+        (fun r => r.durationMilli)).sum)
+    (fun e => e.duration)
+    (by
+      intro e _
+      exact emitNominalRows_sum_le
+        (fun pos p => nominalChildMilli_vimChildPositions_sum_le p opt pos
+          hopt1 hopt6)
+        d e.pos [e.pos] e.offset e.duration)
+  have hsum := vimRootEntries_sum seedPos
+  rw [hsum] at hbound
+  exact hbound
+
+theorem vimRootCycleRows_ordered (opt d seedPos : Nat)
+    (hopt1 : 1 ≤ opt) (hopt6 : opt ≤ 6) :
+    NominalRowsOrdered (vimRootCycleRows opt (d + 1) seedPos) := by
+  unfold vimRootCycleRows
+  apply ordered_flatMap_entries
+    (fun e => emitNominalRows (vimChildPositions opt) nominalChildMilli
+      (d + 1) e.pos [e.pos] e.offset e.duration) 0
+  · exact cursorEntries_contiguous _ _
+  · intro e _
+    exact emitNominalRows_ordered
+      (fun pos p => nominalChildMilli_vimChildPositions_sum_le p opt pos
+        hopt1 hopt6)
+      d e.pos [e.pos] e.offset e.duration
+  · intro e _ r hr
+    have hb := emitNominalRows_bounds
+      (fun pos p => nominalChildMilli_vimChildPositions_sum_le p opt pos
+        hopt1 hopt6)
+      d e.pos [e.pos] e.offset e.duration r hr
+    exact ⟨by simpa using hb.1, by simpa using hb.2.1⟩
+
+theorem emittedRows_map_sum {α : Type} (cycles : Nat) (rows : List α)
+    (f : α → Nat) :
+    ((emittedRows cycles rows).map f).sum = cycles * (rows.map f).sum := by
+  induction cycles with
+  | zero => simp [emittedRows]
+  | succ c ih =>
+      simp only [emittedRows] at ih ⊢
+      rw [List.replicate_succ, List.flatten_cons, List.map_append, List.sum_append]
+      rw [ih]
+      rw [Nat.succ_mul, Nat.add_comm]
+
+def vimEmissionRows (opt depth seedPos : Nat) (tribhagi : Bool) :
+    List NominalRow :=
+  emittedRows (vimEmissionCycles tribhagi) (vimRootCycleRows opt depth seedPos)
+
+theorem vimEmissionRows_length (opt d seedPos : Nat) (tribhagi : Bool) :
+    (vimEmissionRows opt (d + 1) seedPos tribhagi).length =
+      vimNominalRowCount tribhagi (d + 1) := by
+  unfold vimEmissionRows vimNominalRowCount
+  rw [emittedRows_length, vimRootCycleRows_length]
+
+theorem vimEmissionRows_sum_le (opt d seedPos : Nat) (tribhagi : Bool)
+    (hopt1 : 1 ≤ opt) (hopt6 : opt ≤ 6) :
+    ((vimEmissionRows opt (d + 1) seedPos tribhagi).map
+      (fun r => r.durationMilli)).sum ≤
+      vimEmissionCycles tribhagi * 120000 := by
+  unfold vimEmissionRows
+  rw [emittedRows_map_sum]
+  have h := vimRootCycleRows_sum_le opt d seedPos hopt1 hopt6
+  exact Nat.mul_le_mul_left _ h
+
+
+
+
+def NominalRowsTile (s e : Nat) : List NominalRow → Prop
+  | [] => s = e
+  | r :: rest => r.startMilli = s ∧ NominalRowsTile (r.startMilli + r.durationMilli) e rest
+
+def NominalRowsLastEnd (e : Nat) : List NominalRow → Prop
+  | [] => True
+  | [r] => r.startMilli + r.durationMilli = e
+  | _ :: rest => NominalRowsLastEnd e rest
+
+theorem NominalRowsTile.start_le_end : ∀ (rows : List NominalRow) (s e : Nat),
+    NominalRowsTile s e rows → s ≤ e := by
+  intro rows
+  induction rows with
+  | nil =>
+      intro s e h
+      simp only [NominalRowsTile] at h
+      omega
+  | cons r rest ih =>
+      intro s e h
+      cases rest with
+      | nil =>
+          simp only [NominalRowsTile] at h
+          have hend := h.2
+          omega
+      | cons r2 rest2 =>
+          simp only [NominalRowsTile] at h
+          have htail := ih (r.startMilli + r.durationMilli) e h.2
+          omega
+
+theorem NominalRowsTile.lastEnd : ∀ (rows : List NominalRow) (s e : Nat),
+    NominalRowsTile s e rows → NominalRowsLastEnd e rows := by
+  intro rows
+  induction rows with
+  | nil => intro s e _; trivial
+  | cons r rest ih =>
+      intro s e h
+      cases rest with
+      | nil =>
+          simp only [NominalRowsTile] at h
+          simp only [NominalRowsLastEnd]
+          exact h.2
+      | cons r2 rest2 =>
+          simp only [NominalRowsTile] at h
+          simp only [NominalRowsLastEnd]
+          exact ih (r.startMilli + r.durationMilli) e h.2
+
+theorem NominalRowsTile.sum_durations : ∀ (rows : List NominalRow) (s e : Nat),
+    NominalRowsTile s e rows →
+    (rows.map (fun r => r.durationMilli)).sum = e - s := by
+  intro rows
+  induction rows with
+  | nil =>
+      intro s e h
+      simp only [NominalRowsTile] at h
+      subst h
+      simp
+  | cons r rest ih =>
+      intro s e h
+      simp only [NominalRowsTile] at h
+      obtain ⟨hs, hrest⟩ := h
+      have hle := NominalRowsTile.start_le_end rest
+        (r.startMilli + r.durationMilli) e hrest
+      rw [List.map_cons, List.sum_cons]
+      rw [ih (r.startMilli + r.durationMilli) e hrest]
+      omega
+
+def clampedEntriesRows (pref : List Nat) (base parentEnd : Nat) :
+    List ChildCursorEntry → List NominalRow
+  | [] => []
+  | [e] =>
+      [{ lords := pref ++ [e.pos], startMilli := base + e.offset,
+         durationMilli := parentEnd - (base + e.offset) }]
+  | e :: e2 :: rest =>
+      { lords := pref ++ [e.pos], startMilli := base + e.offset,
+        durationMilli := e.duration } ::
+      clampedEntriesRows pref base parentEnd (e2 :: rest)
+
+theorem clampedEntriesRows_length (pref : List Nat) (base parentEnd : Nat)
+    (entries : List ChildCursorEntry) :
+    (clampedEntriesRows pref base parentEnd entries).length = entries.length := by
+  induction entries with
+  | nil => rfl
+  | cons e rest ih =>
+      cases rest with
+      | nil => rfl
+      | cons e2 rest2 =>
+          simp only [clampedEntriesRows, List.length_cons]
+          rw [ih]
+          simp
+
+theorem clampedEntriesRows_tile (pref : List Nat) (base parentEnd : Nat) :
+    ∀ (entries : List ChildCursorEntry),
+      EntriesContiguous entries →
+      (∀ e ∈ entries, base + e.offset ≤ parentEnd) →
+      ∀ h, entries.head? = some h →
+        NominalRowsTile (base + h.offset) parentEnd
+          (clampedEntriesRows pref base parentEnd entries) := by
+  intro entries
+  induction entries with
+  | nil =>
+      intro _ _ h hh
+      simp at hh
+  | cons e rest ih =>
+      intro hcontig hleAll h hh
+      simp only [List.head?_cons, Option.some.injEq] at hh
+      subst h
+      cases rest with
+      | nil =>
+          simp only [clampedEntriesRows, NominalRowsTile]
+          have hbound := hleAll e (by simp)
+          have heq : base + e.offset + (parentEnd - (base + e.offset)) = parentEnd := by
+            omega
+          exact ⟨trivial, heq⟩
+      | cons e2 rest2 =>
+          simp only [clampedEntriesRows, NominalRowsTile]
+          refine ⟨trivial, ?_⟩
+          have htail := ih hcontig.2
+            (fun x hx => hleAll x (by simp [hx])) e2 rfl
+          have hs : base + e.offset + e.duration = base + e2.offset := by
+            have hc := hcontig.1
+            omega
+          rw [hs]
+          exact htail
+
+theorem cursorEntries_head?_some (durOf : Nat → Nat) (l : List Nat)
+    (hne : l ≠ []) :
+    ∃ h, (cursorEntries durOf l).head? = some h ∧ h.offset = 0 := by
+  cases l with
+  | nil => contradiction
+  | cons c cs =>
+      refine ⟨{ pos := c, offset := 0, duration := durOf c }, ?_, rfl⟩
+      simp [cursorEntries]
+
+def vimClampedChildRows (opt parentPos parentStart parentMilli : Nat) :
+    List NominalRow :=
+  clampedEntriesRows [parentPos] parentStart (parentStart + parentMilli)
+    (cursorEntries (nominalChildMilli parentMilli)
+      (vimChildPositions opt parentPos))
+
+theorem vimClampedChildRows_length (opt parentPos parentStart parentMilli : Nat) :
+    (vimClampedChildRows opt parentPos parentStart parentMilli).length = 9 := by
+  unfold vimClampedChildRows
+  rw [clampedEntriesRows_length, cursorEntries_length]
+  simp [vimChildPositions]
+
+theorem vimClampedChildRows_entries_le (opt parentPos parentStart parentMilli : Nat)
+    (hopt1 : 1 ≤ opt) (hopt6 : opt ≤ 6) :
+    ∀ e ∈ cursorEntries (nominalChildMilli parentMilli)
+        (vimChildPositions opt parentPos),
+      parentStart + e.offset ≤ parentStart + parentMilli := by
+  intro e he
+  have heBound := cursorEntries_offset_add_duration_le_sum
+    (nominalChildMilli parentMilli) (vimChildPositions opt parentPos) e he
+  have hsum := nominalChildMilli_vimChildPositions_sum_le parentMilli opt
+    parentPos hopt1 hopt6
+  have hle : e.offset + e.duration ≤ parentMilli :=
+    Nat.le_trans heBound hsum
+  omega
+
+theorem vimClampedChildRows_tile (opt parentPos parentStart parentMilli : Nat)
+    (hopt1 : 1 ≤ opt) (hopt6 : opt ≤ 6) :
+    NominalRowsTile parentStart (parentStart + parentMilli)
+      (vimClampedChildRows opt parentPos parentStart parentMilli) := by
+  unfold vimClampedChildRows
+  have hcontig := cursorEntries_contiguous (nominalChildMilli parentMilli)
+    (vimChildPositions opt parentPos)
+  have hleAll := vimClampedChildRows_entries_le opt parentPos parentStart
+    parentMilli hopt1 hopt6
+  have hne : vimChildPositions opt parentPos ≠ [] := by
+    intro h
+    have hlen : (vimChildPositions opt parentPos).length = 9 := by
+      simp [vimChildPositions]
+    rw [h] at hlen
+    simp at hlen
+  obtain ⟨h, hh, hoff⟩ := cursorEntries_head?_some
+    (nominalChildMilli parentMilli) (vimChildPositions opt parentPos) hne
+  have ht := clampedEntriesRows_tile [parentPos] parentStart
+    (parentStart + parentMilli) _ hcontig hleAll h hh
+  rw [hoff] at ht
+  simpa using ht
+
+theorem vimClampedChildRows_lastEnd (opt parentPos parentStart parentMilli : Nat)
+    (hopt1 : 1 ≤ opt) (hopt6 : opt ≤ 6) :
+    NominalRowsLastEnd (parentStart + parentMilli)
+      (vimClampedChildRows opt parentPos parentStart parentMilli) :=
+  NominalRowsTile.lastEnd _ _ _
+    (vimClampedChildRows_tile opt parentPos parentStart parentMilli hopt1 hopt6)
+
+theorem vimClampedChildRows_sum (opt parentPos parentStart parentMilli : Nat)
+    (hopt1 : 1 ≤ opt) (hopt6 : opt ≤ 6) :
+    ((vimClampedChildRows opt parentPos parentStart parentMilli).map
+      (fun r => r.durationMilli)).sum = parentMilli := by
+  have ht := vimClampedChildRows_tile opt parentPos parentStart parentMilli
+    hopt1 hopt6
+  have hs := NominalRowsTile.sum_durations _ _ _ ht
+  omega
+
+
+
+
+theorem yoginiMdYearsMilli_mod (pos : Nat) :
+    yoginiMdYearsMilli (pos % 8) = yoginiMdYearsMilli pos := by
+  unfold yoginiMdYearsMilli
+  rw [Nat.mod_mod]
+
+theorem yoginiMdYearsMilli_range_sum (start : Nat) :
+    ((List.range 8).map (fun i => yoginiMdYearsMilli (start + i))).sum = 36000 := by
+  have hb : start % 8 = 0 ∨ start % 8 = 1 ∨ start % 8 = 2 ∨
+      start % 8 = 3 ∨ start % 8 = 4 ∨ start % 8 = 5 ∨
+      start % 8 = 6 ∨ start % 8 = 7 := by omega
+  rcases hb with h | h | h | h | h | h | h | h <;>
+    simp only [yoginiMdYearsMilli, Nat.add_mod, h, Nat.mod_mod, List.sum, List.range] <;>
+    decide
+
+theorem ashtottariMdYearsMilli_mod (pos : Nat) :
+    ashtottariMdYearsMilli (pos % 8) = ashtottariMdYearsMilli pos := by
+  unfold ashtottariMdYearsMilli
+  rw [Nat.mod_mod]
+
+theorem ashtottariMdYearsMilli_range_sum (start : Nat) :
+    ((List.range 8).map (fun i => ashtottariMdYearsMilli (start + i))).sum = 108000 := by
+  have hb : start % 8 = 0 ∨ start % 8 = 1 ∨ start % 8 = 2 ∨
+      start % 8 = 3 ∨ start % 8 = 4 ∨ start % 8 = 5 ∨
+      start % 8 = 6 ∨ start % 8 = 7 := by omega
+  rcases hb with h | h | h | h | h | h | h | h <;>
+    simp only [ashtottariMdYearsMilli, Nat.add_mod, h, Nat.mod_mod, List.sum, List.range] <;>
+    decide
+
+theorem shodasottariMdYearsMilli_mod (pos : Nat) :
+    shodasottariMdYearsMilli (pos % 8) = shodasottariMdYearsMilli pos := by
+  unfold shodasottariMdYearsMilli
+  rw [Nat.mod_mod]
+
+theorem shodasottariMdYearsMilli_range_sum (start : Nat) :
+    ((List.range 8).map (fun i => shodasottariMdYearsMilli (start + i))).sum = 116000 := by
+  have hb : start % 8 = 0 ∨ start % 8 = 1 ∨ start % 8 = 2 ∨
+      start % 8 = 3 ∨ start % 8 = 4 ∨ start % 8 = 5 ∨
+      start % 8 = 6 ∨ start % 8 = 7 := by omega
+  rcases hb with h | h | h | h | h | h | h | h <;>
+    simp only [shodasottariMdYearsMilli, Nat.add_mod, h, Nat.mod_mod, List.sum, List.range] <;>
+    decide
+
+theorem dwadasottariMdYearsMilli_mod (pos : Nat) :
+    dwadasottariMdYearsMilli (pos % 8) = dwadasottariMdYearsMilli pos := by
+  unfold dwadasottariMdYearsMilli
+  rw [Nat.mod_mod]
+
+theorem dwadasottariMdYearsMilli_range_sum (start : Nat) :
+    ((List.range 8).map (fun i => dwadasottariMdYearsMilli (start + i))).sum = 112000 := by
+  have hb : start % 8 = 0 ∨ start % 8 = 1 ∨ start % 8 = 2 ∨
+      start % 8 = 3 ∨ start % 8 = 4 ∨ start % 8 = 5 ∨
+      start % 8 = 6 ∨ start % 8 = 7 := by omega
+  rcases hb with h | h | h | h | h | h | h | h <;>
+    simp only [dwadasottariMdYearsMilli, Nat.add_mod, h, Nat.mod_mod, List.sum, List.range] <;>
+    decide
+
+theorem panchottariMdYearsMilli_mod (pos : Nat) :
+    panchottariMdYearsMilli (pos % 7) = panchottariMdYearsMilli pos := by
+  unfold panchottariMdYearsMilli
+  rw [Nat.mod_mod]
+
+theorem panchottariMdYearsMilli_range_sum (start : Nat) :
+    ((List.range 7).map (fun i => panchottariMdYearsMilli (start + i))).sum = 105000 := by
+  have hb : start % 7 = 0 ∨ start % 7 = 1 ∨ start % 7 = 2 ∨
+      start % 7 = 3 ∨ start % 7 = 4 ∨ start % 7 = 5 ∨
+      start % 7 = 6 := by omega
+  rcases hb with h | h | h | h | h | h | h <;>
+    simp only [panchottariMdYearsMilli, Nat.add_mod, h, Nat.mod_mod, List.sum, List.range] <;>
+    decide
+
+theorem chathuraaseethiMdYearsMilli_mod (pos : Nat) :
+    chathuraaseethiMdYearsMilli (pos % 7) = chathuraaseethiMdYearsMilli pos := by
+  unfold chathuraaseethiMdYearsMilli
+  rw [Nat.mod_mod]
+
+theorem chathuraaseethiMdYearsMilli_range_sum (start : Nat) :
+    ((List.range 7).map (fun i => chathuraaseethiMdYearsMilli (start + i))).sum = 84000 := by
+  have hb : start % 7 = 0 ∨ start % 7 = 1 ∨ start % 7 = 2 ∨
+      start % 7 = 3 ∨ start % 7 = 4 ∨ start % 7 = 5 ∨
+      start % 7 = 6 := by omega
+  rcases hb with h | h | h | h | h | h | h <;>
+    simp only [chathuraaseethiMdYearsMilli, Nat.add_mod, h, Nat.mod_mod, List.sum, List.range] <;>
+    decide
+
+theorem shastihayaniMdYearsMilli_mod (pos : Nat) :
+    shastihayaniMdYearsMilli (pos % 8) = shastihayaniMdYearsMilli pos := by
+  unfold shastihayaniMdYearsMilli
+  rw [Nat.mod_mod]
+
+theorem shastihayaniMdYearsMilli_range_sum (start : Nat) :
+    ((List.range 8).map (fun i => shastihayaniMdYearsMilli (start + i))).sum = 60000 := by
+  have hb : start % 8 = 0 ∨ start % 8 = 1 ∨ start % 8 = 2 ∨
+      start % 8 = 3 ∨ start % 8 = 4 ∨ start % 8 = 5 ∨
+      start % 8 = 6 ∨ start % 8 = 7 := by omega
+  rcases hb with h | h | h | h | h | h | h | h <;>
+    simp only [shastihayaniMdYearsMilli, Nat.add_mod, h, Nat.mod_mod, List.sum, List.range] <;>
+    decide
+
+theorem sataatbikaMdYearsMilli_mod (pos : Nat) :
+    sataatbikaMdYearsMilli (pos % 7) = sataatbikaMdYearsMilli pos := by
+  unfold sataatbikaMdYearsMilli
+  rw [Nat.mod_mod]
+
+theorem sataatbikaMdYearsMilli_range_sum (start : Nat) :
+    ((List.range 7).map (fun i => sataatbikaMdYearsMilli (start + i))).sum = 100000 := by
+  have hb : start % 7 = 0 ∨ start % 7 = 1 ∨ start % 7 = 2 ∨
+      start % 7 = 3 ∨ start % 7 = 4 ∨ start % 7 = 5 ∨
+      start % 7 = 6 := by omega
+  rcases hb with h | h | h | h | h | h | h <;>
+    simp only [sataatbikaMdYearsMilli, Nat.add_mod, h, Nat.mod_mod, List.sum, List.range] <;>
+    decide
+
+theorem dwisatpathiMdYearsMilli_mod (pos : Nat) :
+    dwisatpathiMdYearsMilli (pos % 8) = dwisatpathiMdYearsMilli pos := by
+  unfold dwisatpathiMdYearsMilli
+  rw [Nat.mod_mod]
+
+theorem dwisatpathiMdYearsMilli_range_sum (start : Nat) :
+    ((List.range 8).map (fun i => dwisatpathiMdYearsMilli (start + i))).sum = 72000 := by
+  have hb : start % 8 = 0 ∨ start % 8 = 1 ∨ start % 8 = 2 ∨
+      start % 8 = 3 ∨ start % 8 = 4 ∨ start % 8 = 5 ∨
+      start % 8 = 6 ∨ start % 8 = 7 := by omega
+  rcases hb with h | h | h | h | h | h | h | h <;>
+    simp only [dwisatpathiMdYearsMilli, Nat.add_mod, h, Nat.mod_mod, List.sum, List.range] <;>
+    decide
+
+theorem shattrimsaMdYearsMilli_mod (pos : Nat) :
+    shattrimsaMdYearsMilli (pos % 8) = shattrimsaMdYearsMilli pos := by
+  unfold shattrimsaMdYearsMilli
+  rw [Nat.mod_mod]
+
+theorem shattrimsaMdYearsMilli_range_sum (start : Nat) :
+    ((List.range 8).map (fun i => shattrimsaMdYearsMilli (start + i))).sum = 36000 := by
+  have hb : start % 8 = 0 ∨ start % 8 = 1 ∨ start % 8 = 2 ∨
+      start % 8 = 3 ∨ start % 8 = 4 ∨ start % 8 = 5 ∨
+      start % 8 = 6 ∨ start % 8 = 7 := by omega
+  rcases hb with h | h | h | h | h | h | h | h <;>
+    simp only [shattrimsaMdYearsMilli, Nat.add_mod, h, Nat.mod_mod, List.sum, List.range] <;>
+    decide
+
+
+def DashaKind.mdYearsAtPos (k : DashaKind) (pos : Nat) : Nat :=
+  match k with
+  | .vimshottari => mdYearsMilli pos
+  | .yogini => yoginiMdYearsMilli pos
+  | .ashtottari => ashtottariMdYearsMilli pos
+  | .shodasottari => shodasottariMdYearsMilli pos
+  | .dwadasottari => dwadasottariMdYearsMilli pos
+  | .panchottari => panchottariMdYearsMilli pos
+  | .chathuraaseethi => chathuraaseethiMdYearsMilli pos
+  | .shastihayani => shastihayaniMdYearsMilli pos
+  | .sataatbika => sataatbikaMdYearsMilli pos
+  | .dwisatpathi => dwisatpathiMdYearsMilli pos
+  | .shattrimsa => shattrimsaMdYearsMilli pos
+
+def DashaKind.seedCyclePos (k : DashaKind) (nak : Nat) : Nat :=
+  match k with
+  | .vimshottari => lordPosOfNak nak
+  | .yogini => yoginiLordPos nak
+  | .ashtottari => ashtottariLordPos nak
+  | .shodasottari => shodasottariLordPos nak
+  | .dwadasottari => dwadasottariLordPos nak
+  | .panchottari => panchottariLordPos nak
+  | .chathuraaseethi => chathuraaseethiLordPos nak
+  | .shastihayani => shastihayaniLordPos nak
+  | .sataatbika => sataatbikaLordPos nak
+  | .dwisatpathi => dwisatpathiLordPos nak
+  | .shattrimsa => shattrimsaLordPos nak
+
+def DashaKind.cycleSumMilli : DashaKind → Nat
+  | .vimshottari => 120000
+  | .yogini => 36000
+  | .ashtottari => 108000
+  | .shodasottari => 116000
+  | .dwadasottari => 112000
+  | .panchottari => 105000
+  | .chathuraaseethi => 84000
+  | .shastihayani => 60000
+  | .sataatbika => 100000
+  | .dwisatpathi => 72000
+  | .shattrimsa => 36000
+
+theorem DashaKind.mdYearsAtPos_mod (k : DashaKind) (pos : Nat) :
+    k.mdYearsAtPos (pos % k.cycleLen) = k.mdYearsAtPos pos := by
+  cases k <;>
+    simp only [DashaKind.mdYearsAtPos, DashaKind.cycleLen]
+  · exact mdYearsMilli_mod pos
+  · exact yoginiMdYearsMilli_mod pos
+  · exact ashtottariMdYearsMilli_mod pos
+  · exact shodasottariMdYearsMilli_mod pos
+  · exact dwadasottariMdYearsMilli_mod pos
+  · exact panchottariMdYearsMilli_mod pos
+  · exact chathuraaseethiMdYearsMilli_mod pos
+  · exact shastihayaniMdYearsMilli_mod pos
+  · exact sataatbikaMdYearsMilli_mod pos
+  · exact dwisatpathiMdYearsMilli_mod pos
+  · exact shattrimsaMdYearsMilli_mod pos
+
+theorem DashaKind.mdYearsAtPos_range_sum (k : DashaKind) (start : Nat) :
+    ((List.range k.cycleLen).map
+      (fun i => k.mdYearsAtPos (start + i))).sum = k.cycleSumMilli := by
+  cases k <;>
+    simp only [DashaKind.mdYearsAtPos, DashaKind.cycleLen,
+      DashaKind.cycleSumMilli]
+  · exact mdYearsMilli_range_sum start
+  · exact yoginiMdYearsMilli_range_sum start
+  · exact ashtottariMdYearsMilli_range_sum start
+  · exact shodasottariMdYearsMilli_range_sum start
+  · exact dwadasottariMdYearsMilli_range_sum start
+  · exact panchottariMdYearsMilli_range_sum start
+  · exact chathuraaseethiMdYearsMilli_range_sum start
+  · exact shastihayaniMdYearsMilli_range_sum start
+  · exact sataatbikaMdYearsMilli_range_sum start
+  · exact dwisatpathiMdYearsMilli_range_sum start
+  · exact shattrimsaMdYearsMilli_range_sum start
+
+def rotateCycle (n base : Nat) : List Nat :=
+  (List.range n).map (fun i => (base + i) % n)
+
+theorem rotateCycle_length (n base : Nat) :
+    (rotateCycle n base).length = n := by
+  simp [rotateCycle]
+
+theorem rotateCycle_mdYearsAtPos_sum (k : DashaKind) (seedPos : Nat) :
+    ((rotateCycle k.cycleLen seedPos).map k.mdYearsAtPos).sum =
+      k.cycleSumMilli := by
+  unfold rotateCycle
+  rw [List.map_map]
+  have hmap : List.map (k.mdYearsAtPos ∘ fun i => (seedPos + i) % k.cycleLen)
+      (List.range k.cycleLen) =
+      List.map (fun i => k.mdYearsAtPos (seedPos + i)) (List.range k.cycleLen) := by
+    apply List.map_congr_left
+    intro i _
+    exact DashaKind.mdYearsAtPos_mod k (seedPos + i)
+  rw [hmap]
+  exact DashaKind.mdYearsAtPos_range_sum k seedPos
+
+theorem cloneChildDur_sum_le (n base parent : Nat) :
+    ((rotateCycle n base).map (fun _ => parent / n)).sum ≤ parent := by
+  rw [list_sum_map_const_nat_gen, rotateCycle_length]
+  exact Nat.mul_div_le parent n
+
+def DashaKind.cloneRootPositions (k : DashaKind) (seedPos : Nat) : List Nat :=
+  emittedRows k.emissionCycles (rotateCycle k.cycleLen seedPos)
+
+def DashaKind.cloneRootEntries (k : DashaKind) (seedPos : Nat) :
+    List ChildCursorEntry :=
+  cursorEntries k.mdYearsAtPos (k.cloneRootPositions seedPos)
+
+theorem DashaKind.cloneRootEntries_length (k : DashaKind) (seedPos : Nat) :
+    (k.cloneRootEntries seedPos).length =
+      k.emissionCycles * k.cycleLen := by
+  unfold DashaKind.cloneRootEntries DashaKind.cloneRootPositions
+  rw [cursorEntries_length, emittedRows_length, rotateCycle_length]
+
+theorem DashaKind.cloneRootEntries_sum (k : DashaKind) (seedPos : Nat) :
+    ((k.cloneRootEntries seedPos).map (fun e => e.duration)).sum =
+      k.emissionCycles * k.cycleSumMilli := by
+  unfold DashaKind.cloneRootEntries
+  rw [cursorEntries_duration_sum]
+  unfold DashaKind.cloneRootPositions
+  rw [emittedRows_map_sum, rotateCycle_mdYearsAtPos_sum]
+
+def DashaKind.cloneRows (k : DashaKind) (depth seedPos : Nat) :
+    List NominalRow :=
+  (k.cloneRootEntries seedPos).flatMap (fun e =>
+    emitNominalRows (rotateCycle k.cycleLen)
+      (fun parent _ => parent / k.cycleLen)
+      depth e.pos [e.pos] e.offset e.duration)
+
+theorem DashaKind.cloneRows_length (k : DashaKind) (d seedPos : Nat) :
+    (k.cloneRows (d + 1) seedPos).length = k.nominalRowCount (d + 1) := by
+  unfold DashaKind.cloneRows
+  rw [List.length_flatMap]
+  have hlenChildren : ∀ pos,
+      (rotateCycle k.cycleLen pos).length = k.cycleLen := by
+    intro pos
+    exact rotateCycle_length _ _
+  have hmap : List.map
+      (fun e => (emitNominalRows (rotateCycle k.cycleLen)
+        (fun parent _ => parent / k.cycleLen) (d + 1) e.pos
+          [e.pos] e.offset e.duration).length)
+      (k.cloneRootEntries seedPos) =
+      List.map (fun _ => k.cycleLen ^ d)
+        (k.cloneRootEntries seedPos) := by
+    apply List.map_congr_left
+    intro e _
+    exact emitNominalRows_length hlenChildren d e.pos [e.pos]
+      e.offset e.duration
+  rw [hmap, list_sum_map_const_nat_gen, DashaKind.cloneRootEntries_length]
+  unfold DashaKind.nominalRowCount
+  rw [Nat.mul_assoc, Nat.mul_comm k.cycleLen (k.cycleLen ^ d), ← Nat.pow_succ]
+
+theorem DashaKind.cloneRows_sum_le (k : DashaKind) (d seedPos : Nat) :
+    ((k.cloneRows (d + 1) seedPos).map
+      (fun r => r.durationMilli)).sum ≤
+      k.emissionCycles * k.cycleSumMilli := by
+  unfold DashaKind.cloneRows
+  rw [list_sum_map_flatMap_nominal]
+  have hbound := list_sum_map_le_sum_nat (k.cloneRootEntries seedPos)
+    (fun e => ((emitNominalRows (rotateCycle k.cycleLen)
+      (fun parent _ => parent / k.cycleLen) (d + 1) e.pos
+        [e.pos] e.offset e.duration).map
+          (fun r => r.durationMilli)).sum)
+    (fun e => e.duration)
+    (by
+      intro e _
+      exact emitNominalRows_sum_le
+        (fun pos p => cloneChildDur_sum_le k.cycleLen pos p)
+        d e.pos [e.pos] e.offset e.duration)
+  have hsum := DashaKind.cloneRootEntries_sum k seedPos
+  rw [hsum] at hbound
+  exact hbound
+
+theorem DashaKind.cloneRows_bounds (k : DashaKind) (d seedPos : Nat) :
+    ∀ r ∈ k.cloneRows (d + 1) seedPos,
+      r.startMilli + r.durationMilli ≤ k.emissionCycles * k.cycleSumMilli := by
+  intro r hr
+  unfold DashaKind.cloneRows at hr
+  rw [List.mem_flatMap] at hr
+  obtain ⟨e, he, hmem⟩ := hr
+  have hb := emitNominalRows_bounds
+    (fun pos p => cloneChildDur_sum_le k.cycleLen pos p)
+    d e.pos [e.pos] e.offset e.duration r hmem
+  have heBound := cursorEntries_offset_add_duration_le_sum
+    k.mdYearsAtPos (k.cloneRootPositions seedPos) e he
+  have hsum' : ((k.cloneRootPositions seedPos).map k.mdYearsAtPos).sum =
+      k.emissionCycles * k.cycleSumMilli := by
+    have h := DashaKind.cloneRootEntries_sum k seedPos
+    unfold DashaKind.cloneRootEntries at h
+    rw [cursorEntries_duration_sum] at h
+    exact h
+  rw [hsum'] at heBound
+  exact Nat.le_trans hb.2.1 heBound
+
+theorem DashaKind.cloneRows_ordered (k : DashaKind) (d seedPos : Nat) :
+    NominalRowsOrdered (k.cloneRows (d + 1) seedPos) := by
+  unfold DashaKind.cloneRows
+  apply ordered_flatMap_entries
+    (fun e => emitNominalRows (rotateCycle k.cycleLen)
+      (fun parent _ => parent / k.cycleLen) (d + 1) e.pos
+        [e.pos] e.offset e.duration) 0
+  · exact cursorEntries_contiguous _ _
+  · intro e _
+    exact emitNominalRows_ordered
+      (fun pos p => cloneChildDur_sum_le k.cycleLen pos p)
+      d e.pos [e.pos] e.offset e.duration
+  · intro e _ r hr
+    have hb := emitNominalRows_bounds
+      (fun pos p => cloneChildDur_sum_le k.cycleLen pos p)
+      d e.pos [e.pos] e.offset e.duration r hr
+    exact ⟨by simpa using hb.1, by simpa using hb.2.1⟩
+
+def DashaKind.emissionRows (k : DashaKind) (depth nak : Nat) :
+    List NominalRow :=
+  match k with
+  | .vimshottari =>
+      vimEmissionRows 1 depth (k.seedCyclePos nak) false
+  | _ => k.cloneRows depth (k.seedCyclePos nak)
+
+theorem DashaKind.emissionRows_length (k : DashaKind) (d nak : Nat) :
+    (k.emissionRows (d + 1) nak).length = k.nominalRowCount (d + 1) := by
+  cases k with
+  | vimshottari =>
+      simp only [DashaKind.emissionRows]
+      rw [vimEmissionRows_length]
+      unfold DashaKind.nominalRowCount
+      simp [vimNominalRowCount, vimEmissionCycles, DashaKind.emissionCycles,
+        DashaKind.cycleLen]
+      -- maybe arithmetic unfolded
+  | yogini => exact DashaKind.cloneRows_length _ _ _
+  | ashtottari => exact DashaKind.cloneRows_length _ _ _
+  | shodasottari => exact DashaKind.cloneRows_length _ _ _
+  | dwadasottari => exact DashaKind.cloneRows_length _ _ _
+  | panchottari => exact DashaKind.cloneRows_length _ _ _
+  | chathuraaseethi => exact DashaKind.cloneRows_length _ _ _
+  | shastihayani => exact DashaKind.cloneRows_length _ _ _
+  | sataatbika => exact DashaKind.cloneRows_length _ _ _
+  | dwisatpathi => exact DashaKind.cloneRows_length _ _ _
+  | shattrimsa => exact DashaKind.cloneRows_length _ _ _
+
+
+theorem emittedRows_one {α : Type} (rows : List α) :
+    emittedRows 1 rows = rows := by
+  simp [emittedRows]
+
+theorem vimRootCycleRows_bounds (opt d seedPos : Nat)
+    (hopt1 : 1 ≤ opt) (hopt6 : opt ≤ 6) :
+    ∀ r ∈ vimRootCycleRows opt (d + 1) seedPos,
+      0 ≤ r.startMilli ∧
+        r.startMilli + r.durationMilli ≤ 120000 ∧
+        r.durationMilli ≤ 120000 := by
+  intro r hr
+  unfold vimRootCycleRows at hr
+  rw [List.mem_flatMap] at hr
+  obtain ⟨e, he, hmem⟩ := hr
+  have hb := emitNominalRows_bounds
+    (fun pos p => nominalChildMilli_vimChildPositions_sum_le p opt pos
+      hopt1 hopt6)
+    d e.pos [e.pos] e.offset e.duration r hmem
+  unfold vimRootEntries at he
+  have heBound := cursorEntries_offset_add_duration_le_sum mdYearsMilli
+    ((List.range 9).map (fun i => (seedPos + i) % 9)) e he
+  have hpossum : (((List.range 9).map
+      (fun i => (seedPos + i) % 9)).map mdYearsMilli).sum = 120000 := by
+    have h := vimRootEntries_sum seedPos
+    unfold vimRootEntries at h
+    rw [cursorEntries_duration_sum] at h
+    exact h
+  rw [hpossum] at heBound
+  have htotal : e.offset + e.duration ≤ 120000 := heBound
+  have hle : r.startMilli + r.durationMilli ≤ 120000 :=
+    Nat.le_trans hb.2.1 htotal
+  have hdur : r.durationMilli ≤ 120000 := by
+    have hd := hb.2.2
+    have hee : e.duration ≤ 120000 := by omega
+    omega
+  exact ⟨Nat.zero_le _, hle, hdur⟩
+
+theorem DashaKind.emissionRows_sum_le (k : DashaKind) (d nak : Nat) :
+    ((k.emissionRows (d + 1) nak).map
+      (fun r => r.durationMilli)).sum ≤
+      k.emissionCycles * k.cycleSumMilli := by
+  cases k with
+  | vimshottari =>
+      simp only [DashaKind.emissionRows]
+      have h := vimEmissionRows_sum_le 1 d
+        (DashaKind.seedCyclePos .vimshottari nak) false
+        (by decide) (by decide)
+      simpa [vimEmissionCycles, DashaKind.emissionCycles,
+        DashaKind.cycleSumMilli] using h
+  | yogini => exact DashaKind.cloneRows_sum_le _ _ _
+  | ashtottari => exact DashaKind.cloneRows_sum_le _ _ _
+  | shodasottari => exact DashaKind.cloneRows_sum_le _ _ _
+  | dwadasottari => exact DashaKind.cloneRows_sum_le _ _ _
+  | panchottari => exact DashaKind.cloneRows_sum_le _ _ _
+  | chathuraaseethi => exact DashaKind.cloneRows_sum_le _ _ _
+  | shastihayani => exact DashaKind.cloneRows_sum_le _ _ _
+  | sataatbika => exact DashaKind.cloneRows_sum_le _ _ _
+  | dwisatpathi => exact DashaKind.cloneRows_sum_le _ _ _
+  | shattrimsa => exact DashaKind.cloneRows_sum_le _ _ _
+
+theorem DashaKind.emissionRows_bounds (k : DashaKind) (d nak : Nat) :
+    ∀ r ∈ k.emissionRows (d + 1) nak,
+      r.startMilli + r.durationMilli ≤ k.emissionCycles * k.cycleSumMilli := by
+  cases k with
+  | vimshottari =>
+      intro r hr
+      simp only [DashaKind.emissionRows] at hr
+      unfold vimEmissionRows at hr
+      rw [vimEmissionCycles_normal, emittedRows_one] at hr
+      have h := vimRootCycleRows_bounds 1 d
+        (DashaKind.seedCyclePos .vimshottari nak) (by decide) (by decide) r hr
+      have hbound : r.startMilli + r.durationMilli ≤ 120000 := h.2.1
+      simpa [DashaKind.emissionCycles, DashaKind.cycleSumMilli] using hbound
+  | yogini => exact DashaKind.cloneRows_bounds _ _ _
+  | ashtottari => exact DashaKind.cloneRows_bounds _ _ _
+  | shodasottari => exact DashaKind.cloneRows_bounds _ _ _
+  | dwadasottari => exact DashaKind.cloneRows_bounds _ _ _
+  | panchottari => exact DashaKind.cloneRows_bounds _ _ _
+  | chathuraaseethi => exact DashaKind.cloneRows_bounds _ _ _
+  | shastihayani => exact DashaKind.cloneRows_bounds _ _ _
+  | sataatbika => exact DashaKind.cloneRows_bounds _ _ _
+  | dwisatpathi => exact DashaKind.cloneRows_bounds _ _ _
+  | shattrimsa => exact DashaKind.cloneRows_bounds _ _ _
+
+theorem DashaKind.emissionRows_ordered (k : DashaKind) (d nak : Nat) :
+    NominalRowsOrdered (k.emissionRows (d + 1) nak) := by
+  cases k with
+  | vimshottari =>
+      simp only [DashaKind.emissionRows]
+      unfold vimEmissionRows
+      rw [vimEmissionCycles_normal, emittedRows_one]
+      exact vimRootCycleRows_ordered 1 d _ (by decide) (by decide)
+  | yogini => exact DashaKind.cloneRows_ordered _ _ _
+  | ashtottari => exact DashaKind.cloneRows_ordered _ _ _
+  | shodasottari => exact DashaKind.cloneRows_ordered _ _ _
+  | dwadasottari => exact DashaKind.cloneRows_ordered _ _ _
+  | panchottari => exact DashaKind.cloneRows_ordered _ _ _
+  | chathuraaseethi => exact DashaKind.cloneRows_ordered _ _ _
+  | shastihayani => exact DashaKind.cloneRows_ordered _ _ _
+  | sataatbika => exact DashaKind.cloneRows_ordered _ _ _
+  | dwisatpathi => exact DashaKind.cloneRows_ordered _ _ _
+  | shattrimsa => exact DashaKind.cloneRows_ordered _ _ _
+
+-- Ujjain chart (Moon 306782 milli-degrees): nak 23 -> Vimshottari Rahu
+-- (cycle position 5), start period 18 years; depth-1/2/6 counts and
+-- multiplicities.
+example : nakIdx 306782 = 23 := by decide
+example : lordPosOfNak (nakIdx 306782) = 5 := by decide
+example : vimTreeRows 1 1 5 =
+    [{ lords := [5], startMilli := 0, durationMilli := 18000 }] := by decide
+example : nominalChildMilli 18000 5 = 2700 := by decide
+example : (vimRootCycleRows 1 2 5).length = 81 := by
+  rw [vimRootCycleRows_length]
+example : (vimEmissionRows 1 6 5 false).length = 531441 := by
+  rw [vimEmissionRows_length]
+  decide
+example : (vimEmissionRows 1 6 5 true).length = 1594323 := by
+  rw [vimEmissionRows_length]
+  decide
+example : ((vimRootCycleRows 1 3 5).map
+    (fun r => r.durationMilli)).sum ≤ 120000 := by
+  exact vimRootCycleRows_sum_le 1 2 5 (by decide) (by decide)
+example : ((vimClampedChildRows 1 5 0 18000).map
+    (fun r => r.durationMilli)).sum = 18000 := by
+  rw [vimClampedChildRows_sum 1 5 0 18000 (by decide) (by decide)]
+example : ((rotateCycle 9 5).map mdYearsMilli).sum = 120000 := by decide
+example : DashaKind.vimshottari.cycleSumMilli = 120000 := rfl
+example : DashaKind.yogini.cycleSumMilli = 36000 := rfl
+example : (DashaKind.emissionRows .vimshottari 2 (nakIdx 306782)).length = 81 := by
+  rw [DashaKind.emissionRows_length]
+  decide
+example : (DashaKind.emissionRows .yogini 1 (nakIdx 306782)).length = 24 := by
+  rw [DashaKind.emissionRows_length]
+  decide
+example : (DashaKind.emissionRows .shastihayani 1 23).length = 16 := by
+  rw [DashaKind.emissionRows_length]
+  decide
+example : (DashaKind.emissionRows .dwisatpathi 3 23).length = 1024 := by
+  rw [DashaKind.emissionRows_length]
+  decide
+example : (DashaKind.emissionRows .shattrimsa 4 23).length = 12288 := by
+  rw [DashaKind.emissionRows_length]
+  decide
+example : DashaKind.shattrimsa.emissionCycles = 3 := rfl
+example : DashaKind.shastihayani.emissionCycles = 2 := rfl
+example : DashaKind.dwisatpathi.emissionCycles = 2 := rfl
+example : DashaKind.yogini.emissionCycles = 3 := rfl
+
 /-! ## 13.7 Verified reference CLI (used by parity tests) -/
 
 
