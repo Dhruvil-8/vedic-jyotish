@@ -8,6 +8,11 @@ Note: this project is a Rust reimplementation of PyJHora's Vedic astrology
 calculations, developed with LLM assistance and verified against the PyJHora
 Python oracle and the Swiss Ephemeris.
 
+Note: this is an AI-assisted implementation. Human expert verification and
+independent Jyotish verification are still pending; treat the automated tests
+and documented classical corrections as engineering evidence, not a substitute
+for review by qualified Jyotish experts.
+
 Status: 0.1.0, not published yet.
 
 ## Included
