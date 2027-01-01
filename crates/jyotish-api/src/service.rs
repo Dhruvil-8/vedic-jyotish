@@ -589,14 +589,29 @@ fn dignity(planet: usize, sign_idx: usize, deg_in_sign: f64) -> Option<&'static 
     Some("neutral")
 }
 
-/// Serializer combustion orb (`serializers.is_combust`).
-fn is_combust(planet: usize, longitude: f64, sun_longitude: f64) -> bool {
-    const ORB: [f64; 7] = [15.0, 12.0, 8.0, 7.0, 9.0, 7.0, 9.0];
-    if planet > 6 {
+/// Classical combustion test for the public planet records. Uses the
+/// Surya Siddhanta orbs (Moon 12, Mars 17, Mercury 14/12 retrograde,
+/// Jupiter 11, Venus 10/8 retrograde, Saturn 15/16 retrograde) with the
+/// shortest angular separation, inclusive boundary. (The hosted serializer
+/// mistakenly reused the Tajaka Deeptamsa orbs and ignored retrogradation.)
+fn is_combust(
+    planet: usize,
+    longitude: f64,
+    sun_longitude: f64,
+    retrograde: bool,
+) -> bool {
+    const DIRECT: [f64; 7] = [0.0, 12.0, 17.0, 14.0, 11.0, 10.0, 15.0];
+    const RETRO: [f64; 7] = [0.0, 12.0, 8.0, 12.0, 11.0, 8.0, 16.0];
+    if planet == 0 || planet > 6 {
         return false;
     }
+    let orb = if retrograde && planet >= 2 {
+        RETRO[planet]
+    } else {
+        DIRECT[planet]
+    };
     let diff = ((longitude - sun_longitude + 180.0).rem_euclid(360.0) - 180.0).abs();
-    diff < ORB[planet]
+    diff <= orb
 }
 
 fn planet_record(
@@ -628,9 +643,10 @@ fn planet_record(
     if planet == 0 {
         rec.insert("combust".into(), json!(false));
     } else if planet < 7 {
+        let retrograde = matches!(speed, Some(spd) if spd < 0.0);
         rec.insert(
             "combust".into(),
-            json!(is_combust(planet, longitude, sun_longitude)),
+            json!(is_combust(planet, longitude, sun_longitude, retrograde)),
         );
     }
     Value::Object(rec)
@@ -2037,14 +2053,14 @@ pub fn dasha_periods<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Val
             birth.jd_ut,
             birth.tz,
             Some((birth.lat, birth.lon)),
-            level,
+            graha_depth,
             tribhagi,
             year_mode,
             seed_star,
             antardhasa_option,
         )
         .map_err(eph_err)?;
-        let pivoted = jyotish_dashas::pivot_periods(&rows, level);
+        let pivoted = jyotish_dashas::pivot_periods(&rows, graha_depth);
         let final_nodes = if clamp_to_birth {
             clamp_dasha_nodes_to_birth(pivoted, balance.birth)
         } else {
@@ -2053,7 +2069,7 @@ pub fn dasha_periods<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Val
         let periods: Vec<Value> = final_nodes.iter().map(dasha_node_json).collect();
         return Ok(json!({
             "system": "Vimshottari",
-            "depth": level,
+            "depth": graha_depth,
             "engine_balance_raw": [balance.balance_ymd.0, balance.balance_ymd.1, balance.balance_ymd.2],
             "balance": {
                 "lord": balance.lord,
@@ -2534,6 +2550,27 @@ pub(crate) fn fmt_local_time(jd_ut: f64, tz: f64) -> String {
     )
 }
 
+/// `HH:MM:SS` local time of a rise/set event at `tz`, appending the
+/// hosted `drik`/`utils.to_dms` ` (+N)` day-offset suffix when the
+/// event falls N local calendar days after `day_start_jd_ut` (the UT
+/// JD of local midnight for the queried civil date). PyJHora's
+/// `moonrise`/`moonset`/`sunrise`/`sunset` strings carry this suffix
+/// because `to_dms` formats hours elapsed since the query date's local
+/// midnight rather than clock time modulo 24.
+fn fmt_event_time_opt(jd_ut: f64, tz: f64, day_start_jd_ut: f64) -> Value {
+    if !jd_ut.is_finite() {
+        return Value::Null;
+    }
+    let mut s = fmt_local_time(jd_ut, tz);
+    if day_start_jd_ut.is_finite() {
+        let day_offset = (jd_ut - day_start_jd_ut).floor() as i64;
+        if day_offset > 0 {
+            s.push_str(&format!(" (+{day_offset})"));
+        }
+    }
+    Value::String(s)
+}
+
 /// Local ISO datetime (`YYYY-MM-DDTHH:MM:SS`) of a UT JD at `tz` —
 /// the hosted eclipse-block style.
 #[cfg(feature = "swiss")]
@@ -2635,8 +2672,6 @@ fn panchanga_value_from_ext<E: Ephemeris + 'static>(
     ext: &jyotish_panchanga::PanchangaExtended,
 ) -> Value {
     let b = &ext.basics;
-    let jd_local_noon = tuple_to_jd_local((moment.year, moment.month, moment.day, 12.0));
-    let weekday = jyotish_panchanga::civil_weekday(jd_local_noon) as usize % 7;
     let next_sunrise = jyotish_panchanga::sunrise_jd_ut_with_mode(
         eph,
         moment.jd_ut + 1.0,
@@ -2647,6 +2682,7 @@ fn panchanga_value_from_ext<E: Ephemeris + 'static>(
     )
     .ok();
     let has_sun_events = b.sunrise_jd_ut.is_finite() && b.sunset_jd_ut.is_finite();
+    let windows_ok = has_sun_events && next_sunrise.is_some();
     let vedic_time = next_sunrise.and_then(|next| {
         if !has_sun_events {
             return None;
@@ -2697,12 +2733,19 @@ fn panchanga_value_from_ext<E: Ephemeris + 'static>(
         Err(e) => (Value::Null, Some(e)),
     };
 
+    let event_day_start = jyotish_panchanga::exact_rise_set_seed_jd_ut(moment.jd_ut, moment.tz);
     let mut obj = Map::new();
-    obj.insert("sunrise".into(), fmt_time_opt(b.sunrise_jd_ut, moment.tz));
+    obj.insert(
+        "sunrise".into(),
+        fmt_event_time_opt(b.sunrise_jd_ut, moment.tz, event_day_start),
+    );
     if let Some(e) = &b.sunrise_error {
         obj.insert("sunrise_error".into(), json!(e));
     }
-    obj.insert("sunset".into(), fmt_time_opt(b.sunset_jd_ut, moment.tz));
+    obj.insert(
+        "sunset".into(),
+        fmt_event_time_opt(b.sunset_jd_ut, moment.tz, event_day_start),
+    );
     if let Some(e) = &b.sunset_error {
         obj.insert("sunset_error".into(), json!(e));
     }
@@ -2761,14 +2804,21 @@ fn panchanga_value_from_ext<E: Ephemeris + 'static>(
             json!("sunrise/sunset unavailable at this date/place (no abhijit muhurta)"),
         );
     }
-    obj.insert("vara".into(), json!(WEEKDAY_NAMES[weekday]));
+    // Vedic vara changes at sunrise; before sunrise it is the previous day.
+    obj.insert("vara".into(), json!(WEEKDAY_NAMES[(b.vaara as usize) % 7]));
     obj.insert("date".into(), json!(moment.date));
     obj.insert("time".into(), json!(moment.time));
-    obj.insert("moonrise".into(), fmt_time_opt(ext.moonrise_jd_ut, moment.tz));
+    obj.insert(
+        "moonrise".into(),
+        fmt_event_time_opt(ext.moonrise_jd_ut, moment.tz, event_day_start),
+    );
     if let Some(e) = &ext.moonrise_error {
         obj.insert("moonrise_error".into(), json!(e));
     }
-    obj.insert("moonset".into(), fmt_time_opt(ext.moonset_jd_ut, moment.tz));
+    obj.insert(
+        "moonset".into(),
+        fmt_event_time_opt(ext.moonset_jd_ut, moment.tz, event_day_start),
+    );
     if let Some(e) = &ext.moonset_error {
         obj.insert("moonset_error".into(), json!(e));
     }
@@ -2809,10 +2859,10 @@ fn panchanga_value_from_ext<E: Ephemeris + 'static>(
                 .collect(),
         ),
     );
-    if !has_sun_events {
+    if !windows_ok {
         obj.insert(
             "durmuhurtam_error".into(),
-            json!("sunrise/sunset unavailable at this date/place (no durmuhurtam)"),
+            json!("sunrise/sunset/next sunrise unavailable at this date/place (no durmuhurtam)"),
         );
     }
     obj.insert(
@@ -2830,10 +2880,10 @@ fn panchanga_value_from_ext<E: Ephemeris + 'static>(
                 .collect(),
         ),
     );
-    if !has_sun_events {
+    if !windows_ok {
         obj.insert(
             "shubha_hora_error".into(),
-            json!("sunrise/sunset unavailable at this date/place (no shubha hora)"),
+            json!("sunrise/sunset/next sunrise unavailable at this date/place (no shubha hora)"),
         );
     }
     // Gauri + North Choghadiya come directly from the extended struct
@@ -2872,7 +2922,7 @@ fn panchanga_value_from_ext<E: Ephemeris + 'static>(
             })
         };
         let mut chog = json!({
-            "convention": "North Indian Choghadiya (8 segments per day/night; Amrit-Kaal-Shubh-Rog-Char-Udveg-Labh cycle)",
+            "convention": "North Indian Choghadiya (8 segments per day/night; standard Gauri day/night tables)",
             "day": ext.north_choghadiya.day.iter().map(seg_json).collect::<Vec<_>>(),
             "night": ext.north_choghadiya.night.iter().map(seg_json).collect::<Vec<_>>(),
         });
@@ -2964,12 +3014,23 @@ pub fn muhurta_at<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Value,
                 .collect(),
         ),
     );
+    let next_sunrise_ok = jyotish_panchanga::sunrise_jd_ut_with_mode(
+        eph,
+        moment.jd_ut + 1.0,
+        moment.lat,
+        moment.lon,
+        moment.tz,
+        rise_mode,
+    )
+    .is_ok();
     if ext.amrit_kaalam.is_empty()
-        && (!ext.basics.sunrise_jd_ut.is_finite() || !ext.basics.sunset_jd_ut.is_finite())
+        && (!ext.basics.sunrise_jd_ut.is_finite()
+            || !ext.basics.sunset_jd_ut.is_finite()
+            || !next_sunrise_ok)
     {
         obj.insert(
             "amrit_kaalam_error".into(),
-            json!("sunrise/sunset unavailable at this date/place (no amrit kaalam)"),
+            json!("sunrise/sunset/next sunrise unavailable at this date/place (no amrit kaalam)"),
         );
     }
     if let Some(task) = req.get("task").and_then(|v| v.as_str()) {
@@ -3025,20 +3086,22 @@ pub fn muhurtha_evaluate<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result
     let nakshatra_idx = b.nakshatra_index.saturating_sub(1) % 27;
     let nakshatra_lord_id = jyotish_core::exact_dasha::lord_id_of_nak(nakshatra_idx as u64) as usize;
     let nakshatra_lord = PLANET_NAMES[nakshatra_lord_id].to_string();
-    // PyJHora `drik.brahma_muhurtha`: two night-muhurtas before sunrise,
-    // with night_muhurta = (next_sunrise - sunset) / 15.
-    let next_sunrise = jyotish_panchanga::sunrise_jd_ut_with_mode(
+    // Classical Brahma Muhurta: two muhurtas before sunrise using the
+    // actual preceding night length (previous sunset -> today's sunrise).
+    // (PyJHora's drik.brahma_muhurtha uses the upcoming night length even
+    // for the pre-dawn window; corrected here.)
+    let prev_sunset = jyotish_panchanga::sunset_jd_ut_with_mode(
         eph,
-        moment.jd_ut + 1.0,
+        moment.jd_ut - 1.0,
         moment.lat,
         moment.lon,
         moment.tz,
         rise_mode,
     )
     .ok();
-    let brahma = next_sunrise.and_then(|ns| {
-        if b.sunrise_jd_ut.is_finite() && b.sunset_jd_ut.is_finite() {
-            let nm = (ns - b.sunset_jd_ut) / 15.0;
+    let brahma = prev_sunset.and_then(|ps| {
+        if b.sunrise_jd_ut.is_finite() && ps.is_finite() {
+            let nm = (b.sunrise_jd_ut - ps) / 15.0;
             (nm.is_finite() && nm > 0.0)
                 .then_some((b.sunrise_jd_ut - 2.0 * nm, b.sunrise_jd_ut - nm))
         } else {
@@ -3137,12 +3200,12 @@ const RITU_NAMES: [&str; 6] = [
 fn calendar_ritu_ayana(sun_lon_sidereal: f64) -> (&'static str, &'static str) {
     let s = sign_of_longitude(sun_lon_sidereal).0;
     let ritu = match s {
-        11 | 0 => RITU_NAMES[0], // Meena, Mesha -> Vasanta
-        1 | 2 => RITU_NAMES[1],  // Vrishabha, Mithuna -> Grishma
-        3 | 4 => RITU_NAMES[2],  // Karka, Simha -> Varsha
-        5 | 6 => RITU_NAMES[3],  // Kanya, Tula -> Sharad
-        7 | 8 => RITU_NAMES[4],  // Vrishchika, Dhanu -> Hemanta
-        _ => RITU_NAMES[5],      // Makara, Kumbha -> Shishira
+        0 | 1 => RITU_NAMES[0],   // Mesha, Vrishabha -> Vasanta
+        2 | 3 => RITU_NAMES[1],   // Mithuna, Karka -> Grishma
+        4 | 5 => RITU_NAMES[2],   // Simha, Kanya -> Varsha
+        6 | 7 => RITU_NAMES[3],   // Tula, Vrishchika -> Sharad
+        8 | 9 => RITU_NAMES[4],   // Dhanu, Makara -> Hemanta
+        _ => RITU_NAMES[5],       // Kumbha, Meena -> Shishira
     };
     let ayana = if matches!(s, 9 | 10 | 11 | 0 | 1 | 2) {
         "Uttarayana"
@@ -3597,27 +3660,34 @@ pub fn calendar_month<E: Ephemeris + 'static>(eph: &E, req: &Value) -> Result<Va
 
         // Samvatsara changes once per year at Mesha sankranti (when
         // the Sun enters Aries, s2==0). Recompute only then instead of
-        // doing a ~500-call sankranti search for every day.
+        // doing a ~500-call sankranti search for every day; evaluate at
+        // the next sunrise (after the crossing) so the new year is the
+        // published one for the crossing day and following days.
         if cached_samvatsara.is_none() || (is_sankranti && s2 == 0) {
+            let eval_jd = if is_sankranti && s2 == 0 {
+                next_sunrise_jd
+            } else {
+                ds.sunrise_jd
+            };
             cached_samvatsara = Some(
-                jyotish_panchanga::samvatsara_index_at(eph, ds.sunrise_jd, tz)
+                jyotish_panchanga::samvatsara_index_at(eph, eval_jd, tz)
                     .map(jyotish_panchanga::samvatsara_name)
                     .unwrap_or("")
                     .to_string(),
             );
         }
         let samvatsara: &str = cached_samvatsara.as_deref().unwrap_or("");
-        let is_after_ny = if is_gujarat {
-            ds.amanta_idx >= 7 || ds.m >= 11
-        } else {
-            ds.m >= 4 || (ds.m == 3 && ds.amanta_idx == 0)
-        };
+        // Chaitra Shukla Pratipada (lunar new year) has occurred in this
+        // Gregorian year when we are past Chaitra month; before it (Jan-
+        // Mar, or early April while still in Phalguna) the previous
+        // year's era applies. Gujarat's Kartika new year falls in
+        // Oct/Nov of the current Gregorian year (never Jan-Mar).
+        let chaitra_ny = (ds.m >= 4 && ds.amanta_idx != 11)
+            || (ds.m == 3 && ds.amanta_idx == 0);
+        let gujarat_ny = ds.m >= 10 && ds.amanta_idx >= 7;
+        let is_after_ny = if is_gujarat { gujarat_ny } else { chaitra_ny };
         let vikram_samvat = if is_after_ny { ds.y + 57 } else { ds.y + 56 };
-        let shaka_samvat = if ds.m >= 4 || (ds.m == 3 && ds.amanta_idx == 0) {
-            ds.y - 78
-        } else {
-            ds.y - 79
-        };
+        let shaka_samvat = if chaitra_ny { ds.y - 78 } else { ds.y - 79 };
 
         let m_amanta = CALENDAR_MASA_NAMES[ds.amanta_idx];
         let m_purnimanta = CALENDAR_MASA_NAMES[ds.purnimanta_idx];
@@ -4069,9 +4139,9 @@ pub fn compatibility_handler<E: Ephemeris + 'static>(
     };
     let (b_nak, b_pada) = resolve_side(eph, boy)?;
     let (g_nak, g_pada) = resolve_side(eph, girl)?;
-    // Extension option `classical_south: true`: classical varna/nadi
-    // semantics (NOT service-parity; the hosted path always reports
-    // those two poruthams matched ? see jyotish-match docs).
+    // South reports are classical by default (varna/nadi use the actual
+    // VarnaArray/NadiArray tests). `classical_south` is accepted as a
+    // backward-compatible no-op selector.
     let classical_south = req
         .get("classical_south")
         .and_then(|v| v.as_bool())
@@ -4137,7 +4207,7 @@ pub fn compatibility_handler<E: Ephemeris + 'static>(
             if classical_south {
                 out.as_object_mut().expect("south object").insert(
                     "classical_semantics".into(),
-                    json!("extension: classical varna/nadi semantics (non-parity; hosted path always reports those two matched)"),
+                    json!("classical varna/nadi semantics (default since truth-side correction)"),
                 );
             }
             out
@@ -5653,15 +5723,36 @@ mod tests {
         assert!(first["name"].as_str().is_some_and(|s| !s.is_empty()));
         assert!(first["quality"].as_str().is_some());
         assert!(first["start"].is_string() && first["end"].is_string());
-        // North: 8+8 segments; hosted Monday day cycle starts Amrit,
-        // current 12:34 is segment index 4 = Char.
+        // North: 8+8 standard Gauri-table segments; Monday day starts
+        // Amrit, and current 12:34 is segment index 4 = Udveg.
         let north = &out["choghadiya"];
         assert_eq!(north["day"].as_array().unwrap().len(), 8);
         assert_eq!(north["night"].as_array().unwrap().len(), 8);
         assert_eq!(north["day"][0]["name"], "Amrit");
         assert_eq!(north["current"]["period"], "day");
-        assert_eq!(north["current"]["name"], "Char");
+        assert_eq!(north["current"]["name"], "Udveg");
         assert!(north["current"]["start"].is_string());
+    }
+
+    #[test]
+    fn event_time_keeps_hosted_next_day_suffix() {
+        let tz = 5.5;
+        let moment_jd_ut =
+            jyotish_core::tuple_to_jd_local((2024, 1, 1, 12.0)) - tz / 24.0;
+        let day_start = jyotish_panchanga::exact_rise_set_seed_jd_ut(moment_jd_ut, tz);
+        // Local midnight UT JD for 2024-01-01 at +05:30.
+        assert_eq!(
+            fmt_event_time_opt(day_start + 6.5 / 24.0, tz, day_start),
+            json!("06:30:00")
+        );
+        assert_eq!(
+            fmt_event_time_opt(day_start + (24.0 + 1.25) / 24.0, tz, day_start),
+            json!("01:15:00 (+1)")
+        );
+        assert_eq!(
+            fmt_event_time_opt(f64::NAN, tz, day_start),
+            Value::Null
+        );
     }
 
     #[test]

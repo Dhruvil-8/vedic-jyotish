@@ -8,9 +8,10 @@ Oracle (read-only): D:\\Astrology\\PyJHora-HF-Space
 
 Writes tajaka_vectors.json next to this script with keys:
   generated_by, oracle, profile, samples
-Each sample: label, target_year, birth, varsha_pravesh_local, annual_lagna,
-  planets, sahams, yogas_detected_keys, yogas_detected, lord_of_the_year_raw
-  (plus any *_error fields the oracle itself returns, when present).
+Each sample: label, target_year, birth, natal_lagna_sign, varsha_pravesh_local,
+  annual_lagna, planets, sahams, yogas_detected_keys, yogas_detected,
+  lord_of_the_year_raw (plus any *_error fields the oracle itself returns,
+  when present).
 For each birth sample, target_year runs over [birth_year, 2026], deduped.
 Floats are rounded to 6 decimals in the JSON output.
 """
@@ -85,6 +86,15 @@ def main():
                 # logs clean; exceptions still propagate.
                 with contextlib.redirect_stdout(io.StringIO()):
                     result = service.tajaka_annual(dict(birth), dict(PROFILE), target_year)
+                    dd, mm, yyyy = [int(x) for x in birth["date"].split("/")]
+                    hh, mi, ss = [int(x) for x in birth["time"].split(":")]
+                    tz_b = float(birth["timezone_offset_hours"])
+                    place_b = service.drik.Place(
+                        birth.get("city") or "Custom",
+                        float(birth["lat"]), float(birth["lon"]), tz_b)
+                    jd_birth_local = service.utils.julian_day_number(
+                        service.drik.Date(yyyy, mm, dd), (hh, mi, ss))
+                    natal_lagna_sign = int(service.drik.ascendant(jd_birth_local, place_b)[0])
 
                 yogas = result.get("yogas_detected") or {}
                 yogas_detected_keys = sorted(k for k, v in yogas.items() if v)
@@ -93,6 +103,7 @@ def main():
                     "label": label,
                     "target_year": target_year,
                     "birth": dict(birth),
+                    "natal_lagna_sign": natal_lagna_sign,
                     "varsha_pravesh_local": json_safe(result.get("varsha_pravesh_local")),
                     "annual_lagna": json_safe(result.get("annual_lagna")),
                     "planets": json_safe(result.get("planets", [])),

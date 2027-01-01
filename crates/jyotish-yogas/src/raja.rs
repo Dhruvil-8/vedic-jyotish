@@ -109,15 +109,21 @@ fn neecha_bhanga(view: &View, nav: &View, lagna: usize, p1: u8, p2: u8) -> bool 
     let moon = view.sign_of(MOON);
     let kendra_moon: Vec<usize> = moon.map(|m| quadrants(m).to_vec()).unwrap_or_default();
     let rule1 = |p: u8, rp_rasi: usize, rp_lord: u8| -> bool {
-        strength(p, rp_rasi) == DEBILITATED
-            && (strength(rp_lord, rp_rasi) >= EXALTED || kendra_moon.contains(&rp_rasi))
+        if strength(p, rp_rasi) != DEBILITATED {
+            return false;
+        }
+        let Some(lord_sign) = view.sign_of(rp_lord) else {
+            return false;
+        };
+        strength(rp_lord, lord_sign) == EXALTED || kendra_moon.contains(&lord_sign)
     };
     if rule1(p1, r1, lord1) || rule1(p2, r2, lord2) {
         return true;
     }
-    // Rule 2: conjoined exalted + debilitated.
+    // Rule 2: conjoined exalted + debilitated (exaltation is == EXALTED,
+    // not >=: own-sign strength 5 is not exaltation).
     let rule2 = |pa: u8, ra: usize, pb: u8, rb: usize| -> bool {
-        strength(pa, ra) >= EXALTED && strength(pb, rb) == DEBILITATED
+        strength(pa, ra) == EXALTED && strength(pb, rb) == DEBILITATED
     };
     if r1 == r2 && (rule2(p1, r1, p2, r2) || rule2(p2, r2, p1, r1)) {
         return true;

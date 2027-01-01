@@ -12,9 +12,10 @@
 //!
 //! * [`sphutas`] — all `const.sphuta_list` sphutas computable from trait
 //!   planet longitudes at `BirthCtx::jd_ut` plus lagna (and Gulika,
-//!   supplied or internally computed for daytime births). Returns the
-//!   value map plus the names skipped; see the `sphuta` module docs for
-//!   formulas, the Gulika routes, and night-birth handling.
+//!   supplied or internally computed for daytime and nighttime births
+//!   using classical sunset-to-sunrise night parts). Returns the value
+//!   map plus the names skipped; see the `sphuta` module docs for
+//!   formulas and the Gulika routes.
 //! * [`sphutas_report`] — same result as [`sphutas`], plus a
 //!   [`GulikaSource`] labelling whether the seven Gulika-dependent
 //!   sphutas used an exact caller-supplied Gulika, the crate's internal

@@ -45,10 +45,10 @@
 //!   c16's docstring says "Jupiter or Moon" but the code tests Jupiter
 //!   or *Venus*; c7's docstring scopes to Jupiter/Saturn but the code
 //!   tests *any* association of Mars. All ported as coded.
-//! * `house.stronger_planet_from_planet_positions` Rule 2 counts the
-//!   dispositor *planet id* against sign indices; Rule 3's second branch
-//!   compares a strength to itself (never true). Ported literally in
-//!   `stronger_planet_new` below.
+//! * `house.stronger_planet_from_planet_positions` Rule 2/3 are
+//!   classically corrected in `stronger_planet_new` below (unique
+//!   Mercury/Jupiter/dispositor witnesses with actual occupied signs;
+//!   symmetric exaltation).
 //! * `house.graha_drishti_of_the_planet` overwrites its `pp` loop
 //!   variable, so only the *last* raasi-drishti sign contributes extra
 //!   planets. Ported literally in `graha_drishti_of_planet`.
@@ -138,8 +138,8 @@ fn retrograde_limits_from_sun(planet: u8) -> (f64, f64) {
     }
 }
 
-/// `const.combustion_range_of_planets_from_sun` for Moon..Saturn.
-const COMBUSTION_RANGE: [f64; 6] = [12.0, 17.0, 14.0, 10.0, 11.0, 15.0];
+/// Classical combustion orbs for Moon..Saturn (Jupiter 11°, Venus 10°).
+const COMBUSTION_RANGE: [f64; 6] = [12.0, 17.0, 14.0, 11.0, 10.0, 15.0];
 /// `const.combustion_range_of_planets_from_sun_while_in_retrogade`.
 const COMBUSTION_RANGE_RETRO: [f64; 6] = [12.0, 8.0, 12.0, 11.0, 8.0, 16.0];
 
@@ -695,14 +695,10 @@ fn stronger_planet_from_chart(chart: &Chart, planet1: u8, planet2: u8) -> u8 {
 }
 
 /// `house._stronger_planet_new`: basic co-lord rule, then co-planet count,
-/// conjoin/aspect count, exaltation, and modality rank. Returns `None`
-/// when undecided (same modality), deferring to Rule 5(b) above.
-// Deliberate Python parity (`house.py:546-547`): Rule 3's second branch
-// compares planet2's strength to itself (`s2 > s2`), so it can never fire.
-// Do not "fix" it to `s2 > s1` — that would break parity. The narrow
-// `eq_op` allow is for that branch only (mirrors the documented
-// deliberate tautology in `jyotish-longevity`, at narrower scope).
-#[allow(clippy::eq_op)]
+/// conjoin/aspect count, exaltation, and modality rank, classically
+/// corrected (unique Rule-2 witnesses with actual dispositor sign;
+/// symmetric Rule-3 exaltation). Returns `None` when undecided (same
+/// modality), deferring to Rule 5(b) above.
 fn stronger_planet_new(chart: &Chart, planet1: u8, planet2: u8) -> Option<u8> {
     if planet1 == planet2 {
         return Some(planet1);
@@ -741,22 +737,21 @@ fn stronger_planet_new(chart: &Chart, planet1: u8, planet2: u8) -> Option<u8> {
     if c2 > c1 {
         return Some(planet2);
     }
-    // Rule 2: conjoin/aspect count with Mercury, Jupiter, dispositor.
-    // Ported literally: the dispositor *planet id* is counted against
-    // the *sign index* in the conjoin list, as coded in Python.
+    // Rule 2 (classical): unique witnesses Mercury, Jupiter and the
+    // dispositor, each conjoined in the target sign or aspecting it by
+    // rasi drishti, counted once.
     let conjoin_aspect_count = |planet_house: usize| -> i64 {
         let dispositor = HOUSE_OWNERS[planet_house % 12];
+        let aspects = aspected_planets_of_sign(chart, planet_house);
+        let witnesses = [MERCURY, JUPITER, dispositor];
         let mut count: i64 = 0;
-        for candidate in [chart.sign_of(MERCURY), chart.sign_of(JUPITER)] {
-            if candidate == Some(planet_house) {
+        for (i, &p) in witnesses.iter().enumerate() {
+            if witnesses[..i].contains(&p) {
+                continue;
+            }
+            if chart.sign_of(p) == Some(planet_house) {
                 count += 1;
             }
-        }
-        if dispositor as usize == planet_house {
-            count += 1;
-        }
-        let aspects = aspected_planets_of_sign(chart, planet_house);
-        for p in [MERCURY, JUPITER, dispositor] {
             if aspects.contains(&p) {
                 count += 1;
             }
@@ -770,16 +765,14 @@ fn stronger_planet_new(chart: &Chart, planet1: u8, planet2: u8) -> Option<u8> {
     if a2 > a1 {
         return Some(planet2);
     }
-    // Rule 3: exalted wins. Second branch ported literally from Python
-    // (`house.py:546-547`), where it compares planet2's strength to
-    // itself (`s2 > s2`, never true) — see the `clippy::eq_op` allow on
-    // this function.
+    // Rule 3: exalted wins symmetrically (classical correction of the
+    // PyJHora self-comparison typo on planet2).
     let s1 = HOUSE_STRENGTHS[planet1 as usize][house1];
     let s2 = HOUSE_STRENGTHS[planet2 as usize][house2];
     if s1 == _EXALTED_UCCHAM && s1 > s2 {
         return Some(planet1);
     }
-    if s2 == _EXALTED_UCCHAM && s2 > s2 {
+    if s2 == _EXALTED_UCCHAM && s2 > s1 {
         return Some(planet2);
     }
     // Rule 4: modality rank Dual(3) > Fixed(2) > Movable(1) of the sign.
@@ -952,20 +945,12 @@ mod tests {
 
     #[test]
     fn stronger_planet_rule3_delhi_pairs_exact() {
-        // Regression pin for the clippy `eq_op` site: these Delhi-stub
-        // pairs reach Rule 3 in `stronger_planet_new` (pre-fix outputs,
-        // unchanged by the #[allow] attribute) and fall through it —
-        // Sun/Saturn (s 3 vs 2, modality tie -> Rule 5b Saturn),
-        // Mars/Jupiter (5 vs 1 -> Rule 4 dual Jupiter),
-        // Mercury/Venus (2 vs 3, tie -> Rule 5b Venus),
-        // Mercury/Rahu (2 vs 3, tie -> Rule 5b Rahu),
-        // Jupiter/Ketu (1 vs 1 -> Rule 4 dual Jupiter),
-        // Venus/Rahu (3 vs 3, tie -> Rule 5b Rahu).
+        // Classical Rule-2/3 regression pin for Delhi-stub pairs.
         let pos = delhi();
         let chart = Chart::from_positions(&pos);
         let cases: [(u8, u8, Option<u8>, u8); 6] = [
             (SUN, SATURN, None, SATURN),
-            (MARS, JUPITER, Some(JUPITER), JUPITER),
+            (MARS, JUPITER, Some(MARS), MARS),
             (MERCURY, VENUS, None, VENUS),
             (MERCURY, RAHU, None, RAHU),
             (JUPITER, KETU, Some(JUPITER), JUPITER),
@@ -986,21 +971,16 @@ mod tests {
     }
 
     #[test]
-    fn stronger_planet_rule3_second_branch_stays_literal_noop() {
-        // Distinguishing case for Python `house.py:546-547`
-        // (`s2 > s2`, suppressed via #[allow(clippy::eq_op)]): planet2
-        // (Moon in Taurus, strength 4/exalted) outranks planet1 (Sun in
-        // Gemini, strength 2), so a "fixed" `s2 > s1` branch would
-        // return Moon here. The literal tautology never fires, so
-        // Rule 4 (dual Gemini > fixed Taurus) returns Sun instead.
-        // No Delhi pair has s2 == exalted at Rule 3, hence this stub.
+    fn stronger_planet_rule3_exalted_planet2_wins_symmetrically() {
+        // Classical fix: planet2 (Moon in Taurus, strength 4/exalted)
+        // outranks planet1 (Sun in Gemini, strength 2) via Rule 3.
         let pos = [
             ChartPosition::from_longitude(SUN, 85.0),  // Gemini 25°
             ChartPosition::from_longitude(MOON, 40.0), // Taurus 10°
         ];
         let chart = Chart::from_positions(&pos);
-        assert_eq!(stronger_planet_new(&chart, SUN, MOON), Some(SUN));
-        assert_eq!(stronger_planet_from_chart(&chart, SUN, MOON), SUN);
+        assert_eq!(stronger_planet_new(&chart, SUN, MOON), Some(MOON));
+        assert_eq!(stronger_planet_from_chart(&chart, SUN, MOON), MOON);
     }
 
     #[test]

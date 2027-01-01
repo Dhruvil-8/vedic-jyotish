@@ -937,7 +937,7 @@
     "/api/v1/chart/panchanga": {
       "post": {
         "summary": "Panchanga",
-        "description": "Panchanga limbs: tithi (30 names, Amavasya corrected), nakshatra, yoga, karana + karana_raw [index,start_local_hours,end_local_hours], sunrise/sunset/moonrise/moonset, Vedic clock, Gauri and North Choghadiya, Durmuhurtam, Shubha Hora, Abhijit, samvatsara, lunar month. rise_set_mode propagates to lunar-month anchoring and tithi/karana windows. Polar dates emit null values with explicit *_error keys (sunrise_error, sunset_error, moonrise_error, moonset_error, abhijit_error, kaala_windows_error, durmuhurtam_error, shubha_hora_error, vedic_time_error, karana_error, lunar_month_error).",
+        "description": "Panchanga limbs: tithi (30 names, Amavasya corrected), nakshatra, yoga, karana + karana_raw [index,start_local_hours,end_local_hours], sunrise/sunset/moonrise/moonset (event strings carry PyJHora drik's ` (+N)` suffix when an event falls N local days after the queried date), Vedic clock, Gauri and North Choghadiya, Durmuhurtam, Shubha Hora, Abhijit, samvatsara, lunar month. rise_set_mode propagates to lunar-month anchoring and tithi/karana windows. Polar dates emit null values with explicit *_error keys (sunrise_error, sunset_error, moonrise_error, moonset_error, abhijit_error, kaala_windows_error, durmuhurtam_error, shubha_hora_error, vedic_time_error, karana_error, lunar_month_error).",
         "tags": [
           "panchanga"
         ],
@@ -1594,7 +1594,7 @@
     "/api/v1/match/compatibility": {
       "post": {
         "summary": "Compatibility",
-        "description": "North and South compatibility scores. The optional `classical_south` flag switches varna/nadi to classical semantics (the hosted service always reports them matched).",
+        "description": "North and South compatibility scores. Classical South varna/nadi semantics are the default (accepted `classical_south` is retained as a backward-compatible selector); matchmaking corrections are documented in docs/ACCURACY.md item 38.",
         "tags": [
           "match"
         ],
@@ -5342,7 +5342,8 @@
           },
           "classical_south": {
             "type": "boolean",
-            "default": false
+            "default": false,
+            "description": "Backward-compatible selector; classical South varna/nadi semantics are already the default."
           },
           "method": {
             "type": "string",

@@ -59,7 +59,7 @@
 //!   conjunct. With all nine present (the parity case) behaviour is
 //!   exactly Python's.
 //!
-//! # Python quirks preserved bug-for-bug
+//! # Porting notes: Python quirks and classical corrections
 //!
 //! * Baladrishta check 4 (longevity.py:56) tests the malefic *planet id*
 //!   (`m` in `natural_malefics`) for membership in the Moon's kendra
@@ -71,10 +71,10 @@
 //!   Code wins.
 //! * `charts.benefics_and_malefics`: the `mars_*` counts actually compare
 //!   against `planet_positions[4]` — Mercury's sign (charts.py:2228-2231).
-//! * `_stronger_planet_new` Rule 2 compares the dispositor's *planet id*
-//!   against a house/sign index in its conjunction count (house.py:506,
-//!   517), and Rule 3's second branch compares a strength against itself
-//!   so it can never fire (house.py:546-547). Both mirrored.
+//! * `_stronger_planet_new` Rule 2 and Rule 3 are classically corrected
+//!   (unique witnesses with the dispositor's actual occupied sign, and
+//!   symmetric exaltation), unlike PyJHora's units bug / dead branch
+//!   (documented divergence; docs/ACCURACY.md items 18 and 35).
 //! * Madhyayu: the Mercury/Venus/Jupiter check (longevity.py:150-151) is
 //!   computed into `mc` and then **overwritten** (152-153) by the
 //!   all-planets-in-middle-four test before appending. Only the appended
@@ -401,10 +401,9 @@ fn modality_rank(sign: usize) -> i32 {
     }
 }
 
-/// `house._stronger_planet_new` (house.py:455-577); `None` when its
-/// Rule 4 ties (the caller then applies Rule 5b). Both planet signs must
-/// be present, otherwise `None`.
-#[allow(clippy::all)] // Rule 3's second branch is a deliberate tautology.
+/// `house._stronger_planet_new` (house.py:455-577), classically corrected
+/// Rules 2/3; `None` when its Rule 4 ties (the caller then applies Rule 5b).
+/// Both planet signs must be present, otherwise `None`.
 fn stronger_planet_new(pos: &ChartInput, p1: usize, p2: usize) -> Option<usize> {
     if p1 == p2 {
         return Some(p1);
@@ -444,23 +443,26 @@ fn stronger_planet_new(pos: &ChartInput, p1: usize, p2: usize) -> Option<usize> 
     if c2 > c1 {
         return Some(p2);
     }
-    // Rule 2: conjunction/aspect with Mercury, Jupiter, dispositor
-    // (house.py:501-538). Oracle bug mirrored: in the conjunction count
-    // the dispositor's *planet id* is compared against the house/sign
-    // index (`[p_to_h[3], p_to_h[4], dispositor].count(house)`, :506).
-    // The dispositor is the *static* `const.house_owners[house]` here.
+    // Rule 2 (classical): unique witnesses Mercury, Jupiter and the
+    // static sign dispositor; each counted once for conjunction in the
+    // target sign and once for raasi-drishti aspect on it.
     let rule2_count = |ph: usize| -> usize {
         let dispositor = HOUSE_OWNERS[ph % 12];
-        let conj = [pos.sign(MERCURY), pos.sign(JUPITER), Some(dispositor)]
-            .iter()
-            .filter(|&&v| v == Some(ph))
-            .count();
+        let witnesses = [MERCURY, JUPITER, dispositor];
         let aspects = aspected_planets_of_raasi(pos, ph);
-        let asp = [MERCURY, JUPITER, dispositor]
-            .iter()
-            .filter(|mp| aspects.contains(mp))
-            .count();
-        conj + asp
+        let mut n = 0usize;
+        for (i, &w) in witnesses.iter().enumerate() {
+            if witnesses[..i].contains(&w) {
+                continue;
+            }
+            if pos.sign(w) == Some(ph) {
+                n += 1;
+            }
+            if aspects.contains(&w) {
+                n += 1;
+            }
+        }
+        n
     };
     let r1 = rule2_count(h1);
     let r2 = rule2_count(h2);
@@ -470,13 +472,12 @@ fn stronger_planet_new(pos: &ChartInput, p1: usize, p2: usize) -> Option<usize> 
     if r2 > r1 {
         return Some(p2);
     }
-    // Rule 3 (house.py:542-549): exalted wins — but the oracle's second
-    // branch compares `strength[p2]` against itself, so it can never
-    // fire. Mirrored literally.
+    // Rule 3 (classical fix vs PyJHora house.py:546-547): exalted planet
+    // wins symmetrically (PyJHora compares `strength[p2]` against itself).
     if HOUSE_STRENGTHS[p1][h1] == EXALTED && HOUSE_STRENGTHS[p1][h1] > HOUSE_STRENGTHS[p2][h2] {
         return Some(p1);
     }
-    if HOUSE_STRENGTHS[p2][h2] == EXALTED && HOUSE_STRENGTHS[p2][h2] > HOUSE_STRENGTHS[p2][h2] {
+    if HOUSE_STRENGTHS[p2][h2] == EXALTED && HOUSE_STRENGTHS[p2][h2] > HOUSE_STRENGTHS[p1][h1] {
         return Some(p2);
     }
     // Rule 4: dual > fixed > movable (house.py:557-576).

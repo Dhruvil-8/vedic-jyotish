@@ -23,7 +23,7 @@ single source of truth.
 
 | Target | Build | Verified |
 |---|---|---|
-| Native (Linux/Windows/macOS) | `cargo test --workspace --locked` | 433 passed, 26 ignored |
+| Native (Linux/Windows/macOS) | `cargo test --workspace --locked` | 532 passed, 28 ignored |
 | Browser WASM | `cargo build -p jyotish-wasm --target wasm32-unknown-unknown --release` | build + Node smoke |
 | Android/iOS | `cargo ndk ... -p jyotish-ffi` + UniFFI | host check + Python smoke; CI Android build |
 | REST/MCP | `cargo build --release -p jyotish-api` | full test suite + HF Docker package |

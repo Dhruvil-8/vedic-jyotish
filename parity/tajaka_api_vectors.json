@@ -242,7 +242,7 @@
         "laabha": 59.857143
       },
       "truth_pravesh_jd_ut": 2447892.794444,
-      "expected_muntha_sign": 0
+      "expected_muntha_sign": 11
     },
     {
       "label": "Delhi-1990",
@@ -463,7 +463,7 @@
         "laabha": 241.448851
       },
       "truth_pravesh_jd_ut": 2461042.027322,
-      "expected_muntha_sign": 3
+      "expected_muntha_sign": 11
     },
     {
       "label": "Mumbai-2000",
@@ -747,7 +747,7 @@
         "laabha": 73.039911
       },
       "truth_pravesh_jd_ut": 2451604.270139,
-      "expected_muntha_sign": 8
+      "expected_muntha_sign": 7
     },
     {
       "label": "Mumbai-2000",
@@ -952,7 +952,7 @@
         "laabha": 201.135805
       },
       "truth_pravesh_jd_ut": 2461100.938594,
-      "expected_muntha_sign": 6
+      "expected_muntha_sign": 9
     },
     {
       "label": "Sydney-2025",
@@ -1150,7 +1150,7 @@
         "laabha": 357.363647
       },
       "truth_pravesh_jd_ut": 2461040.822917,
-      "expected_muntha_sign": 2
+      "expected_muntha_sign": 1
     },
     {
       "label": "Sydney-2025",
@@ -1355,7 +1355,7 @@
         "laabha": 139.060515
       },
       "truth_pravesh_jd_ut": 2461406.081862,
-      "expected_muntha_sign": 7
+      "expected_muntha_sign": 2
     }
   ]
 }

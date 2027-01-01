@@ -7,11 +7,11 @@
 //! `house_owner_from_planet_positions` (positions entry points;
 //! Scorpio/Aquarius owners decided by `stronger_planet_from_planet_positions`
 //! with a degree tie-break) and `house_owner` (chart entry points;
-//! `stronger_planet` without longitudes). The chart version's
-//! "basic rule" compares an int against the `house_lords_dict`
-//! dict and is therefore dead code in Python; the both-dual
-//! modality fall-through and the rule-3 self-comparison bug
-//! (`strength2 > strength2`) are likewise replicated literally.
+//! `stronger_planet` without longitudes). Rule 2 and Rule 3 are
+//! classically corrected here (unique witnesses with actual occupied
+//! signs; symmetric exaltation). Python's dead "basic rule" int/dict
+//! comparison and the both-dual modality fall-through are otherwise
+//! retained where they affect behaviour.
 //!
 //! Graha/raasi drishti helpers replicate `house.py` semantics,
 //! including the `graha_drishti_of_the_planet` loop-overwrite quirk
@@ -492,17 +492,25 @@ pub(crate) fn stronger_new(view: &View, planet1: u8, planet2: u8) -> Option<u8> 
     if c2 > c1 {
         return Some(planet2);
     }
-    // Rule 2: conjunction/aspect by Mercury, Jupiter, dispositor.
-    // Python counts in the mixed list [sign(Mercury), sign(Jupiter),
-    // dispositor_id] — the third element compared as an id, not a sign.
+    // Rule 2 (classical): unique witnesses Mercury, Jupiter and the
+    // dispositor, using each witness's actual occupied sign for
+    // conjunction and raasi-drishti aspect.
     let rule2_count = |planet_house: usize| -> usize {
         let dispositor = SIGN_LORDS[planet_house % 12];
-        let list = [MERCURY, JUPITER, dispositor];
-        let mut n = (view.sign_of(MERCURY) == Some(planet_house)) as usize
-            + (view.sign_of(JUPITER) == Some(planet_house)) as usize
-            + (dispositor as usize == planet_house) as usize;
+        let witnesses = [MERCURY, JUPITER, dispositor];
         let aspects = planets_aspecting_raasi_sane(view, planet_house);
-        n += list.iter().filter(|p| aspects.contains(p)).count();
+        let mut n = 0usize;
+        for (i, &p) in witnesses.iter().enumerate() {
+            if witnesses[..i].contains(&p) {
+                continue;
+            }
+            if view.sign_of(p) == Some(planet_house) {
+                n += 1;
+            }
+            if aspects.contains(&p) {
+                n += 1;
+            }
+        }
         n
     };
     let r1 = rule2_count(h1);
@@ -513,12 +521,14 @@ pub(crate) fn stronger_new(view: &View, planet1: u8, planet2: u8) -> Option<u8> 
     if r2 > r1 {
         return Some(planet2);
     }
-    // Rule 3 (planet2 branch in Python compares strength2 > strength2
-    // and can never fire; only planet1's branch is live).
+    // Rule 3: exalted planet wins symmetrically.
     let s1 = strength(planet1, h1);
     let s2 = strength(planet2, h2);
     if s1 == EXALTED && s1 > s2 {
         return Some(planet1);
+    }
+    if s2 == EXALTED && s2 > s1 {
+        return Some(planet2);
     }
     // Rule 4: modality rank; tie -> None (Rule 5b decides for pp).
     let (m1, m2) = (modality_rank(h1), modality_rank(h2));
@@ -568,12 +578,20 @@ pub(crate) fn stronger_chart(view: &View, planet1: u8, planet2: u8) -> Option<u8
     }
     let rule2_count = |planet_house: usize| -> usize {
         let dispositor = SIGN_LORDS[planet_house % 12];
-        let list = [MERCURY, JUPITER, dispositor];
-        let mut n = (view.sign_of(MERCURY) == Some(planet_house)) as usize
-            + (view.sign_of(JUPITER) == Some(planet_house)) as usize
-            + (dispositor as usize == planet_house) as usize;
+        let witnesses = [MERCURY, JUPITER, dispositor];
         let aspects = planets_aspecting_raasi_sane(view, planet_house);
-        n += list.iter().filter(|p| aspects.contains(p)).count();
+        let mut n = 0usize;
+        for (i, &p) in witnesses.iter().enumerate() {
+            if witnesses[..i].contains(&p) {
+                continue;
+            }
+            if view.sign_of(p) == Some(planet_house) {
+                n += 1;
+            }
+            if aspects.contains(&p) {
+                n += 1;
+            }
+        }
         n
     };
     let r1 = rule2_count(h1);
@@ -588,6 +606,9 @@ pub(crate) fn stronger_chart(view: &View, planet1: u8, planet2: u8) -> Option<u8
     let s2 = strength(planet2, h2);
     if s1 == EXALTED && s1 > s2 {
         return Some(planet1);
+    }
+    if s2 == EXALTED && s2 > s1 {
+        return Some(planet2);
     }
     // Rule 4, literal nested structure of house.stronger_planet.
     let s = h1 % 12;
@@ -738,7 +759,7 @@ pub(crate) fn retrograde_approx(view: &View) -> Vec<u8> {
 /// `charts.planets_in_combustion(planet_positions)` (absolute
 /// longitudes, no wrap normalisation — replicated literally).
 pub(crate) fn combustion_pp(view: &View) -> Vec<u8> {
-    const RANGE: [f64; 6] = [12.0, 17.0, 14.0, 10.0, 11.0, 15.0];
+    const RANGE: [f64; 6] = [12.0, 17.0, 14.0, 11.0, 10.0, 15.0];
     const RANGE_RETRO: [f64; 6] = [12.0, 8.0, 12.0, 11.0, 8.0, 16.0];
     let mut out = Vec::new();
     let (Some(sun_long),) = (view.longitude_of(SUN),) else {

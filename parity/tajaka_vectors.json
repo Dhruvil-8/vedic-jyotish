@@ -205,7 +205,8 @@
           ]
         ]
       },
-      "lord_of_the_year_raw": "2"
+      "lord_of_the_year_raw": "2",
+      "natal_lagna_sign": 11
     },
     {
       "label": "Delhi-1990",
@@ -387,7 +388,8 @@
           ]
         ]
       },
-      "lord_of_the_year_raw": "5"
+      "lord_of_the_year_raw": "5",
+      "natal_lagna_sign": 11
     },
     {
       "label": "Mumbai-2000",
@@ -631,7 +633,8 @@
           ]
         ]
       },
-      "lord_of_the_year_raw": "8"
+      "lord_of_the_year_raw": "8",
+      "natal_lagna_sign": 7
     },
     {
       "label": "Mumbai-2000",
@@ -798,7 +801,8 @@
         ]
       },
       "lord_of_the_year_raw": null,
-      "lord_of_the_year_error": "KeyError: 8"
+      "lord_of_the_year_error": "KeyError: 8",
+      "natal_lagna_sign": 7
     },
     {
       "label": "Sydney-2025",
@@ -956,7 +960,8 @@
           []
         ]
       },
-      "lord_of_the_year_raw": "3"
+      "lord_of_the_year_raw": "3",
+      "natal_lagna_sign": 1
     },
     {
       "label": "Sydney-2025",
@@ -1121,7 +1126,8 @@
           ]
         ]
       },
-      "lord_of_the_year_raw": "3"
+      "lord_of_the_year_raw": "3",
+      "natal_lagna_sign": 1
     }
   ]
 }

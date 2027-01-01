@@ -128,7 +128,7 @@ reduced one.
 
 ## What has been verified
 
-- `cargo test --workspace`: 433 passed, 26 ignored (the ignored tests
+- `cargo test --workspace`: 532 passed, 28 ignored (the ignored tests
   need Swiss data files).
 - `cargo check -p jyotish-api --no-default-features` and the
   `wasm32-unknown-unknown` build both succeed **without** `sweph-sys`

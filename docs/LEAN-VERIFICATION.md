@@ -17,8 +17,8 @@ instead (parity oracle tests). It is an evidence summary for the owner
 gate "full Lean verification before publishing", with the boundary of
 "full" stated explicitly in section 5.
 
-Artifact under discussion: `lean/LeanSpec.lean` (10006 lines; 608 public
-theorems plus 8 private helper lemmas, and 360 definitions by
+Artifact under discussion: `lean/LeanSpec.lean` (10036 lines; 608 public
+theorems plus 8 private helper lemmas, and 361 definitions by
 `grep -c '^theorem'` / `grep -c '^def '`), built with the pinned toolchain
 `leanprover/lean4:v4.38.0-rc2` (`lean/lean-toolchain`), core-only library
 (`lean/lakefile.lean` declares no dependencies; only Lean core tactics
@@ -200,7 +200,7 @@ Status: VERIFIED.
   statement was weakened.
 - Latest local verification (2026-12-30, toolchain `v4.38.0-rc2`): clean
   `lake build` success, no warnings, 608 public theorems / 8 private helper
-  lemmas / 360 definitions / 9 structures / 3 inductives / 282 examples; no
+  lemmas / 361 definitions / 9 structures / 3 inductives / 291 examples; no
   `sorry`/`admit`/`axiom`/`native_decide`; `parity/check_lean_executable.py`
   reports 730 passed, 0 failed.
 - This file is the verification summary of record.
@@ -336,8 +336,8 @@ Pre-publish checklist (re-run at current HEAD):
 - [x] Sorry scan clean (expect no matches):
       `grep -nE 'sorry|admit|native_decide|^axiom ' lean/LeanSpec.lean`.
 - [x] Counts match this document (608 public theorems + 8 private helper
-      lemmas / 360 definitions / 9 structures / 3 inductives / 282 examples,
-      10006 lines at time of writing; update both together if LeanSpec changes):
+      lemmas / 361 definitions / 9 structures / 3 inductives / 291 examples,
+      10036 lines at time of writing; update both together if LeanSpec changes):
       `grep -c '^theorem' lean/LeanSpec.lean`
       `grep -c '^def ' lean/LeanSpec.lean`
 - [x] Independent re-verification reported for the round-1..8 153-theorem
@@ -349,3 +349,35 @@ Pre-publish checklist (re-run at current HEAD):
       harnesses (`check_vimshottari.py`, `check_graha_dashas.py`, etc.).
 - [x] This document updated in the same change as the LeanSpec change
       (counts, scope, status, remaining non-coverage).
+
+## 6. Modular `LeanSpecFull` Suite (all 9 pure-Jyotish domains)
+
+Added alongside `lean/LeanSpec.lean` as incremental modules under
+`lean/LeanSpecFull/`, built via `lake build LeanSpecFull leanSpecFullCli`
+(warning-free, zero `sorry`/`admit`/`native_decide`/`axiom`):
+
+| Module | Theorems | Defs | Key Formulas & Proved Invariants |
+|---|---:|---:|---|
+| `LeanSpecFull/Match.lean` | 26 | 31 | All 8 North Ashtakoota Kootas (half-point `Nat`, `total2 ≤ 72 = 36.0`), South Vashya/Maitri/Yoni symmetry, classical 13-pair Vedha, Mahendra/Rajju/Sthree-Dheerga |
+| `LeanSpecFull/Chart.lean` | 8 | 11 | Bhava Arudhas (`A1..A12` with proved 1st/7th exception), Jaimini Rasi Drishti (irreflexive + symmetric), Argala/Virodhargala (`2nd/4th/5th/11th`), Ekadhipatya Sodhana (equal-value rules, non-increasing), Shodhya Pinda multipliers |
+| `LeanSpecFull/Sphuta.lean` | 10 | 23 | All 14 sphutas mod `360000` + algebraic identities, classical day/night 8-part rotating ruler tables (correct 7-lord night start rotation), day & night Gulika part proofs |
+| `LeanSpecFull/RasiDashas.lean` | 7 | 12 | Odd/even-footed Chara/Narayana durations (`0..=13`, 7-planet + Rahu/Ketu exaltation/debilitation rows), Shoola (108y), full 12-sign Mandooka order (24 seed/direction entries), Varnada |
+| `LeanSpecFull/Strengths.lean` | 10 | 13 | Milli-shashtiamsa `digBala` (`≤ 60`), `pakshaBala` (`≤ 60` / Moon `≤ 120`, waning-Moon malefic branch), `uchchaBala` (`≤ 60`), Naisargika strict ordering, Shadvarga/Saptavarga/Dasavarga/Shodasavarga Vimshopaka (correct weights) |
+| `LeanSpecFull/Longevity.lean` | 7 | 6 | Jaimini three-pairs (`0..=2`, symmetric), majority classifier with all-different Moon-in-Lagna/7th tiebreak, Pindayu (`sum = 127`) & Nisargayu (`sum = 120`) |
+| `LeanSpecFull/Yogas.lean` | 4 | 11 | Classical natural & tithi-based benefic/malefic rules (no Lagna-as-malefic quirk), Kendra/Trikona symmetry, Pancha Mahapurusha, Gaja Kesari (kendra from Lagna/Moon + support + strength flags), Budhaditya, Chandra Mangala, Neecha-Bhanga kendra-rule core |
+| `LeanSpecFull/Tajaka.lean` | 5 | 11 | Wrapped shortest-arc combustion (Moon 12° and Jupiter 11°/Venus 10° direct orbs + `0°/360°` wrap), classical natal-Lagna/completed-years Muntha, Sahams (day/night + mandatory 30° arc condition), exact-speed retrograde, Mudda duration bounds |
+| `LeanSpecFull/Panchanga.lean` | 5 | 21 | 30 classical Tithi names (`Purnima ≠ Amavasya`), standard Gauri North Choghadiya day/night tables, disjoint Rahu/Yamaganda/Gulika slots, Tarabala (`1..=9`), Chandrabala (`{1,3,6,7,10,11}`), Purnimanta Adhika non-increment, core Vratha predicates |
+
+Total new coverage: **82 public theorems, 139 definitions** (combined with
+`LeanSpec.lean`: **690 public theorems, 500 definitions**).
+Verified by `parity/check_lean_full.py` (**1,425 passed, 0 failed**),
+`parity/check_lean_executable.py` (**730 passed, 0 failed**), and exhaustive
+live Rust-vs-Lean matchmaking verification (**11,664 / 11,664** after the
+classical Bhakoot `RAASI_ARRAY[10][3] = 7 → 0` correction in `jyotish-match`).
+The core `LeanSpec` D2 method-2/5 Parasara Le/Cn projection, D150 method-8
+movable base, symmetric-classical Applicability Rule 2/3, and combustion
+orb table were also corrected in this audit (608 public theorems + 8 private
+lemmas / 361 definitions / 291 examples).
+
+Remaining non-Lean boundary: Swiss Ephemeris C FFI (`jyotish-ephem`),
+hardware IEEE-754 `f64` rounding/trigonometry, and REST/MCP/JSON plumbing.

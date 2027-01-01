@@ -1304,8 +1304,9 @@ pub fn yogas_classical(cfg: &Config, req: &Value) -> Result<Value, ApiError> {
             birth.lon,
             lagna_long,
         );
-        jyotish_yogas::maandi_longitude(&eph, &ctx)
-            .or_else(|| jyotish_sphuta::maandi_longitude_exact(&eph, &ctx).ok())
+        jyotish_sphuta::maandi_longitude_exact(&eph, &ctx)
+            .ok()
+            .or_else(|| jyotish_yogas::maandi_longitude(&eph, &ctx))
     };
     let detected = jyotish_yogas::detect_classical_yogas_catalogue_with_maandi(
         &positions,

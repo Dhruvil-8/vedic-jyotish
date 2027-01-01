@@ -15,7 +15,10 @@ namespace LeanSpec
 /-- Full circle in milli-degrees. -/
 def circleMilli : Nat := 360000
 
-/-- Pāda index 0..107 from longitude in milli-degrees. -/
+/-- Pāda index 0..107 from longitude in milli-degrees. Precondition for
+the `< 108` and interval lemmas: `lonMilli < circleMilli` (the Rust
+exact helper carries the same domain precondition; the f64 helper
+normalizes 360° to pada 0 first). -/
 def padaIdx (lonMilli : Nat) : Nat := (lonMilli * 108) / circleMilli
 
 /-- Nakṣatra index 0..26, derived from the pāda index. -/
@@ -3717,7 +3720,9 @@ def microDaysPerDay : Nat := 1000000
 `(y1,m1,d1)` to `(y2,m2,d2)`, divided by the decimal sidereal year
 `365.256364` and by one twelfth of it, with the remaining days rounded
 half-to-even. This matches Rust's `panchanga_date_diff` on the parity
-samples without any IEEE-754 arithmetic. -/
+samples without any IEEE-754 arithmetic. Precondition: the second date is
+at or after the first (the Rust wrapper's signed fallback for
+reverse-ordered dates is outside this Nat model). -/
 def balanceYmd (y1 m1 d1 y2 m2 d2 : Nat) : Nat × Nat × Nat :=
   let days := civilDayNumber y2 m2 d2 - civilDayNumber y1 m1 d1
   let totalMicro := days * microDaysPerDay
@@ -4143,7 +4148,8 @@ def strongerPlanetNew (lons : List Nat) (p1 p2 : Nat) : Option Nat :=
         let countFor := fun h =>
           let dispositor := houseOwnerTable h
           let aspects := raasiAspectedPlanets lons h
-          let qs := [3, 4, dispositor]
+          let qs := if dispositor == 3 || dispositor == 4 then [3, 4]
+            else [3, 4, dispositor]
           (qs.filter (fun q => signOf lons q == h)).length +
           (qs.filter (fun q => aspects.contains q)).length
         let r1 := countFor h1
@@ -4154,6 +4160,7 @@ def strongerPlanetNew (lons : List Nat) (p1 p2 : Nat) : Option Nat :=
           let s1 := houseStrength p1 h1
           let s2 := houseStrength p2 h2
           if s1 == 4 && s1 > s2 then some p1
+          else if s2 == 4 && s2 > s1 then some p2
           else
             let m1 := modalityRank h1
             let m2 := modalityRank h2
@@ -4220,6 +4227,13 @@ example : bitsString (applicableBits
 example : bitsString (applicableBits
     [231565, 186959, 145540, 249936, 265828, 203717, 336807, 160554, 340554, 292446]) =
     "110000000" := by decide
+
+-- Classical Rule-2 unique-witness and symmetric Rule-3 witnesses vs the
+-- old PyJHora duplicate/dead-branch behaviour:
+example : houseOwner
+    [160000, 280000, 70000, 160000, 190000, 100000, 130000, 310000, 40000, 190000] 7 = 8 := by decide
+example : houseOwner
+    [278952, 31084, 285289, 337125, 262394, 241828, 175996, 84759, 119851, 358477] 10 = 7 := by decide
 
 end Applicability
 
@@ -6082,14 +6096,15 @@ theorem aayuDeepExaltMilli_lt_circle (planetId : Nat) :
   rcases h with h | h | h | h | h | h | h <;> simp [h]
 
 /-- Aayu combustion range in degrees by Moon..Saturn id offset p-2:
-`[12, 17, 14, 10, 11, 15]`. -/
+`[12, 17, 14, 11, 10, 15]` (classical Surya Siddhanta orbs: Jupiter 11°,
+Venus 10°). -/
 def aayuCombustionRange (idx : Nat) : Nat :=
   match idx % 6 with
   | 0 => 12
   | 1 => 17
   | 2 => 14
-  | 3 => 10
-  | 4 => 11
+  | 3 => 11
+  | 4 => 10
   | _ => 15
 
 theorem aayuCombustionRange_bounds (idx : Nat) :
@@ -6164,6 +6179,8 @@ example : moolaMtSign 7 = 10 := by decide
 example : aayuPindayuFullYears 1 = 25 := by decide
 example : aayuNisargayuFullYears 6 = 50 := by decide
 example : aayuCombustionRange 1 = 17 := by decide
+example : aayuCombustionRange 3 = 11 := by decide
+example : aayuCombustionRange 4 = 10 := by decide
 example : aayuCombustionRangeRetro 5 = 16 := by decide
 example : aayuTithiIndexHalfOpen 360000 = 1 := by decide
 example : buddhigathiRawYears 0 3 6 = 9 := by decide
@@ -6346,13 +6363,23 @@ def d150MethodSign (s degMilli method : Nat) : Nat :=
       else if fixed then vargaModSub12 4 l
       else (8 + l) % 12
     else
-      if movable then l % 12
+      if movable then (m + l) % 12
       else if fixed then vargaModSub12 m l
       else (m + l) % 12) % 12
 
 theorem d150MethodSign_lt_12 (s degMilli method : Nat) :
     d150MethodSign s degMilli method < 12 :=
   Nat.mod_lt _ (by decide)
+
+/-- Traditional Parasara D2 hora (`project_standard` method 2 and static
+method-5 fallback): odd zodiac signs (0-based even) give Leo in the first
+half and Cancer in the second; even signs reverse. -/
+def d2ParasaraSign (s seg : Nat) : Nat :=
+  if ((s % 2 = 0 && seg = 0) || (s % 2 = 1 && seg = 1)) then 4 else 3
+
+theorem d2ParasaraSign_lt_12 (s seg : Nat) : d2ParasaraSign s seg < 12 := by
+  unfold d2ParasaraSign
+  split <;> decide
 
 /-- Pure-integer sign mirror of Rust `project_standard` for all 23
 standard factors, with the Rust method branches (D2 methods 1..6,
@@ -6370,7 +6397,7 @@ def vargaMethodSignRaw (signIdx degMilli factor method : Nat) : Nat :=
       | 3 => horaRamanSign s seg
       | 4 => parivrittiCyclicSign s 2 seg
       | 6 => parivrittiAlternateSign s 2 seg
-      | _ => vargaSign signIdx degMilli 2
+      | _ => d2ParasaraSign s seg
   | 3 =>
       let seg := segIdx degMilli 3
       match method with
@@ -7010,25 +7037,28 @@ theorem vargaMethodSign_method1_eq_vargaSign {signIdx degMilli factor : Nat}
     rw [Nat.mod_eq_of_lt (d150MethodSign_lt_12 _ _ _)]
     exact d150_method1_eq_vargaSign signIdx degMilli
 
-theorem vargaMethodSign_d2_method2_eq_vargaSign (signIdx degMilli : Nat) :
-    vargaMethodSign signIdx degMilli 2 2 = vargaSign signIdx degMilli 2 := by
-  unfold vargaMethodSign vargaMethodSignRaw vargaSign
+theorem vargaMethodSign_d2_method2_eq_parasara (signIdx degMilli : Nat) :
+    vargaMethodSign signIdx degMilli 2 2 =
+      d2ParasaraSign (signIdx % 12) (segIdx degMilli 2) := by
+  unfold vargaMethodSign vargaMethodSignRaw
   dsimp only
-  exact Nat.mod_eq_of_lt (vargaSign_lt_12 signIdx degMilli 2)
+  exact Nat.mod_eq_of_lt (d2ParasaraSign_lt_12 _ _)
 
-theorem vargaMethodSign_d2_method5_fallback_eq_vargaSign
+theorem vargaMethodSign_d2_method5_static_eq_parasara
     (signIdx degMilli : Nat) :
-    vargaMethodSign signIdx degMilli 2 5 = vargaSign signIdx degMilli 2 := by
-  unfold vargaMethodSign vargaMethodSignRaw vargaSign
+    vargaMethodSign signIdx degMilli 2 5 =
+      d2ParasaraSign (signIdx % 12) (segIdx degMilli 2) := by
+  unfold vargaMethodSign vargaMethodSignRaw
   dsimp only
-  exact Nat.mod_eq_of_lt (vargaSign_lt_12 signIdx degMilli 2)
+  exact Nat.mod_eq_of_lt (d2ParasaraSign_lt_12 _ _)
 
-theorem vargaMethodSign_d2_method1_eq_method2 (signIdx degMilli : Nat)
-    (hdeg : degMilli < 30000) :
-    vargaMethodSign signIdx degMilli 2 1 = vargaMethodSign signIdx degMilli 2 2 := by
-  rw [vargaMethodSign_d2_method2_eq_vargaSign]
-  have hf : isStandardVargaFactor 2 = true := by decide
-  exact vargaMethodSign_method1_eq_vargaSign hf hdeg
+/-- D2 method 1 (Uma Shambhu) and method 2 (Parasara Le/Cn) genuinely
+differ: Aries 16° gives Taurus (1) vs Cancer (3). -/
+example : vargaMethodSign 0 16000 2 1 = 1 := by decide
+example : vargaMethodSign 0 16000 2 2 = 3 := by decide
+example : vargaMethodSign 0 16000 2 5 = 3 := by decide
+example : vargaMethodSign 0 10000 2 2 = 4 := by decide
+example : d150MethodSign 3 12345 8 = 4 := by decide
 
 def vargaStandardRoute (factor : Nat) (chartMethod : Option Int)
     (baseRasi : Option Nat) : Bool :=

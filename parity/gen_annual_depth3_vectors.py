@@ -41,7 +41,11 @@ its year basis is const.tropical_year, recorded in the system note).
 Samples (years_completed matching annual_vectors.json):
   Delhi-1990: 33, Mumbai-2000: 10
 
-Writes annual_depth3_vectors.json next to this script.
+Writes annual_depth3_vectors.json and the classical Rule-2 correction overlay
+annual_depth3_classical_corrections.json next to this script.  The raw
+oracle vectors stay raw; the correction overlay records Varsha Narayana
+lord-path blocks changed by the classical unique-witness / actual-dispositor
+Rule 2 documented in docs/ACCURACY.md item 35.
 Run: py -3.11 parity/gen_annual_depth3_vectors.py
 (PYJHORA_DIR env var overrides the default oracle path.)
 """
@@ -57,12 +61,13 @@ sys.path.insert(0, os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space
 try:
     import app.service as service
     from app import serializers as S
-    from jhora import const
+    from jhora import const, utils
     from jhora.panchanga import drik
     from jhora.horoscope.dhasa.annual import mudda as mudda_mod
     from jhora.horoscope.dhasa.annual import patyayini as patyayini_mod
     from jhora.horoscope.dhasa.raasi import narayana as narayana_mod
     from jhora.horoscope.dhasa import sudharsana_chakra
+    from jhora.horoscope.chart import house
 except ImportError as e:
     sys.exit(f"oracle import failed: {e} -- run with py -3.11 (pyswisseph installed) "
              f"and set PYJHORA_DIR to the PyJHora checkout "
@@ -170,6 +175,203 @@ def sudarsana_entry(birth):
     }
 
 
+
+# ---------------------------------------------------------------------------
+# Classical Rule-2 corrections (docs/ACCURACY.md item 35)
+# ---------------------------------------------------------------------------
+# PyJHora's house.stronger_rasi counts [p_to_h[Mercury], p_to_h[Jupiter], lord]
+# against the sign index (mixing the dispositor's planet id into sign values and
+# double-counting when Mercury/Jupiter is the dispositor), and its
+# house._stronger_planet_new has the same Rule-2 mix plus a dead Rule-3 branch
+# (`s2 > s2`).  The corrected pass below implements the Rust engine's classical
+# rules solely to derive the correction overlay written next to the raw vectors.
+
+_ORIG_STRONGER_RASI = house.stronger_rasi
+_ORIG_STRONGER_PLANET_NEW = house._stronger_planet_new
+
+
+def _classical_rule2_count(house_to_planet_dict, sign, lord):
+    """Unique Mercury/Jupiter/dispositor witnesses in or aspecting `sign`."""
+    p_to_h = utils.get_planet_to_house_dict_from_chart(house_to_planet_dict)
+    aspects = set(house.aspected_planets_of_the_raasi(house_to_planet_dict, sign))
+    witnesses = []
+    for w in (const.MERCURY_ID, const.JUPITER_ID, lord):
+        if w not in witnesses:
+            witnesses.append(w)
+    n = 0
+    for w in witnesses:
+        if p_to_h.get(w) == sign:
+            n += 1
+        if w in aspects:
+            n += 1
+    return n
+
+
+def _classical_stronger_rasi(house_to_planet_dict, rasi1, rasi2):
+    p_to_h = utils.get_planet_to_house_dict_from_chart(house_to_planet_dict)
+    c1 = sum(1 for k, v in p_to_h.items() if k != const._ascendant_symbol and v == rasi1)
+    c2 = sum(1 for k, v in p_to_h.items() if k != const._ascendant_symbol and v == rasi2)
+    if c1 > c2:
+        return rasi1
+    if c2 > c1:
+        return rasi2
+    lord1 = const.house_owners[rasi1]
+    lord2 = const.house_owners[rasi2]
+    n1 = _classical_rule2_count(house_to_planet_dict, rasi1, lord1)
+    n2 = _classical_rule2_count(house_to_planet_dict, rasi2, lord2)
+    if n1 > n2:
+        return rasi1
+    if n2 > n1:
+        return rasi2
+    e1 = sum(
+        const.house_strengths_of_planets[int(p)][rasi1] == const._EXALTED_UCCHAM
+        for p in p_to_h
+        if p != const._ascendant_symbol and p_to_h[p] == rasi1
+    )
+    e2 = sum(
+        const.house_strengths_of_planets[int(p)][rasi2] == const._EXALTED_UCCHAM
+        for p in p_to_h
+        if p != const._ascendant_symbol and p_to_h[p] == rasi2
+    )
+    if e1 > 0 and e2 == 0:
+        return rasi1
+    if e2 > 0 and e1 == 0:
+        return rasi2
+    o1 = (rasi1 in const.odd_signs and p_to_h[lord1] in const.even_signs) or (
+        rasi1 in const.even_signs and p_to_h[lord1] in const.odd_signs
+    )
+    o2 = (rasi2 in const.odd_signs and p_to_h[lord2] in const.even_signs) or (
+        rasi2 in const.even_signs and p_to_h[lord2] in const.odd_signs
+    )
+    if o1 and not o2:
+        return rasi1
+    if o2 and not o1:
+        return rasi2
+
+    def _mod_rank(sign_idx):
+        if sign_idx in const.dual_signs:
+            return 3
+        if sign_idx in const.fixed_signs:
+            return 2
+        return 1
+
+    m1, m2 = _mod_rank(rasi1), _mod_rank(rasi2)
+    if m1 > m2:
+        return rasi1
+    if m2 > m1:
+        return rasi2
+    return None
+
+
+def _classical_stronger_planet_new(house_to_planet_dict, planet1=None, planet2=None):
+    if planet1 is None:
+        planet1 = const.SATURN_ID
+    if planet2 is None:
+        planet2 = const.RAHU_ID
+    if planet1 == planet2:
+        return planet1
+    p_to_h = utils.get_planet_to_house_dict_from_chart(house_to_planet_dict)
+    rahu_or_ketu = [const.RAHU_ID, const.KETU_ID]
+    h1 = p_to_h[planet1]
+    h2 = p_to_h[planet2]
+    if planet1 in rahu_or_ketu:
+        lord_house = const.houses_of_rahu_kethu[planet1]
+    elif planet2 in rahu_or_ketu:
+        lord_house = const.houses_of_rahu_kethu[planet2]
+    else:
+        lord_house = None
+    if lord_house is not None:
+        if h1 == lord_house and h2 != lord_house:
+            return planet2
+        if h2 == lord_house and h1 != lord_house:
+            return planet1
+    c1 = sum(1 for v in p_to_h.values() if v == h1) - 1
+    c2 = sum(1 for v in p_to_h.values() if v == h2) - 1
+    if c1 > c2:
+        return planet1
+    if c2 > c1:
+        return planet2
+    n1 = _classical_rule2_count(house_to_planet_dict, h1, const.house_owners[h1])
+    n2 = _classical_rule2_count(house_to_planet_dict, h2, const.house_owners[h2])
+    if n1 > n2:
+        return planet1
+    if n2 > n1:
+        return planet2
+    s1 = const.house_strengths_of_planets[planet1][h1]
+    s2 = const.house_strengths_of_planets[planet2][h2]
+    if s1 == const._EXALTED_UCCHAM and s1 > s2:
+        return planet1
+    if s2 == const._EXALTED_UCCHAM and s2 > s1:
+        return planet2
+
+    def _mod_rank(sign_idx):
+        if sign_idx in const.dual_signs:
+            return 3
+        if sign_idx in const.fixed_signs:
+            return 2
+        return 1
+
+    m1, m2 = _mod_rank(h1), _mod_rank(h2)
+    if m1 > m2:
+        return planet1
+    if m2 > m1:
+        return planet2
+    return None
+
+
+def classical_rule2_corrections(systems_out_all):
+    """Re-run Varsha Narayana with classical Rule 2 and build block overlay."""
+    corrections = {}
+    total_blocks = total_rows = 0
+    house.stronger_rasi = _classical_stronger_rasi
+    house._stronger_planet_new = _classical_stronger_planet_new
+    try:
+        for sample in systems_out_all:
+            label = sample["label"]
+            raw_rows = sample["systems"]["varsha_narayana"].get("rows", [])
+            if not raw_rows:
+                continue
+            with service.COMPUTE_LOCK:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    corrected = annual_entry(sample["birth"], "varsha_narayana",
+                                             sample["years_completed"])
+            corrected_rows = corrected.get("rows", [])
+            if len(corrected_rows) != len(raw_rows):
+                raise RuntimeError(
+                    f"{label}/varsha_narayana corrected row count "
+                    f"{len(corrected_rows)} != raw {len(raw_rows)}"
+                )
+            blocks = {}
+            for b in range(len(raw_rows) // 12):
+                raw_paths = [r["lords_path"] for r in raw_rows[b * 12:(b + 1) * 12]]
+                corr_paths = [r["lords_path"] for r in corrected_rows[b * 12:(b + 1) * 12]]
+                if raw_paths != corr_paths:
+                    blocks[str(b)] = [",".join(p) for p in corr_paths]
+            if blocks:
+                corrections.setdefault(label, {})["varsha_narayana"] = blocks
+                total_blocks += len(blocks)
+                total_rows += len(blocks) * 12
+    finally:
+        house.stronger_rasi = _ORIG_STRONGER_RASI
+        house._stronger_planet_new = _ORIG_STRONGER_PLANET_NEW
+    return {
+        "description": (
+            "Classical Rule-2 corrections (docs/ACCURACY.md item 35) applied to "
+            "annual_depth3_vectors.json varsha_narayana lord paths: unique "
+            "Mercury/Jupiter/dispositor witnesses using their actual occupied signs. "
+            "Vectors remain the raw PyJHora oracle snapshot; starts/durations are unchanged. "
+            "Block k covers 12-row block [k*12, k*12+12) in row order."
+        ),
+        "source": (
+            "gen_annual_depth3_vectors.py classical Rule-2 monkeypatch pass "
+            "(raw oracle vectors retained)"
+        ),
+        "total_blocks": total_blocks,
+        "total_rows": total_rows,
+        "corrections": corrections,
+    }
+
+
 def main():
     systems_out_all = []
     errors = []
@@ -224,6 +426,13 @@ def main():
         json.dump(payload, fh, separators=(",", ":"))
         fh.write("\n")
     print(f"wrote: {out_path} ({len(json.dumps(payload).encode())} bytes)")
+    corr_path = Path(__file__).resolve().parent / "annual_depth3_classical_corrections.json"
+    corr_payload = classical_rule2_corrections(systems_out_all)
+    with open(corr_path, "w", encoding="utf-8") as fh:
+        json.dump(corr_payload, fh, indent=2)
+        fh.write("\n")
+    print(f"wrote: {corr_path} ({corr_payload['total_blocks']} blocks, "
+          f"{corr_payload['total_rows']} rows corrected)")
     for s in systems_out_all:
         for name, entry in s["systems"].items():
             if "error" in entry:

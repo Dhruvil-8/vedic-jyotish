@@ -31,15 +31,15 @@ and the commands to reproduce the checks. It complements
 | Divisional charts D2-D60 + D81/D108/D144/D150 | standard 19 factors plus the four extra factors (23 total) verified field-by-field against official PyJHora `charts.py` methods/defaults, including D2 (Uma Shambhu default and method-aware overrides) |
 | Arudhas, varnada, special lagnas | D1 arudhas 12/12 exact; V1-V12 exact; extended lagnas sign-exact (rate-amplified sunrise family <= 0.05 deg) |
 | Ashtakavarga | BAV/SAV exact; SAV total 337 on the Ujjain sample; reverse/consolidate/Rules A-F: 40/40 checksums exact |
-| Shadbala and strengths | components <= 0.02; Bhava <= 0.02; Vimshopaka 0.000000 vs the live service; `check_strengths.py` PASS (0 exceedances) after documented dig/paksha wrap corrections |
+| Shadbala and strengths | components <= 0.02; Bhava <= 0.02; Vimshopaka exact vs live service on Delhi/Sydney and Mumbai except the documented classical stronger-varga co-lord correction (Mumbai Jupiter shad/sapta/dasa 14.8/14.0/13.0 -> 14.65/13.7/12.775); `check_strengths.py` PASS (0 exceedances) after documented dig/paksha wrap corrections |
 | Vimshottari and graha dashas | lord sequences exact; true-sidereal default (`Sidereal365.256363004`); boundaries within ~0.09 h across vectors; default `dasha_start=birth` clamps starts whereas hosted emits pre-birth starts (pass `dasha_start=pre_birth` for hosted parity); other vectors <= 0.01 h |
 | Rasi dashas (27 systems) | sequences exact; Varnada/Chakra starts <= 0.0083 h; Paryaaya returns its hosted integer `engine_balance_raw` (1/2/3) |
 | Annual dashas | depth 1-3 sequences exact; worst start 450 s (Patyayini), others <= 30 s; `years_completed >= 1`; `depth > 3` rejected 422 |
 | Panchanga | tithi/yoga/karana/nakshatra exact; 30-tithi names ending Amavasya; `karana_raw` window hours match hosted; tithi/karana windows <= 0.2 s; rise/set <= 1.8 s (exact Swiss path 0.0); `rise_set_mode` propagated to lunar month and windows |
 | Sphutas and upagrahas | supplied Gulika <= 1e-6 deg; exact-Swiss tier <= 4.5e-4 deg; night births use classical true night interval (intentional PyJHora divergence) |
 | Doshas and argala | dosha flags exact; argala engine-correct |
-| Yogas | 283/284 message keys; catalogue 18/18 births exact; explicit variants 3,660/3,660 cases |
-| Compatibility | exhaustive 11,664 pairs byte-identical to the oracle |
+| Yogas | 283/284 message keys; catalogue 18/18 births verified (classical Rule-2/3, Gaja-Kesari, Neecha-Bhanga corrections documented below); explicit variants 3,660 cases |
+| Compatibility | exhaustive 11,664 pairs verified against classical tables; intentional PyJHora corrections documented below |
 | Tajaka | pravesh 0.0 s vs solcross truth; lagna <= 0.00024 deg; sahams <= 0.00046 deg |
 | Eclipses | contacts ~1e-9 day; local solar visibility correct |
 | Vratha, Pancha Pakshi, Surya Siddhanta, Khanda | festival and 17-name sets exact; boundaries <= 0.016 min; Siddhanta values exact |
@@ -73,8 +73,9 @@ the tithi-30 -> 1 transition).
 
 ## Endpoint matrix (2026-12-12)
 
-`parity/endpoint_matrix.json`: **27 pass, 7 documented divergences, 0 stubs,
-9 extension checks, 0 failures** (43 rows).
+`parity/endpoint_matrix.json`: **24 pass, 10 documented divergences, 0 stubs,
+9 extension checks, 0 failures** (43 rows; updated for the classical
+matchmaking correction; the 2026-12-12 baseline was 27 pass / 7 divergences).
 
 Highlight: `GET /search_city` now passes (`timezone_offset_hours 5.5`),
 `chart/sphutas` moved from divergence to pass after the exact-Swiss tier was
@@ -189,9 +190,10 @@ Pivoted API dasha responses intentionally stop at depth 3 (`depth>3` is
     `lunar_month_date` increments unconditionally for `lunar_day > 15` even
     during a leap month. The example calendar is an extension, not a hosted
     payload.
-22. **Pradosham weekday** - the engine's `vrathas_for_date` tags the
-    observance from the instant vaara; PyJHora's `pradosham_dates` samples
-    at local midnight (previous civil weekday) and differs by one day.
+22. **Pradosham weekday** - both `vrathas_for_date` and `vrathas_for_day`
+    tag the observance from the classical post-sunrise weekday; PyJHora's
+    `pradosham_dates` samples at local midnight (previous civil weekday)
+    and differs by one day.
 23. **Lunar eclipse local contacts** - the engine reports true local
     contact times and maximum; PyJHora sorts valid tuples that include an
     unshifted maximum JD, mislabeling `start_local`/`maximum_local` in
@@ -243,6 +245,86 @@ Pivoted API dasha responses intentionally stop at depth 3 (`depth>3` is
     a pre-sunrise epoch back one day (instead of the broken Python Sunday
     wrap/+6-day and missing-place `TypeError`). Direct crate helpers without
     a place/eph retain their documented civil-day fallback.
+35. **Stronger-planet / stronger-rasi Rule 2 and Rule 3 (all crates)** -
+    every engine path now counts unique Mercury/Jupiter/dispositor
+    witnesses with their actual occupied signs (no planet-id-as-sign
+    comparison or duplicate witnesses) and applies Rule 3 exaltation
+    symmetrically. PyJHora's list-duplication units bug and dead `s2 > s2`
+    branch are not replicated. The corrected co-lord choice also flows into
+    Varga relation owners and Vimshopaka scores (e.g. Mumbai-2000 Jupiter
+    shad/sapta/dasa 14.8/14.0/13.0 -> 14.65/13.7/12.775 in the ignored
+    real-ephemeris strength test); Delhi and Sydney scores are unchanged.
+36. **Combustion orbs and API `combust` flag** - all engines use the
+    classical Surya Siddhanta orbs (Moon 12, Mars 17, Mercury 14/12°,
+    Jupiter 11°, Venus 10/8°, Saturn 15/16°); PyJHora's direct Jupiter/Venus
+    entries are swapped. The public planet record's `combust` flag now uses
+    these orbs with retrograde handling instead of the Tajaka Deeptamsa
+    orbs.
+37. **Tajaka Muntha** - the exposed annual-chart `muntha` uses the classical
+    natal Lagna + completed years (`(natal + target_year - birth_year) % 12`)
+    rather than PyJHora's `_get_lord_candidates` call-site quirk (annual
+    Lagna + inclusive year). The internal lord-of-year candidate list retains
+    the oracle call-site behaviour for hosted parity.
+38. **Matchmaking classical corrections** - South varna/nadi use the actual
+    VarnaArray/NadiArray tests (not the tuple-truthiness always-true bug);
+    South neck-aaroga includes nakshatras 4 and 13 (`[4,13,22]`, not `[413,22]`);
+    Pushya (8) is Deva only; Vedha uses the 13 classical pairs instead of the
+    over-broad sum shortcut; North Bhakoot fixes girl-Aquarius/boy-Cancer to 0.
+39. **North Indian Choghadiya** - both `choghadiya` and Gauri tables now use
+    the standard Gauri day/night sequences (Sunday day starts Udveg, Sunday
+    night starts Shubh, Monday night starts Char, etc.), not the hosted
+    service's non-standard cycle/start table. Pre-sunrise current-segment
+    lookup uses the previous local date's night table (not a double-decremented
+    vedic weekday).
+40. **Chandrabala 11th house** - transit Moon in the 11th from natal Moon is
+    favourable (`{1,3,6,7,10,11}`), matching classical almanacs/LeanSpec;
+    PyJHora's set omits 11.
+41. **Calendar ritu, samvatsara, Vikram/Shaka boundaries** - `ritu` maps
+    Mesha/Vrishabha..Kumbha/Meena pairs from Aries (not shifted one sign);
+    the samvatsara cache recomputes after the Mesha crossing sunrise;
+    Gujarat Vikram Samvat advances at Kartika (Oct/Nov) and Chaitra-based
+    Shaka/Vikram advance at the actual Chaitra new year (no Jan/early-April
+    premature rollover).
+42. **API panchanga `vara`** - uses the sunrise-based Vedic weekday for the
+    queried instant (consistent with the core panchanga `vaara` and
+    Muhurtha), rather than the civil-date weekday.
+43. **Gaja Kesari / Neecha-Bhanga rules** - Gaja Kesari requires Jupiter in
+    kendra from Lagna or Moon, supported by another benefic (excluding
+    Jupiter itself) and not debilitated/combust/enemy; Neecha-Bhanga Rule 1
+    evaluates the dispositor's actual occupied sign (exaltation or kendra
+    from Moon) and Rule 2 requires `== EXALTED` rather than treating own
+    signs (strength 5) as exalted.
+44. **Narayana/Chara dasha node rows** - LeanSpec models the Rahu/Ketu
+    exaltation/debilitation strength rows used by the engine (Ketu in
+    Scorpio as Scorpio co-lord can extend a duration to 13 years; 0-year
+    debilitated cases allowed).
+45. **Vimshottari explicit `depth`** - `/chart/dasha` honours the documented
+    `depth` override for Vimshottari (generation, pivot and response echo),
+    matching every other dasha family.
+46. **Table/housekeeping typos** - Ujjain Moon row-9 value corrected to
+    144.2389; Tajaka Aquarius hadda final bound corrected to 30°.
+47. **Vratha Pradosham day mode and Mahalaya stop rule** - `vrathas_for_day`
+    now uses the same classical post-sunrise weekday as `vrathas_for_date`
+    and the API, not PyJHora's midnight-shifted weekday; Mahalaya Paksha
+    also stops when the next tithi reached on the sampled day is Purnima,
+    not only when the current tithi is Purnima.
+48. **Brahma Muhurta pre-dawn length** - the API computes the two pre-dawn
+    muhurtas from the actual preceding night (previous sunset to today's
+    sunrise), rather than PyJHora's upcoming-night length (`next_sunrise -
+    today_sunset`) used for the pre-dawn window.
+49. **Aayu Mercury benefic/malefic tie** - when Mercury has equal benefic
+    and malefic company in its sign, the engine breaks the tie using the
+    closest actual graha; PyJHora's `benefics_and_malefics` includes the
+    `'L'` Lagna pseudo-entry in that nearest-planet search, which can
+    make Mercury malefic when Lagna is closest. The Lagna is not a graha
+    for Mercury's association rule (classical correction; documented
+    divergence).
+50. **API rise/set/moon event day-offset suffix** - `sunrise`, `sunset`,
+    `moonrise`, and `moonset` strings retain PyJHora's `drik`/`to_dms`
+    ` (+N)` suffix when a lunar event falls N local calendar days after
+    the queried civil date (e.g. no moonrise on the date, first rise after
+    the following local midnight). The engine previously formatted clock
+    time modulo 24 only, dropping the hosted suffix.
 
 ## Caveats
 

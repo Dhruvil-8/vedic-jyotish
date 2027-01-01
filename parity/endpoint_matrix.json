@@ -15,6 +15,7 @@
     "capabilities-shape",
     "eclipse-contact-labels",
     "eclipse-hosted-null-maximum",
+    "matchmaking-classical",
     "mcp-hosted-older-toolset",
     "samples-fixture-body",
     "samples-name-set",
@@ -30,9 +31,11 @@
   "divergence_whitelist": [
     "argala-service-tokenizer",
     "capabilities-shape",
+    "combust-classical",
     "eclipse-contact-labels",
     "eclipse-hosted-null-maximum",
     "lagna-lahiri-frame",
+    "matchmaking-classical",
     "mcp-hosted-extra-tools",
     "mcp-hosted-older-toolset",
     "samples-fixture-body",
@@ -188,8 +191,8 @@
     {
       "endpoint": "POST /api/v1/match/compatibility",
       "case": "south-delhi-mumbai",
-      "class": "pass",
-      "details": "match South exact"
+      "class": "divergence",
+      "details": "[matchmaking-classical] varna false vs hosted true; matched_count 4 vs 5 (classical VarnaArray/NadiArray)"
     },
     {
       "endpoint": "GET /api/v1/samples",

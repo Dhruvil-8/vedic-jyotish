@@ -9,7 +9,7 @@ jd_ut per birth label from panchanga_vectors.json.
 Comparisons per sample: pravesh instant diff (s, goal <=120), annual
 lagna sign exact + longitude diff (goal <=0.01 deg), planets sign/house/
 retro exact + full_degree diff (goal <=0.02), lord raw/error match,
-muntha == (annual_lagna_sign + (target-birth+1)) % 12, yogas_detected
+muntha == (natal_lagna_sign + (target-birth)) % 12, yogas_detected
 key sets equal. Sahams: direct jhora.horoscope.transit.saham calls at
 the vector pravesh JD (local) with the service place, tolerance 0.01 deg,
 all 6 samples.
@@ -223,14 +223,15 @@ def main():
                 issues.append(f"{label} LORD: expected raw={exp_raw} err={exp_err}, "
                               f"got raw={ans.get('lord_raw')} err={ans.get('lord_err')}")
 
-            # muntha
+            # muntha: classical natal lagna + completed years
             birth_year = int(str(b["date"]).split("/")[2])
-            years = int(s["target_year"]) - birth_year + 1
-            exp_muntha = (SIGN_CODES.index(s["annual_lagna"]["sign"]) + years) % 12
+            completed = int(s["target_year"]) - birth_year
+            natal_sign = int(s["natal_lagna_sign"])
+            exp_muntha = (natal_sign + completed) % 12
             muntha_ok = ans.get("muntha") == exp_muntha
             if not muntha_ok:
                 issues.append(f"{label} MUNTHA: expected {exp_muntha} "
-                              f"((sign {s['annual_lagna']['sign']} + years {years}) % 12), "
+                              f"((natal sign {natal_sign} + completed {completed}) % 12), "
                               f"got {ans.get('muntha')}")
 
             # yoga keys

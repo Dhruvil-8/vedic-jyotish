@@ -702,10 +702,19 @@ fn in_mahalaya_paksha<E: Ephemeris>(
     // Sample tithi from direct Sun/Moon longitudes and the Tamil month
     // from the sunset Sun sign (falling back to the instant Sun sign when
     // no sunset exists), avoiding repeated full panchanga reports.
-    let sample = |offset: f64| -> Option<(u32, u32)> {
+    let sample = |offset: f64| -> Option<(u32, u32, bool)> {
         let jd = jd_ut + offset;
         let (sun, moon) = jyotish_panchanga::sun_moon_longitudes(eph, jd).ok()?;
         let tithi = jyotish_panchanga::tithi_index(sun, moon);
+        // Python `cur_tithi[3] == Purnima` stops the Paksha walk if the
+        // next tithi (reached before the next local midnight) is 15.
+        let next_is_purnima = {
+            let next_tithi = tithi % 30 + 1;
+            let (_, end) = tithi_window(eph, jd, tithi);
+            let next_midnight = local_midnight_jd_ut(jd, tz_hours) + 1.0;
+            next_tithi == POURNAMI_TITHIS[0]
+                && end.is_some_and(|e| e > jd && e < next_midnight)
+        };
         let sun_lon_month = match jyotish_panchanga::sunset_jd_ut(
             eph, jd, lat_deg, lon_deg, tz_hours,
         ) {
@@ -715,18 +724,18 @@ fn in_mahalaya_paksha<E: Ephemeris>(
             Err(_) => sun,
         };
         let tamil_month = ((sun_lon_month.rem_euclid(360.0) / 30.0).floor() as u32 % 12) + 1;
-        Some((tithi, tamil_month))
+        Some((tithi, tamil_month, next_is_purnima))
     };
-    let mut samples: Vec<Option<(u32, u32)>> = Vec::with_capacity(MAHALAYA_PAKSHA_DAYS);
+    let mut samples: Vec<Option<(u32, u32, bool)>> = Vec::with_capacity(MAHALAYA_PAKSHA_DAYS);
     for o in 0..MAHALAYA_PAKSHA_DAYS {
         let s = sample(o as f64);
         samples.push(s);
-        let Some((tithi_o, tamil_o)) = s else {
+        let Some((tithi_o, tamil_o, _)) = s else {
             continue;
         };
         if tithi_o == AMAVASYA_TITHIS[0] && tamil_o == PURATTASI_TAMIL_MONTH {
             for cand in samples.iter().take(o).skip(1).flatten() {
-                if cand.0 == POURNAMI_TITHIS[0] {
+                if cand.0 == POURNAMI_TITHIS[0] || cand.2 {
                     return false;
                 }
             }
@@ -1054,9 +1063,9 @@ pub fn vrathas_for_date<E: Ephemeris>(
 /// * tithi rules (`tithi_dates`): sampled at `sunrise + 0.5 h` of the
 ///   date, including the next tithi when the current tithi ends before
 ///   local midnight;
-/// * pradosham day-name tag: Python `pradosham_dates` evaluates
-///   `drik.vaara` at the date's local midnight (before sunrise, so the
-///   previous civil weekday);
+/// * pradosham day-name tag: uses the classical weekday of the day
+///   (post-sunrise instant vaara); PyJHora's `pradosham_dates` samples
+///   at local midnight (previous civil weekday) — intentional correction;
 /// * srartha yoga (`yoga_dates`): sampled at local midnight;
 /// * sankranti: Sun sign entry whose local date is this date.
 pub fn vrathas_for_day<E: Ephemeris>(
@@ -1125,19 +1134,9 @@ pub fn vrathas_for_day<E: Ephemeris>(
         }
     }
 
-    // Pradosham tag day name is evaluated at local midnight by Python
-    // (`cur_jd = gregorian_to_jd(Date)` -> drik.vaara before sunrise),
-    // whereas the tithi sampling instant is after sunrise. Replace the
-    // day-name prefix with the previous civil weekday.
-    let midnight_vaara = ((basics1.vaara as i32 + 6).rem_euclid(7)) as usize;
-    for o in out.iter_mut() {
-        if o.name == "pradosham" {
-            if let Some(pos) = o.tag.find(" Pradosham / ") {
-                let rest = o.tag[pos + " Pradosham / ".len()..].to_string();
-                o.tag = format!("{} Pradosham / {}", PRADOSHA_LIST_EN[midnight_vaara], rest);
-            }
-        }
-    }
+    // Pradosham tag uses the classical weekday at the post-sunrise
+    // sample instant (PyJHora evaluates at local midnight and lands on
+    // the previous weekday; intentional truth-side correction).
 
     // Srartha yoga: Python `yoga_dates` samples at local midnight of the
     // date (`cur_jd = swe.julday(y, m, d, 0.4)`? no: 0.0 local JD), not
@@ -2422,7 +2421,7 @@ mod tests {
             ("sashti", 2, "Sukla Paksha / Shasti / Sashti"),
             ("durgashtami", 4, "Sukla Paksha / Astami / Durgashtami"),
             ("ekadhashi", 6, "Sukla Paksha / Egadhasi / Ekadhashi"),
-            ("pradosham", 8, "Ravi Pradosham / Sukla Paksha / Thirayodasi"),
+            ("pradosham", 8, "Soma Pradosham / Sukla Paksha / Thirayodasi"),
             ("pournami", 10, "Sukla Paksha / Pournami / Full Moon"),
             ("sathyanarayana_puja", 10, "Sukla Paksha / Pournami / Sathyanarayana Puja"),
             ("sankatahara_chathurthi", 14, "Krishna Paksha / Chathurthi / Sankatahara Chathurthi"),
@@ -2431,7 +2430,7 @@ mod tests {
             ("kaalashtami", 18, "Krishna Paksha / Ashtami / Kaalashtami"),
             ("anuvashtaka", 19, "Krishna Paksha / Navami / Thai / Anuvashtaka / Ashtaka"),
             ("ekadhashi", 21, "Krishna Paksha / Egadhasi / Ekhadhashi"),
-            ("pradosham", 24, "Bhauma Pradosham / Krishna Paksha / Thirayodasi"),
+            ("pradosham", 24, "Budha Pradosham / Krishna Paksha / Thirayodasi"),
             ("shivarathri", 25, "Krishna Paksha / Sathuradasi / Shivarathri"),
             ("amavasya", 26, "Krishna Paksha / Amavasai / New Moon"),
             ("chandra_dharshan", 27, "Chandra Dharshan / Sukla Paksha / Prathamai"),

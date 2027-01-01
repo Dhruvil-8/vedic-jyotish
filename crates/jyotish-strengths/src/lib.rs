@@ -348,8 +348,9 @@ const CORRECTION_FACTORS: [(f64, f64, f64); 7] = [
 
 /// `ujjain_epoch_table_for_planets` (strength.py:48-126), digits 1..9.
 /// Rows for Sun/Moon/Mars have 4 columns; Mercury..Saturn have 5
-/// (padded with 0 here; see [`UJAIN_ROW_LEN`]). The Moon row-9 last
-/// value 11.1442389 is transcribed verbatim (oracle typo included).
+/// (padded with 0 here; see [`UJAIN_ROW_LEN`]). Moon row-9 last value
+/// corrected to 144.2389 (PyJHora typo 11.1442389; the Moon mean row is
+/// also unused by the Chesta Bala path).
 const UJJAIN_TABLE: [[[f64; 5]; 9]; 7] = [
     // Sun
     [
@@ -373,7 +374,7 @@ const UJJAIN_TABLE: [[[f64; 5]; 9]; 7] = [
         [5.9136, 231.3616, 153.6159, 96.1593, 0.0],
         [6.8992, 329.9218, 59.2186, 232.1868, 0.0],
         [7.8848, 68.4821, 324.8212, 8.2124, 0.0],
-        [8.8704, 167.0424, 230.4239, 11.1442389, 0.0],
+        [8.8704, 167.0424, 230.4239, 144.2389, 0.0],
     ],
     // Mars
     [
@@ -2380,16 +2381,12 @@ fn varga_degrees(ctx: &Ctx, factor: u32) -> [f64; 9] {
 }
 
 /// Stronger of a co-lord pair (Mars/Ketu for Scorpio, Saturn/Rahu
-/// for Aquarius) on one divisional chart: literal port of
-/// `house._stronger_planet_new` (house.py:455) plus the Rule-5(b)
-/// fallback of `stronger_planet_from_planet_positions` (447; the
-/// `check_during_dhasa` Rule-5(a) is off on this path). Mirrored
-/// oracle quirks: Rule-2 is the executable aspect-counting form
-/// (house.py:502-523 — conjoin counts of Mercury/Jupiter/dispositor
-/// in the planet's house plus raasi-drishti aspect counts; the
-/// simultaneous-equality variant at 525-531 sits inside a docstring
-/// and never runs), and Rule-3's second clause compares a planet's
-/// strength to itself so it can never fire.
+/// for Aquarius) on one divisional chart: `house._stronger_planet_new`
+/// (house.py:455) plus the Rule-5(b) fallback of
+/// `stronger_planet_from_planet_positions` (447; the
+/// `check_during_dhasa` Rule-5(a) is off on this path). Classically
+/// corrected Rule 2 (each unique witness among Mercury/Jupiter/dispositor
+/// counted once with its actual occupied sign) and symmetric Rule 3.
 fn stronger_varga_planet(
     signs: &[usize; 9],
     degs: &[f64; 9],
@@ -2427,42 +2424,42 @@ fn stronger_varga_planet(
     if c2 > c1 {
         return p2;
     }
-    // Rule-2 (executable form, house.py:502-523): conjoin count of
-    // Mercury/Jupiter/dispositor sitting in the planet's house, plus
-    // how many of those three aspect the house by raasi drishti
-    // (`aspected_planets_of_the_raasi`).
-    let disp1 = HOUSE_OWNERS[h1];
-    let disp2 = HOUSE_OWNERS[h2];
-    let aspects_house = |q: usize, house: usize| raasi_drishti(signs[q]).contains(&house);
-    // Conjoin count, literally: [Mercury's sign, Jupiter's sign,
-    // dispositor ID] entries equal to the planet's house number.
-    let mut r1 = [signs[MERCURY], signs[JUPITER], disp1]
-        .iter()
-        .filter(|&&v| v == h1)
-        .count();
-    r1 += [MERCURY, JUPITER, disp1]
-        .iter()
-        .filter(|&&q| aspects_house(q, h1))
-        .count();
-    let mut r2 = [signs[MERCURY], signs[JUPITER], disp2]
-        .iter()
-        .filter(|&&v| v == h2)
-        .count();
-    r2 += [MERCURY, JUPITER, disp2]
-        .iter()
-        .filter(|&&q| aspects_house(q, h2))
-        .count();
+    // Rule-2 (classical): unique witnesses among Mercury, Jupiter and
+    // the sign dispositor; count conjunction in the occupied sign plus
+    // raasi-drishti aspect on the target sign for each witness once.
+    let rule2 = |house: usize, disp: usize| -> usize {
+        let witnesses = [MERCURY, JUPITER, disp];
+        let mut n = 0usize;
+        for (i, &q) in witnesses.iter().enumerate() {
+            if witnesses[..i].contains(&q) {
+                continue;
+            }
+            if signs[q] == house {
+                n += 1;
+            }
+            if raasi_drishti(signs[q]).contains(&house) {
+                n += 1;
+            }
+        }
+        n
+    };
+    let r1 = rule2(h1, HOUSE_OWNERS[h1]);
+    let r2 = rule2(h2, HOUSE_OWNERS[h2]);
     if r1 > r2 {
         return p1;
     }
     if r2 > r1 {
         return p2;
     }
-    // Rule-3: exalted wins (first clause only; see doc comment).
+    // Rule-3: exalted wins symmetrically (classical fix vs PyJHora's
+    // self-comparison typo `strength[p2] > strength[p2]`).
     let s1 = HOUSE_STRENGTHS[p1][h1];
     let s2 = HOUSE_STRENGTHS[p2][h2];
     if s1 == 4 && s1 > s2 {
         return p1;
+    }
+    if s2 == 4 && s2 > s1 {
+        return p2;
     }
     // Rule-4: modality dual > fixed > movable.
     let rank = |s: usize| -> i32 {
@@ -3392,12 +3389,14 @@ mod tests {
         assert_eq!(shad, all.shadvarga);
     }
 
-    /// Real-ephemeris vimshopaka check for all three parity samples
-    /// vs the service-recorded values in
-    /// parity/strengths_vectors.json (Delhi above; Mumbai/Sydney
-    /// vimshopaka blocks transcribed in the test body). Requires
-    /// JHORA_EPHE_DIR (PyJHora .se1 files); falls back to the
-    /// default PyJHora ephemeris path.
+    /// Real-ephemeris vimshopaka check for all three samples vs the
+    /// service-recorded values in parity/strengths_vectors.json (Delhi
+    /// above; Mumbai/Sydney blocks transcribed in the test body), with
+    /// Mumbai Jupiter updated for the classical stronger-varga co-lord
+    /// Rule-2/3 correction (docs/ACCURACY.md item 35: shad 14.8 -> 14.65,
+    /// sapta 14.0 -> 13.7, dasa 13.0 -> 12.775). Requires JHORA_EPHE_DIR
+    /// (PyJHora .se1 files); falls back to the default PyJHora ephemeris
+    /// path.
     #[test]
     #[ignore = "requires JHORA_EPHE_DIR pointing at PyJHora .se1 files"]
     fn vimshopaka_oracle_all_samples_real_ephemeris() {
@@ -3424,12 +3423,12 @@ mod tests {
                 2451604.270139, // Mumbai 2000-02-29 23:59 +5:30 (UT)
                 210.706787,
                 [
-                    [10.8, 13.25, 16.6, 16.75, 14.8, 16.2, 13.2, 6.1, 13.1],
+                    [10.8, 13.25, 16.6, 16.75, 14.65, 16.2, 13.2, 6.1, 13.1],
                     [
-                        12.6, 12.475, 16.075, 17.625, 14.0, 16.65, 12.6, 7.225, 14.125,
+                        12.6, 12.475, 16.075, 17.625, 13.7, 16.65, 12.6, 7.225, 14.125,
                     ],
                     [
-                        13.575, 13.425, 14.275, 16.35, 13.0, 16.4, 15.15, 7.525, 12.5,
+                        13.575, 13.425, 14.275, 16.35, 12.775, 16.4, 15.15, 7.525, 12.5,
                     ],
                 ],
             ),

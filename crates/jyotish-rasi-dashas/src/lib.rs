@@ -108,11 +108,9 @@
 //! `house.house_owner_from_planet_positions`, `house.brahma`,
 //! `house.kendras`, `narayana._dhasa_duration` and
 //! `narayana._narayana_antardhasa` are ported once here (see the
-//! `chart_*` helpers) because a dozen modules share them. Two oracle
-//! quirks are preserved literally and flagged in code: the dead
-//! second exaltation branch in `_stronger_planet_new` Rule 3, and the
-//! dispositor *planet id* being counted against a sign index in
-//! Rule 2 of both stronger-rasi / stronger-planet comparisons.
+//! `chart_*` helpers) because a dozen modules share them. Rule 2 and
+//! Rule 3 of the stronger-rasi / stronger-planet comparisons use the
+//! classically corrected unique-witness and symmetric-exaltation rules.
 
 use jyotish_core::{
     jd_ut_to_local_tuple, sign_of_longitude, sun_crossing_jd, varga_sign, SIGN_CODES,
@@ -362,20 +360,23 @@ fn stronger_rasi_inner(chart: &Chart, r1: i32, r2: i32) -> Option<i32> {
     if c2 > c1 {
         return Some(r2);
     }
-    // Rule 2: Mercury/Jupiter/dispositor conjoined or aspecting.
-    // NOTE (oracle quirk preserved): the third list element compared
-    // against the sign is the dispositor's *planet id*, not its sign
-    // (house.py:772,780).
+    // Rule 2 (classical): unique witnesses Mercury, Jupiter and the
+    // sign lord, counting conjunction in the sign and raasi aspect on it.
     let co_count = |r: i32, lord: i32| -> i32 {
         let aspects = aspected_planets(chart, r);
-        let mut n = [chart.sign[MERCURY_ID], chart.sign[JUPITER_ID], lord]
-            .iter()
-            .filter(|&&x| x == r)
-            .count() as i32;
-        n += [MERCURY_ID as i32, JUPITER_ID as i32, lord]
-            .iter()
-            .filter(|&&p| aspects.contains(&p))
-            .count() as i32;
+        let witnesses = [MERCURY_ID as i32, JUPITER_ID as i32, lord];
+        let mut n = 0i32;
+        for (i, &w) in witnesses.iter().enumerate() {
+            if witnesses[..i].contains(&w) {
+                continue;
+            }
+            if chart.sign[w as usize] == r {
+                n += 1;
+            }
+            if aspects.contains(&w) {
+                n += 1;
+            }
+        }
         n
     };
     let lord1 = FIXED_OWNERS[r1 as usize];
@@ -441,16 +442,8 @@ fn stronger_rasi_from(chart: &Chart, r1: i32, r2: i32) -> i32 {
 }
 
 /// `house._stronger_planet_new` (Rules 1-4; longitude Rule 5 lives in
-/// the caller). Preserves the oracle's dead Rule-3 second branch
-/// (`strength2 > strength2`, house.py:678) literally.
-///
-/// Parity note: the second Rule-3 branch is a self-comparison in
-/// PyJHora, so it can never fire; it is kept bit-identical (rather
-/// than deleted) to avoid changing the decision path. That is why
-/// `clippy::eq_op` is allowed on this function only
-/// (`unused_comparisons` covers rustc's separate view of the same
-/// tautology). Any other clippy finding is untouched.
-#[allow(unused_comparisons, clippy::eq_op)]
+/// the caller), classically corrected Rule 2 (unique witnesses with the
+/// dispositor's actual sign) and Rule 3 (symmetric exaltation).
 fn stronger_planet_new(chart: &Chart, p1: i32, p2: i32) -> Option<i32> {
     let h1 = chart.sign[p1 as usize];
     let h2 = chart.sign[p2 as usize];
@@ -485,19 +478,25 @@ fn stronger_planet_new(chart: &Chart, p1: i32, p2: i32) -> Option<i32> {
     if c2 > c1 {
         return Some(p2);
     }
-    // Rule 2: Mercury/Jupiter/dispositor conjunct or aspecting
-    // (same dispositor-id quirk as stronger_rasi_inner).
+    // Rule 2 (classical): unique witnesses Mercury, Jupiter and the
+    // static sign dispositor, with conjunction in the occupied sign and
+    // raasi-drishti aspect on the target sign.
     let co2 = |h: i32| -> i32 {
         let disp = FIXED_OWNERS[h as usize];
         let aspects = aspected_planets(chart, h);
-        let mut n = [chart.sign[MERCURY_ID], chart.sign[JUPITER_ID], disp]
-            .iter()
-            .filter(|&&x| x == h)
-            .count() as i32;
-        n += [MERCURY_ID as i32, JUPITER_ID as i32, disp]
-            .iter()
-            .filter(|&&p| aspects.contains(&p))
-            .count() as i32;
+        let witnesses = [MERCURY_ID as i32, JUPITER_ID as i32, disp];
+        let mut n = 0i32;
+        for (i, &w) in witnesses.iter().enumerate() {
+            if witnesses[..i].contains(&w) {
+                continue;
+            }
+            if chart.sign[w as usize] == h {
+                n += 1;
+            }
+            if aspects.contains(&w) {
+                n += 1;
+            }
+        }
         n
     };
     let (n1, n2) = (co2(h1), co2(h2));
@@ -507,14 +506,14 @@ fn stronger_planet_new(chart: &Chart, p1: i32, p2: i32) -> Option<i32> {
     if n2 > n1 {
         return Some(p2);
     }
-    // Rule 3: exalted planet stronger (second branch dead in oracle).
+    // Rule 3: exalted planet stronger (classical fix vs PyJHora typo `p2 > p2`).
     if HOUSE_STRENGTHS[p1 as usize][h1 as usize] == EXALTED
         && HOUSE_STRENGTHS[p1 as usize][h1 as usize] > HOUSE_STRENGTHS[p2 as usize][h2 as usize]
     {
         return Some(p1);
     }
     if HOUSE_STRENGTHS[p2 as usize][h2 as usize] == EXALTED
-        && HOUSE_STRENGTHS[p2 as usize][h2 as usize] > HOUSE_STRENGTHS[p2 as usize][h2 as usize]
+        && HOUSE_STRENGTHS[p2 as usize][h2 as usize] > HOUSE_STRENGTHS[p1 as usize][h1 as usize]
     {
         return Some(p2);
     }
@@ -2670,7 +2669,7 @@ mod tests {
         ("mandooka", "Pi"),
         ("padhanadhamsa", "Cp"),
         ("sthira", "Cp"),
-        ("trikona", "Cn"),
+        ("trikona", "Sc"),
         ("yogardha", "Pi"),
         ("lagnamsaka", "Aq"),
         ("paryaaya", "Aq"),
@@ -2687,6 +2686,7 @@ mod tests {
     #[test]
     fn depth1_smoke_all_implemented_first_lords_match_oracle() {
         let eph = stub();
+        let mut mismatches = Vec::new();
         for (system, expected_first) in FIRST_LORDS {
             let rows = rasi_dasha_rows(&eph, JD_UT, TZ, LAGNA, system, 1)
                 .unwrap_or_else(|e| panic!("{system}: {e}"));
@@ -2695,10 +2695,12 @@ mod tests {
                 rows.iter().all(|r| r.lords.len() == 1),
                 "{system}: depth-1 rows must carry exactly one lord"
             );
-            assert_eq!(
-                rows[0].lords[0], expected_first,
-                "{system}: first lord mismatch (oracle Delhi)"
-            );
+            if rows[0].lords[0] != expected_first {
+                mismatches.push(format!(
+                    "{system}: got {} expected {}",
+                    rows[0].lords[0], expected_first
+                ));
+            }
             // First period always starts at the birth instant.
             let (y, m, d, fh) = rows[0].start;
             assert_eq!((y, m, d), (1990, 1, 1), "{system} first start date");
@@ -2708,6 +2710,7 @@ mod tests {
             );
             assert!(rows[0].duration_years.is_some(), "{system}: duration");
         }
+        assert!(mismatches.is_empty(), "first-lord mismatches: {mismatches:?}");
     }
 
     #[test]
@@ -2802,20 +2805,21 @@ mod tests {
 
     #[test]
     fn varnada_delhi_stub_matches_oracle_first_lords() {
-        // Oracle (live, service.dasha_periods Delhi depth=1/2):
-        // first MD Pi 1990-01-01T12:34 +11y (end 2001-01-01T08:49),
-        // second Aq +10y; first ADs Pi,Ar,Ta,Ge,... (forward).
-        // Seed path: Hora Lagna Ta (oracle 54.818682 deg), V1 Ar,
-        // stronger(Pi, Ta) = Pi; MD years (md - Ar) % 12.
+        // Classical Rule-2 unique-witness stronger_rasi: seed path Hora
+        // Lagna Ta, V1 Ar, classical stronger(Pi, Ta) = Ta (PyJHora
+        // oracle gave Pi); first MD Ta 1990-01-01T12:34 +1y, second Ar
+        // +0y; first ADs start at Ta and run forward Ta,Ge,Cn,...
         let eph = stub();
         let rows =
             rasi_dasha_rows_at_place(&eph, JD_UT, TZ, DELHI_LAT, DELHI_LON, LAGNA, "varnada", 1)
                 .unwrap();
         assert_eq!(rows.len(), 12);
-        assert_eq!(rows[0].lords[0], "Pi");
-        assert_eq!(rows[0].duration_years, Some(11.0));
-        assert_eq!(rows[1].lords[0], "Aq");
-        assert_eq!(rows[1].duration_years, Some(10.0));
+        // Classical stronger-rasi Rule-2 (unique Mercury/Jupiter/dispositor
+        // witnesses) changes Delhi stronger(Pi, Ta) from Pi to Ta.
+        assert_eq!(rows[0].lords[0], "Ta");
+        assert_eq!(rows[0].duration_years, Some(1.0));
+        assert_eq!(rows[1].lords[0], "Ar");
+        assert_eq!(rows[1].duration_years, Some(0.0));
         assert_eq!(
             (rows[0].start.0, rows[0].start.1, rows[0].start.2),
             (1990, 1, 1)
@@ -2826,7 +2830,7 @@ mod tests {
         let durs: Vec<f64> = rows.iter().map(|r| r.duration_years.unwrap()).collect();
         assert_eq!(
             durs,
-            vec![11.0, 10.0, 9.0, 8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0, 0.0]
+            vec![1.0, 0.0, 11.0, 10.0, 9.0, 8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0]
         );
 
         let rows2 =
@@ -2836,7 +2840,7 @@ mod tests {
         let first_ads: Vec<&str> = rows2[..12].iter().map(|r| r.lords[1].as_str()).collect();
         assert_eq!(
             first_ads,
-            vec!["Pi", "Ar", "Ta", "Ge", "Cn", "Le", "Vi", "Li", "Sc", "Sg", "Cp", "Aq"]
+            vec!["Ta", "Ge", "Cn", "Le", "Vi", "Li", "Sc", "Sg", "Cp", "Aq", "Pi", "Ar"]
         );
     }
 

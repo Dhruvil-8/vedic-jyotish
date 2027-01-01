@@ -160,16 +160,21 @@ fn gaja_kesari(ctx: &XCtx) -> Found {
     let (Some(jup), Some(moon)) = (ctx.s(JUPITER), ctx.s(MOON)) else {
         return None;
     };
-    if !quadrants(moon).contains(&jup) {
+    // BPHS 36.3-4: Jupiter in a kendra from Lagna or Moon.
+    if !(quadrants(moon).contains(&jup) || quadrants(ctx.lagna).contains(&jup)) {
         return None;
     }
     let benefics = ctx.ben(true);
-    let asp = graha_aspected_planets(&ctx.view, JUPITER);
-    let chk21 = benefics.iter().any(|&p| ctx.s(p) == Some(jup));
+    // Condition 2 requires *another* benefic conjoining or aspecting
+    // Jupiter — Jupiter itself must not satisfy its own support test.
+    let aspected_by = planets_aspecting_planet(&ctx.view, JUPITER);
+    let chk21 = benefics
+        .iter()
+        .any(|&p| p != JUPITER && ctx.s(p) == Some(jup));
     let chk22: Vec<u8> = benefics
         .iter()
         .copied()
-        .filter(|p| asp.contains(p))
+        .filter(|&p| p != JUPITER && aspected_by.contains(&p))
         .collect();
     if !chk21 && chk22.is_empty() {
         return None;

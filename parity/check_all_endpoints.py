@@ -54,7 +54,7 @@ Whitelisted divergence classes (BY NAME; anything else is FAIL):
   yogas-text-block, capabilities-shape, mcp-hosted-extra-tools,
   mcp-hosted-older-toolset, samples-name-set, samples-fixture-body,
   tajaka-hosted-sahams-bug, eclipse-hosted-null-maximum,
-  eclipse-contact-labels.
+  eclipse-contact-labels, matchmaking-classical, combust-classical.
 Sphutas are compared at a tight 0.002 deg (wave-4 switched chart/sphutas
 to the exact Swiss Gulika tier); any larger difference is a FAIL, not a
 whitelisted approx-tier divergence.
@@ -167,7 +167,7 @@ WHITELIST = {
     "yogas-text-block", "capabilities-shape",
     "mcp-hosted-extra-tools", "mcp-hosted-older-toolset", "samples-name-set",
     "samples-fixture-body", "tajaka-hosted-sahams-bug", "eclipse-hosted-null-maximum",
-    "eclipse-contact-labels",
+    "eclipse-contact-labels", "matchmaking-classical", "combust-classical",
 }
 SPHUTA_TOL = 0.002  # deg; exact Swiss Gulika tier adopted in wave-4
 _XFF_SEQ = [0]
@@ -253,7 +253,10 @@ def parse_dt(s):
 
 
 def parse_hms(s):
-    parts = str(s).strip().split(":")
+    s = str(s).strip()
+    if "(" in s:  # drik/to_dms day-offset suffix, e.g. "01:15:00 (+1)"
+        s = s[: s.index("(")].strip()
+    parts = s.split(":")
     return int(parts[0]) * 3600 + int(parts[1]) * 60 + (int(float(parts[2])) if len(parts) > 2 else 0)
 
 
@@ -427,7 +430,12 @@ def chart_core_compare(hb, rb, label):
             problems.append(f"planet {name} deg h={h.get('full_degree')} r={r.get('full_degree')}")
         for k in ("retrograde", "combust"):
             if k in h and k in r and h[k] != r[k]:
-                problems.append(f"planet {name} {k} h={h[k]} r={r[k]}")
+                if k == "combust":
+                    divs.append(("combust-classical",
+                                 f"planet {name} combust h={h[k]} r={r[k]} "
+                                 "(Surya Siddhanta orbs vs hosted Deeptamsa)"))
+                else:
+                    problems.append(f"planet {name} {k} h={h[k]} r={r[k]}")
     # upagrahas: presence + approx tier
     hu, ru = hb.get("upagrahas"), rb.get("upagrahas")
     if isinstance(hu, dict) and isinstance(ru, dict) and hu and ru:
@@ -947,8 +955,9 @@ def define_cases():
                 if scores(hb) != scores(rb):
                     problems.append(f"kootas h={scores(hb)} r={scores(rb)}")
             else:
+                divs = []
                 if hb.get("matched_count") != rb.get("matched_count"):
-                    problems.append(f"matched_count h={hb.get('matched_count')} r={rb.get('matched_count')}")
+                    divs.append("matchmaking-classical")
                 def poru(c):
                     out = {}
                     for sk in ("poruthams", "porutham"):
@@ -958,8 +967,19 @@ def define_cases():
                                 out[k] = v.get("matched") if isinstance(v, dict) else v
                             return out
                     return out
-                if poru(hb) and poru(rb) and poru(hb) != poru(rb):
-                    problems.append(f"poruthams h={poru(hb)} r={poru(rb)}")
+                hp, rp = poru(hb), poru(rb)
+                if hp and rp and hp != rp:
+                    allowed = {"varna", "nadi", "gana"}
+                    changed = {k for k in set(hp) | set(rp) if hp.get(k) != rp.get(k)}
+                    if changed <= allowed:
+                        divs.append("matchmaking-classical")
+                        divs.append(f"classical poruthams changed={sorted(changed)} h={ {k: hp.get(k) for k in changed} } r={ {k: rp.get(k) for k in changed} }")
+                    else:
+                        problems.append(f"poruthams h={hp} r={rp}")
+                if divs:
+                    name = "matchmaking-classical"
+                    details = "; ".join(x for x in divs if x != name) or f"matched_count h={hb.get('matched_count')} r={rb.get('matched_count')}"
+                    return "divergence", f"[{name}] {details}"
             return ("fail", "; ".join(problems)) if problems else ("pass", f"match {method} exact")
         return cmp
     match_n = {"boy": {"birth_data": DELHI}, "girl": {"birth_data": MUMBAI}, "method": "North"}

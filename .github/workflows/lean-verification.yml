@@ -59,7 +59,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: lean/.lake
-          key: ${{ runner.os }}-lean-spec-${{ hashFiles('lean/lean-toolchain', 'lean/lakefile.lean', 'lean/lean-manifest.json', 'lean/LeanSpec.lean') }}
+          key: ${{ runner.os }}-lean-spec-${{ hashFiles('lean/lean-toolchain', 'lean/lakefile.lean', 'lean/lean-manifest.json', 'lean/LeanSpec.lean', 'lean/LeanSpecFull.lean', 'lean/LeanSpecFull/*.lean') }}
           restore-keys: |
             ${{ runner.os }}-lean-spec-
 
@@ -69,8 +69,8 @@ jobs:
 
       - name: Scan for sorry/admit/native_decide/axiom
         run: |
-          if grep -nE 'sorry|admit|native_decide|^axiom ' lean/LeanSpec.lean; then
-            echo "::error::Forbidden proof placeholder found in lean/LeanSpec.lean"
+          if grep -nE 'sorry|admit|native_decide|^axiom ' lean/LeanSpec.lean lean/LeanSpecFull.lean lean/LeanSpecFull/*.lean; then
+            echo "::error::Forbidden proof placeholder found in LeanSpec/LeanSpecFull"
             exit 1
           fi
 
@@ -102,6 +102,9 @@ jobs:
         env:
           SKIP_LEAN_BUILD: "1"
         run: python3 parity/check_lean_executable.py
+
+      - name: LeanSpecFull modular suite checks
+        run: python3 parity/check_lean_full.py
 
       - name: Exact Rust vs Lean differential check
         run: python3 parity/check_exact_rust.py

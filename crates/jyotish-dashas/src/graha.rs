@@ -3809,9 +3809,9 @@ mod tests {
         // Both orders pick Mars through the Basic Rahu/Ketu rule
         // (house.py:482-487): Ketu sits in its lord house Scorpio
         // (`houses_of_rahu_kethu[8] = 7`) while Mars is elsewhere.
-        // The Rule-3 dead-branch cell proper (exalted planet2 after
-        // a Rule-2 tie, no basic-rule shortcut) is covered by
-        // `stronger_planet_rule3_dead_branch_exalted_planet2`.
+        // The symmetric Rule-3 cell (exalted planet2 after a Rule-2
+        // tie, no basic-rule shortcut) is covered by
+        // `stronger_planet_rule3_exalted_planet2_wins_symmetrically`.
         // signs (planet order Sun, Moon, Mars, Mercury, Jupiter,
         // Venus, Saturn, Rahu, Ketu, then lagna): Sun Taurus(1),
         // Moon Gemini(2), Mars Pisces(11), Mercury Cancer(3),
@@ -3823,25 +3823,17 @@ mod tests {
     }
 
     #[test]
-    fn stronger_planet_rule3_dead_branch_exalted_planet2() {
-        // Python oracle (read-only direct house.py probe in session,
-        // `house._stronger_planet_new` with h = [Moon, -, Mercury,
-        // Jupiter, L, Venus, Saturn, Rahu, Ketu, Mars, -, Sun], i.e.
-        // Sun in Pisces (dual, strength 3) vs Jupiter in Cancer
-        // (exalted, movable), Rule-1 and Rule-2 tied):
-        //   _stronger_planet_new(h, 0, 4) -> 0  (Sun, via Rule-4)
-        //   _stronger_planet_new(h, 4, 0) -> 4  (Jupiter, live
-        //     Rule-3 first clause s1 > s2)
-        // house.py:546-549's second clause compares s2 > s2 and is
-        // dead, so the exalted planet2 never wins there; the buggy
-        // `s2 > s1` port would have returned Jupiter for (0, 4).
+    fn stronger_planet_rule3_exalted_planet2_wins_symmetrically() {
+        // Classical fix: Sun in Pisces (dual, strength 3) vs Jupiter in
+        // Cancer (exalted, strength 4) with Rules 1-2 tied -> Jupiter
+        // wins regardless of argument order.
         // signs: Moon Aries(0), Mercury Gemini(2), Jupiter Cancer(3),
         // Venus Virgo(5), Saturn Libra(6), Rahu Scorpio(7), Ketu
         // Sagittarius(8), Mars Capricorn(9), Sun Pisces(11),
         // Lagna Leo(4).
         let chart = chart_from_signs([11, 0, 9, 2, 3, 5, 6, 7, 8, 4]);
-        assert_eq!(chart.stronger_planet(0, 4), 0, "Sun via Rule-4");
-        assert_eq!(chart.stronger_planet(4, 0), 4, "Jupiter via live Rule-3");
+        assert_eq!(chart.stronger_planet(0, 4), 4, "Jupiter via Rule-3");
+        assert_eq!(chart.stronger_planet(4, 0), 4, "Jupiter via Rule-3");
     }
 
     #[test]

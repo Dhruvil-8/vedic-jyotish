@@ -23,7 +23,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(os.environ.get("PYJHORA_RUST_DIR", r"D:\Astrology\pyjhora-rust"))
+ROOT = Path(os.environ.get("PYJHORA_RUST_DIR", str(Path(__file__).resolve().parent.parent)))
 STRENGTHS = ROOT / "parity" / "strengths_vectors.json"
 PANCHANGA = ROOT / "parity" / "panchanga_vectors.json"
 

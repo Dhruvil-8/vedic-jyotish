@@ -311,50 +311,43 @@ impl Chart {
         if c2 > c1 {
             return Some(planet2);
         }
-        // Rule-2: Mercury/Jupiter/dispositor conjoining or aspecting.
-        let count_for = |p: u8, h: usize| -> usize {
+        // Rule-2 (classical): unique witnesses Mercury, Jupiter and the
+        // sign dispositor; conjunction in the occupied sign plus raasi
+        // aspect on the target sign, counted once per witness.
+        let count_for = |h: usize| -> usize {
             let dispositor = HOUSE_OWNERS[h];
+            let witnesses = [3u8, 4u8, dispositor];
+            let aspects = self.raasi_aspected_planets(h);
             let mut n = 0;
-            for q in [3u8, 4u8, dispositor] {
+            for (i, &q) in witnesses.iter().enumerate() {
+                if witnesses[..i].contains(&q) {
+                    continue;
+                }
                 if self.sign_of(q) == h {
                     n += 1;
                 }
-            }
-            let aspects = self.raasi_aspected_planets(h);
-            for q in [3u8, 4u8, dispositor] {
                 if aspects.contains(&q) {
                     n += 1;
                 }
             }
-            let _ = p;
             n
         };
-        let r1 = count_for(planet1, h1);
-        let r2 = count_for(planet2, h2);
+        let r1 = count_for(h1);
+        let r2 = count_for(h2);
         if r1 > r2 {
             return Some(planet1);
         }
         if r2 > r1 {
             return Some(planet2);
         }
-        // Rule-3: exalted planet wins. Python `house.py:541-549`:
-        // planet1's clause compares `s1 > s2` (live), but planet2's
-        // clause compares `s2 > s2` against itself — dead code, so
-        // an exalted planet2 never wins here. The dead comparison is
-        // preserved verbatim below (annual/rasi/chart crates carry
-        // the same branch); substituting `s2 > s1` would flip
-        // co-lord ownership and dasha seed folds on the cell where
-        // Rule-2 ties and planet2 is exalted.
+        // Rule-3: exalted planet wins symmetrically (classical fix).
         let s1 = HOUSE_STRENGTHS[planet1 as usize][h1];
         let s2 = HOUSE_STRENGTHS[planet2 as usize][h2];
         if s1 == EXALTED && s1 > s2 {
             return Some(planet1);
         }
-        #[allow(unused_comparisons, clippy::eq_op)]
-        {
-            if s2 == EXALTED && s2 > s2 {
-                return Some(planet2);
-            }
+        if s2 == EXALTED && s2 > s1 {
+            return Some(planet2);
         }
         // Rule-4: dual > fixed > movable.
         let m1 = modality_rank(h1);
@@ -394,18 +387,23 @@ impl Chart {
         if c2 > c1 {
             return Some(rasi2);
         }
-        // Rule-2: Mercury/Jupiter/dispositor in or aspecting the sign.
+        // Rule-2 (classical): unique witnesses Mercury, Jupiter and the
+        // sign lord, conjunction in the sign plus raasi aspect on it.
         let count_for = |sign: usize| -> usize {
             let lord = HOUSE_OWNERS[sign];
+            let witnesses = [3u8, 4u8, lord];
+            let aspects = self.raasi_aspected_planets(sign);
             let mut n = 0;
-            for q in [3u8, 4u8, lord] {
+            for (i, &q) in witnesses.iter().enumerate() {
+                if witnesses[..i].contains(&q) {
+                    continue;
+                }
                 if self.sign_of(q) == sign {
                     n += 1;
                 }
-            }
-            let aspects = self.raasi_aspected_planets(sign);
-            for q in [3u8, 4u8, lord] {
-                n += aspects.iter().filter(|&&a| a == q).count();
+                if aspects.contains(&q) {
+                    n += 1;
+                }
             }
             n
         };

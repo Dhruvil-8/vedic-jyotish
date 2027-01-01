@@ -960,8 +960,8 @@ const PINDAYU_FULL: [f64; 7] = [19.0, 25.0, 15.0, 12.0, 15.0, 21.0, 20.0];
 const NISARGAYU_FULL: [f64; 7] = [20.0, 1.0, 2.0, 9.0, 18.0, 20.0, 50.0];
 /// `const.planet_deep_exaltation_longitudes` (Sun..Saturn).
 const DEEP_EXALT_LON: [f64; 7] = [10.0, 33.0, 298.0, 165.0, 95.0, 357.0, 200.0];
-/// `const.combustion_range_of_planets_from_sun` (Moon..Saturn by p-2).
-const COMBUSTION_RANGE: [f64; 6] = [12.0, 17.0, 14.0, 10.0, 11.0, 15.0];
+/// Classical combustion orbs (Moon..Saturn by p-2; Jupiter 11°, Venus 10°).
+const COMBUSTION_RANGE: [f64; 6] = [12.0, 17.0, 14.0, 11.0, 10.0, 15.0];
 /// `const.combustion_range_of_planets_from_sun_while_in_retrogade`.
 const COMBUSTION_RANGE_RETRO: [f64; 6] = [12.0, 8.0, 12.0, 11.0, 8.0, 16.0];
 /// `const.planets_retrograde_limits_from_sun` by planet (Mars..Saturn).
@@ -1036,6 +1036,14 @@ fn combusted_position_based(chart: &Chart, retro: &[u8]) -> Vec<u8> {
 /// Mercury's sign (the Python code reads `planet_positions[4]` —
 /// Mercury's own house row — so companions are counted in Mercury's
 /// sign; tie broken by the planet closest in degree to Mercury).
+///
+/// Classical correction: the tie-break considers actual grahas only
+/// (ids 0..=8), not the ascending-degree pseudo-entry `'L'`. PyJHora's
+/// `planet_positions` list also contains `'L'`; if the Lagna degree is
+/// closest to Mercury, its `min(...)` picks `'L'`, which is not in the
+/// benefic list and therefore classifies Mercury as malefic. The
+/// Lagna is not a graha for Mercury's association rule, so the engine
+/// ignores it (documented divergence, docs/ACCURACY.md item 49).
 fn benefics_malefics(chart: &Chart, tithi_index: usize) -> (Vec<u8>, Vec<u8>) {
     let mut benefics: Vec<u8> = NATURAL_BENEFICS.to_vec();
     let mut malefics: Vec<u8> = NATURAL_MALEFICS.to_vec();
@@ -1706,6 +1714,29 @@ mod tests {
         assert_eq!(d9.house_owner(7), 8, "D9 Scorpio owner Ketu");
         let got = lagna_longevity(&chart);
         assert!((got - 224.0 / 30.0).abs() < 1e-12, "got {got}");
+    }
+
+    #[test]
+    fn benefics_malefics_tie_ignores_lagna_pseudo_entry() {
+        // Mercury 15° Aries; Jupiter 16° Aries (benefic, 1° away),
+        // Saturn 25° Aries (malefic, 10° away); Lagna 14.9° Aries is
+        // closest (0.1°) but must not decide Mercury's association.
+        // All other grahas sit in Taurus so the counts tie 1:1.
+        let lons = [
+            45.0, // Sun (malefic, Taurus)
+            45.0, // Moon (tithi 5 -> neither)
+            45.0, // Mars (malefic, Taurus)
+            15.0, // Mercury (Aries)
+            16.0, // Jupiter (benefic, Aries)
+            45.0, // Venus (benefic, Taurus)
+            25.0, // Saturn (malefic, Aries)
+            45.0, // Rahu (malefic, Taurus)
+            45.0, // Ketu (malefic, Taurus)
+        ];
+        let chart = Chart::new(lons, 14.9);
+        let (benefics, malefics) = benefics_malefics(&chart, 5);
+        assert!(benefics.contains(&3), "Mercury should be benefic: {benefics:?}");
+        assert!(!malefics.contains(&3), "Mercury should not be malefic: {malefics:?}");
     }
 
     #[test]

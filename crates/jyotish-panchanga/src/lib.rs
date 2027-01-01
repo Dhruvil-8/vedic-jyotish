@@ -3666,20 +3666,12 @@ pub fn amrit_kaalam_windows(
         .collect()
 }
 
-/// North Indian Choghadiya cycle names, in hosted `_north_choghadiya`
-/// sequence order (`seq = ["Amrit", "Kaal", "Shubh", "Rog", "Char",
-/// "Udveg", "Labh"]`).
+/// Standard North Indian Choghadiya names indexed `0..=6`
+/// (`0=Udveg, 1=Char, 2=Labh, 3=Amrit, 4=Kaal, 5=Shubh, 6=Rog`), matching
+/// the Gauri table indices and classical day/night tables.
 pub const NORTH_CHOGHADIYA_NAMES: [&str; 7] = [
-    "Amrit", "Kaal", "Shubh", "Rog", "Char", "Udveg", "Labh",
+    "Udveg", "Char", "Labh", "Amrit", "Kaal", "Shubh", "Rog",
 ];
-
-/// Hosted `_north_choghadiya` weekday start offsets, Sunday..Saturday
-/// (`day_start = {0:4, 1:0, 2:1, 3:2, 4:3, 5:4, 6:5}`).
-const NORTH_CHOGHADIYA_DAY_START: [usize; 7] = [4, 0, 1, 2, 3, 4, 5];
-
-/// Hosted `_north_choghadiya` night start offsets, Sunday..Saturday
-/// (`night_start = {0:0, 1:1, 2:2, 3:3, 4:4, 5:5, 6:6}`).
-const NORTH_CHOGHADIYA_NIGHT_START: [usize; 7] = [0, 1, 2, 3, 4, 5, 6];
 
 /// One North Indian Choghadiya segment: cycle name plus `(start, end)`
 /// UT JD span. Field shape mirrors the service's `choghadiya` day/night
@@ -3704,9 +3696,8 @@ pub struct NorthChoghadiya {
 
 /// North Indian Choghadiya windows for the day with the given
 /// sunrise/sunset/next-sunrise (UT JDs) and vaara (0 = Sunday).
-/// Mirrors hosted `app.service._north_choghadiya` exactly: 8 segments
-/// per half cycling `NORTH_CHOGHADIYA_NAMES` from the weekday start
-/// offset.
+/// Uses the standard Gauri day/night tables (Sunday day starts Udveg,
+/// Sunday night starts Shubh; Monday night starts Char, etc.).
 pub fn north_choghadiya_windows(
     sunrise_jd_ut: f64,
     sunset_jd_ut: f64,
@@ -3716,14 +3707,13 @@ pub fn north_choghadiya_windows(
     let day_dur = sunset_jd_ut - sunrise_jd_ut;
     let night_dur = next_sunrise_jd_ut - sunset_jd_ut;
     let v = (vaara % 7) as usize;
-    let day_start = NORTH_CHOGHADIYA_DAY_START[v];
-    let night_start = NORTH_CHOGHADIYA_NIGHT_START[v];
     NorthChoghadiya {
         day: (0..8)
             .map(|i| {
                 let (s, e) = segment_window(sunrise_jd_ut, day_dur, i, 8);
+                let idx = GAURI_CHOGHADIYA_DAY_TABLE[v][i] as usize;
                 NorthChoghadiyaSegment {
-                    name: NORTH_CHOGHADIYA_NAMES[(day_start + i) % 7],
+                    name: NORTH_CHOGHADIYA_NAMES[idx],
                     start_jd_ut: s,
                     end_jd_ut: e,
                 }
@@ -3732,8 +3722,9 @@ pub fn north_choghadiya_windows(
         night: (0..8)
             .map(|i| {
                 let (s, e) = segment_window(sunset_jd_ut, night_dur, i, 8);
+                let idx = GAURI_CHOGHADIYA_NIGHT_TABLE[v][i] as usize;
                 NorthChoghadiyaSegment {
-                    name: NORTH_CHOGHADIYA_NAMES[(night_start + i) % 7],
+                    name: NORTH_CHOGHADIYA_NAMES[idx],
                     start_jd_ut: s,
                     end_jd_ut: e,
                 }
@@ -3759,8 +3750,8 @@ pub struct NorthChoghadiyaCurrent {
     pub end_jd_ut: Option<f64>,
 }
 
-/// Current North Choghadiya segment at `jd_ut`, using the same hosted
-/// day/night start offsets as [`north_choghadiya_windows`].
+/// Current North Choghadiya segment at `jd_ut`, using the same standard
+/// Gauri day/night tables as [`north_choghadiya_windows`].
 pub fn north_choghadiya_current_at(
     jd_ut: f64,
     sunrise_jd_ut: f64,
@@ -3780,7 +3771,8 @@ pub fn north_choghadiya_current_at(
             0
         }
         .clamp(0, 7) as usize;
-        let name = NORTH_CHOGHADIYA_NAMES[(NORTH_CHOGHADIYA_DAY_START[v] + idx) % 7];
+        let tidx = GAURI_CHOGHADIYA_DAY_TABLE[v][idx] as usize;
+        let name = NORTH_CHOGHADIYA_NAMES[tidx];
         return NorthChoghadiyaCurrent {
             is_day: true,
             name,
@@ -3795,7 +3787,8 @@ pub fn north_choghadiya_current_at(
             0
         }
         .clamp(0, 7) as usize;
-        let name = NORTH_CHOGHADIYA_NAMES[(NORTH_CHOGHADIYA_NIGHT_START[v] + idx) % 7];
+        let tidx = GAURI_CHOGHADIYA_NIGHT_TABLE[v][idx] as usize;
+        let name = NORTH_CHOGHADIYA_NAMES[tidx];
         return NorthChoghadiyaCurrent {
             is_day: false,
             name,
@@ -3812,9 +3805,10 @@ pub fn north_choghadiya_current_at(
     }
     .clamp(0, 7) as usize;
     let pv = (prev_vaara % 7) as usize;
+    let tidx = GAURI_CHOGHADIYA_NIGHT_TABLE[pv][idx] as usize;
     NorthChoghadiyaCurrent {
         is_day: false,
-        name: NORTH_CHOGHADIYA_NAMES[(NORTH_CHOGHADIYA_NIGHT_START[pv] + idx) % 7],
+        name: NORTH_CHOGHADIYA_NAMES[tidx],
         start_jd_ut: None,
         end_jd_ut: None,
     }
@@ -4016,21 +4010,10 @@ fn panchanga_extended_inner<E: Ephemeris>(
                 rise_mode,
             ) {
                 Ok(prev_sunset) => {
-                    let prev_vaara = match find_sun_event(
-                        eph,
-                        jd_ut - 1.0,
-                        lat_deg,
-                        lon_geo_deg,
-                        tz_hours,
-                        true,
-                        rise_mode.sun_altitude_deg(),
-                        mode,
-                        elevation_m,
-                        rise_mode,
-                    ) {
-                        Ok(sr_prev) => vedic_weekday(jd_ut - 1.0, tz_hours, sr_prev),
-                        Err(_) => civil_weekday(jd_ut - 1.0 + tz_hours / 24.0),
-                    };
+                    // Before sunrise the dawn-anchored `vaara` is already
+                    // the previous civil weekday, which is the weekday of
+                    // the previous night's Choghadiya table.
+                    let prev_vaara = vaara;
                     (
                         Some(north_choghadiya_current_at(
                             jd_ut,
@@ -5292,11 +5275,11 @@ mod tests {
         assert_eq!(ext.north_choghadiya.day.len(), 8);
         assert_eq!(ext.north_choghadiya.night.len(), 8);
         assert_eq!(ext.north_choghadiya.day[0].name, "Amrit");
-        assert_eq!(ext.north_choghadiya.night[0].name, "Kaal");
+        assert_eq!(ext.north_choghadiya.night[0].name, "Char");
         assert!(ext.choghadiya_error.is_none());
         let cur = ext.north_choghadiya_current.expect("current segment");
         assert!(cur.is_day);
-        assert_eq!(cur.name, "Char");
+        assert_eq!(cur.name, "Udveg");
         assert_close(
             cur.start_jd_ut.unwrap(),
             ext.north_choghadiya.day[4].start_jd_ut,
@@ -5656,48 +5639,48 @@ mod tests {
         let sr = 1000.0;
         let ss = sr + 10.0 / 24.0;
         let nsr = ss + 14.0 / 24.0;
-        // Monday (vaara 1): hosted `_north_choghadiya` day starts Amrit
-        // and night starts Kaal (day_start=0, night_start=1).
+        // Monday (vaara 1): standard Gauri table day starts Amrit and
+        // night starts Char.
         let nc = north_choghadiya_windows(sr, ss, nsr, 1);
         let day_names: Vec<&str> = nc.day.iter().map(|s| s.name).collect();
         let night_names: Vec<&str> = nc.night.iter().map(|s| s.name).collect();
         assert_eq!(
             day_names,
-            ["Amrit", "Kaal", "Shubh", "Rog", "Char", "Udveg", "Labh", "Amrit"]
+            ["Amrit", "Kaal", "Shubh", "Rog", "Udveg", "Char", "Labh", "Amrit"]
         );
         assert_eq!(
             night_names,
-            ["Kaal", "Shubh", "Rog", "Char", "Udveg", "Labh", "Amrit", "Kaal"]
+            ["Char", "Rog", "Kaal", "Labh", "Udveg", "Shubh", "Amrit", "Char"]
         );
         assert_close(nc.day[0].start_jd_ut, sr, 1e-12);
         assert_close(nc.day[7].end_jd_ut, ss, 1e-12);
         assert_close(nc.night[0].start_jd_ut, ss, 1e-12);
         assert_close(nc.night[7].end_jd_ut, nsr, 1e-12);
-        // Sunday (vaara 0): hosted day_start=4 -> Char; night_start=0 -> Amrit.
+        // Sunday (vaara 0): standard day starts Udveg, night starts Shubh.
         let nc0 = north_choghadiya_windows(sr, ss, nsr, 0);
-        assert_eq!(nc0.day[0].name, "Char");
-        assert_eq!(nc0.day[1].name, "Udveg");
+        assert_eq!(nc0.day[0].name, "Udveg");
+        assert_eq!(nc0.day[1].name, "Char");
         assert_eq!(nc0.day[2].name, "Labh");
         assert_eq!(nc0.day[3].name, "Amrit");
-        assert_eq!(nc0.night[0].name, "Amrit");
-        // Current, midday segment 4 (Char on Monday).
+        assert_eq!(nc0.night[0].name, "Shubh");
+        // Current, midday segment 4 (Udveg on Monday).
         let jd_mid = sr + (ss - sr) * 4.5 / 8.0;
         let cur = north_choghadiya_current_at(jd_mid, sr, ss, nsr, sr - 12.0 / 24.0, 1, 0);
         assert!(cur.is_day);
-        assert_eq!(cur.name, "Char");
+        assert_eq!(cur.name, "Udveg");
         assert_close(cur.start_jd_ut.unwrap(), sr + (ss - sr) * 4.0 / 8.0, 1e-12);
         assert_close(cur.end_jd_ut.unwrap(), sr + (ss - sr) * 5.0 / 8.0, 1e-12);
-        // Current, night segment 0 (Kaal on Monday).
+        // Current, night segment 0 (Char on Monday).
         let jd_night = ss + (nsr - ss) * 0.5 / 8.0;
         let cur = north_choghadiya_current_at(jd_night, sr, ss, nsr, sr - 12.0 / 24.0, 1, 0);
         assert!(!cur.is_day);
-        assert_eq!(cur.name, "Kaal");
+        assert_eq!(cur.name, "Char");
         assert!(cur.start_jd_ut.is_some());
         // Current, before sunrise: previous night (Sunday night table,
-        // last segment -> Amrit), name only.
+        // last segment -> Shubh), name only.
         let cur = north_choghadiya_current_at(sr - 1.0 / 24.0, sr, ss, nsr, sr - 12.0 / 24.0, 1, 0);
         assert!(!cur.is_day);
-        assert_eq!(cur.name, "Amrit");
+        assert_eq!(cur.name, "Shubh");
         assert_eq!(cur.start_jd_ut, None);
         assert_eq!(cur.end_jd_ut, None);
     }
@@ -5952,10 +5935,10 @@ mod tests {
         let d = (got - 2448287.522770866).abs() * 86400.0;
         eprintln!("next_solar_date(months=2) diff={d:.1}s (tol 120s)");
         assert!(d <= 120.0, "next_solar_date m2 off by {d:.1} s");
-        // North Indian Choghadiya (service _north_choghadiya, Monday
-        // vaara 1): day Amrit..Amrit from 07:18:09, Char segment
-        // 12:24:39-13:41:16; night Kaal..Kaal from 17:31:08, last
-        // segment ending next sunrise 07:18:24 (oracle strings).
+        // North Indian Choghadiya (standard Gauri tables, Monday vaara
+        // 1): day Amrit..Amrit from 07:18:09, Udveg segment
+        // 12:24:39-13:41:16; night Char..Char from 17:31:08, last
+        // segment ending next sunrise 07:18:24.
         let nc = north_choghadiya_windows(
             ext.basics.sunrise_jd_ut,
             ext.basics.sunset_jd_ut,
@@ -5966,11 +5949,11 @@ mod tests {
         let night_names: Vec<&str> = nc.night.iter().map(|s| s.name).collect();
         assert_eq!(
             day_names,
-            ["Amrit", "Kaal", "Shubh", "Rog", "Char", "Udveg", "Labh", "Amrit"]
+            ["Amrit", "Kaal", "Shubh", "Rog", "Udveg", "Char", "Labh", "Amrit"]
         );
         assert_eq!(
             night_names,
-            ["Kaal", "Shubh", "Rog", "Char", "Udveg", "Labh", "Amrit", "Kaal"]
+            ["Char", "Rog", "Kaal", "Labh", "Udveg", "Shubh", "Amrit", "Char"]
         );
         check(
             "north_day_char_start",
@@ -5990,7 +5973,7 @@ mod tests {
             hms(7.0, 18.0, 24.0),
             120.0,
         );
-        // Current at DELHI_JD0 (12:34 local) is day Char.
+        // Current at DELHI_JD0 (12:34 local) is day Udveg.
         let prev_ss = sunset_jd_ut(&eph, DELHI_JD0 - 1.0, 28.6139, 77.209, 5.5).unwrap();
         let cur = north_choghadiya_current_at(
             DELHI_JD0,
@@ -6002,7 +5985,7 @@ mod tests {
             0,
         );
         assert!(cur.is_day);
-        assert_eq!(cur.name, "Char");
+        assert_eq!(cur.name, "Udveg");
         assert_close(cur.start_jd_ut.unwrap(), nc.day[4].start_jd_ut, 1e-12);
         // Extended-struct wiring: same windows, errors clear.
         assert_eq!(ext.gauri_choghadiya.len(), 16);
@@ -6018,7 +6001,7 @@ mod tests {
         assert!(ext.choghadiya_error.is_none());
         let ext_cur = ext.north_choghadiya_current.expect("extended current");
         assert!(ext_cur.is_day);
-        assert_eq!(ext_cur.name, "Char");
+        assert_eq!(ext_cur.name, "Udveg");
         assert_close(ext_cur.start_jd_ut.unwrap(), nc.day[4].start_jd_ut, 1e-12);
     }
 

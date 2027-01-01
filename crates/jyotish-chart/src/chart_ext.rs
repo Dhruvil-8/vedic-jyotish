@@ -80,11 +80,12 @@
 //!   Scorpio/Aquarius co-lord falls back to Mars/Saturn, a missing
 //!   house lord is treated as sitting in its own house, and an empty
 //!   position list yields no arudhas.
-//! * Two upstream PyJHora bugs are replicated for parity and marked
-//!   at their sites: the self-comparison in `_stronger_planet_new`
-//!   Rule 3 (planet2 exaltation can never fire) and the
-//!   `lagna_is_odd` check guarding the hora transform in
-//!   `_varnada_lagna_jha_pandey`.
+//! * Classical corrections vs PyJHora: Rule 2 of `stronger_planet` /
+//!   `stronger_rasi` counts each unique witness (Mercury, Jupiter,
+//!   dispositor) once with the dispositor's actual sign, and Rule 3
+//!   treats exaltation symmetrically. The `lagna_is_odd` check guarding
+//!   the hora transform in `_varnada_lagna_jha_pandey` is still
+//!   replicated for parity.
 //! * Forced co-lord settings (`scorpio_owner_for_dhasa_calculations`,
 //!   `aquarius_owner_for_dhasa_calculations`) default to `None` in
 //!   PyJHora and are not configurable here; `check_during_dhasa`
@@ -413,10 +414,8 @@ fn stronger_planet_rule2_count(maps: &Maps, sign_p: usize, dispositor: u8) -> us
 
 /// `house._stronger_planet_new`: Rules basic, 1-4 (co-occupancy,
 /// Mercury/Jupiter/dispositor conjunction+aspect, exaltation,
-/// modality). Returns `None` when no rule decides (Rule 5b decides).
-// `clippy::eq_op` allowed for the replicated Python Rule-3
-// self-comparison (see below).
-#[allow(clippy::eq_op)]
+/// modality), classically corrected. Returns `None` when no rule decides
+/// (Rule 5b decides).
 fn stronger_planet_new(maps: &Maps, p1: u8, p2: u8) -> Option<u8> {
     if p1 == p2 {
         return Some(p1);
@@ -480,16 +479,14 @@ fn stronger_planet_new(maps: &Maps, p1: u8, p2: u8) -> Option<u8> {
         return Some(if c1 > c2 { p1 } else { p2 });
     }
 
-    // Rule 3: exalted planet wins. The planet2 branch below compares
-    // the planet2 strength against itself in Python
-    // (`strength[p2] > strength[p2]`), so it can never fire;
-    // replicated for parity.
+    // Rule 3: exalted planet wins symmetrically (classical fix vs
+    // PyJHora's self-comparison typo `strength[p2] > strength[p2]`).
     let st1 = HOUSE_STRENGTHS[p1 as usize][s1];
     let st2 = HOUSE_STRENGTHS[p2 as usize][s2];
     if st1 == EXALTED && st1 > st2 {
         return Some(p1);
     }
-    if st2 == EXALTED && st2 > st2 {
+    if st2 == EXALTED && st2 > st1 {
         return Some(p2);
     }
 
@@ -1146,31 +1143,23 @@ pub const HOUSE_LORDS_DICT: [&[usize]; 9] = [
 pub const BHAVA_ARUDHA_PREFIXES: [&str; 9] = ["A", "Su", "Mo", "Ma", "Ju", "ve", "Sa", "Ra", "Ke"];
 
 fn stronger_rasi_rule2(maps: &Maps, rasi: usize) -> usize {
-    let lord = FIXED_SIGN_LORDS[rasi % 12];
+    let rasi = rasi % 12;
+    let lord = FIXED_SIGN_LORDS[rasi];
     let sign_of = |p: u8| maps.sign.get(p as usize).copied().flatten();
-    // Python (house.py:772,780):
-    //   [p_to_h[MERCURY], p_to_h[JUPITER], lord_of_rasi].count(rasi)
-    // The third term compares the lord's planet ID against the sign
-    // index — a units bug that never fires for the fixed lords
-    // (lord ids 0..6 vs sign index: equal only if id == sign, which
-    // no fixed lord satisfies). Replicated verbatim below.
+    // Classical Rule 2: unique witnesses among Mercury, Jupiter and the
+    // sign lord; conjunction uses each witness's occupied sign, aspect
+    // uses its rasi drishti on the target rasi.
+    let witnesses = [3u8, 4u8, lord];
     let mut n = 0usize;
-    if sign_of(3) == Some(rasi) {
-        n += 1;
-    }
-    if sign_of(4) == Some(rasi) {
-        n += 1;
-    }
-    if lord as usize == rasi {
-        n += 1;
-    }
-    // Aspects (house.py:774-776,782-784): Mercury, Jupiter and the
-    // (fixed) lord aspecting the rasi by raasi drishti count — with
-    // multiplicity if the lord is Mercury or Jupiter, as Python's
-    // list `[MERCURY_ID, JUPITER_ID, lord]` does.
-    for q in [3u8, 4, lord] {
+    for (i, &q) in witnesses.iter().enumerate() {
+        if witnesses[..i].contains(&q) {
+            continue;
+        }
+        if sign_of(q) == Some(rasi) {
+            n += 1;
+        }
         if let Some(sq) = sign_of(q) {
-            if raasi_drishti(sq).contains(&(rasi % 12)) {
+            if raasi_drishti(sq).contains(&rasi) {
                 n += 1;
             }
         }

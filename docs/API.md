@@ -216,7 +216,7 @@ All chart endpoints take `birth_data` and an optional `profile` unless noted.
 | POST | `/api/v1/chart/tajaka` | `target_year` | pravesh, annual lagna, planets, lord (raw or `lord_of_the_year_error`), muntha, 36 sahams, yogas |
 | POST | `/api/v1/chart/eclipse` | `kind` (solar/lunar), date/time/place, optional `backward` | found flag, eclipse type, ISO local contacts, magnitude extension (`magnitude_nasa` for local solar, `magnitude_penumbral` for lunar; null only for global solar), `raw_valid_times_local`, direction |
 | GET | `/api/v1/chart/eclipses` | `year`, place query params | `{year, count, eclipses[]}` |
-| POST | `/api/v1/chart/panchanga` | place, optional `rise_set_mode` | tithi (full 30-tithi names, ending Amavasya), yoga, karana + `karana_raw: [index, start_local_hours, end_local_hours]`, nakshatra, rise/set times, Vedic clock, Gauri and North Choghadiya, Durmuhurtam, Shubha Hora, Abhijit, samvatsara, lunar month. At polar dates absent events are `null` with explicit `*_error` fields (`sunrise_error`, `sunset_error`, `moonrise_error`, `moonset_error`, `abhijit_error`, `kaala_windows_error`, `durmuhurtam_error`, `shubha_hora_error`, `vedic_time_error`, `karana_error`, `lunar_month_error`) instead of fake `00:00:00` |
+| POST | `/api/v1/chart/panchanga` | place, optional `rise_set_mode` | tithi (full 30-tithi names, ending Amavasya), yoga, karana + `karana_raw: [index, start_local_hours, end_local_hours]`, nakshatra, rise/set times (`sunrise`/`sunset`/`moonrise`/`moonset` strings carry PyJHora `drik`'s ` (+N)` day-offset suffix when an event occurs N local days after the queried date), Vedic clock, Gauri and North Choghadiya, Durmuhurtam, Shubha Hora, Abhijit, samvatsara, lunar month. At polar dates absent events are `null` with explicit `*_error` fields (`sunrise_error`, `sunset_error`, `moonrise_error`, `moonset_error`, `abhijit_error`, `kaala_windows_error`, `durmuhurtam_error`, `shubha_hora_error`, `vedic_time_error`, `karana_error`, `lunar_month_error`) instead of fake `00:00:00` |
 | POST | `/api/v1/chart/calendar`, `/calculate_calendar` | `year`, `month`, place, optional `tradition` (gujarat/amanta default, purnimanta/north), `view_mode` (lunar default/gregorian), `lunar_masa`, `masa_type`/`is_adhik`, `rise_set_mode` | monthly lunar/solar calendar with per-day panchanga/festivals, samvatsara, `available_masas`, consistent `primary_masa_index`/`masa_id`; web route may resolve timezone from coordinates for the date |
 | POST | `/api/v1/chart/muhurta` | place, optional `rise_set_mode` | panchanga payload + `amrit_kaalam` windows |
 | POST | `/api/v1/chart/muhurtha/evaluate`, `/api/v1/muhurtha/evaluate`, `/calculate_muhurtha` | place, optional `activity`, `direction`, `birth_moon_nakshatra`, `birth_moon_sign`, `rise_set_mode` | electional verdict: score/quality, Tarabala, Chandrabala, Disha Shoola, factors and recommendation |
@@ -384,13 +384,16 @@ These differences are intentional and verified:
 13. **Polar panchanga** - absent rise/set/kaala/abhijit/karana/lunar-month
     limbs are `null` with explicit `*_error` keys, not sentinel clock strings
     such as `"00:00:00"` or the hosted `"(-2440739)"` garbage.
-14. **Stronger-planet Rule 2** - Mercury, Jupiter and the dispositor are each
-    counted once for conjunction and rasi aspect (classical rule), avoiding
-    Python's duplicate-list multiplicity.
+14. **Stronger-planet/rasi Rule 2 and Rule 3** - Mercury, Jupiter and the
+    dispositor are counted once for conjunction and rasi aspect using the
+    dispositor's actual occupied sign (classical rule), avoiding Python's
+    duplicate-list multiplicity and planet-id-as-sign comparison; Rule 3
+    exaltation is symmetric (PyJHora's second branch is a dead self-comparison).
 15. **Calendar/Pradosham conventions (extension)** - Purnimanta labelling
-    keeps the amanta label during an adhika month; Pradosham uses the instant
-    vaara in the engine catalogue. Hosted `lunar_month_date` increments leap
-    months and Python's `pradosham_dates` weekday is shifted at local midnight.
+    keeps the amanta label during an adhika month; both instant and day-mode
+    Pradosham use the classical post-sunrise weekday. Hosted
+    `lunar_month_date` increments leap months and Python's `pradosham_dates`
+    weekday is shifted at local midnight.
 16. **Lunar eclipse contacts** - the engine reports true local contacts
     (`start_local`/`maximum_local`); the hosted wrapper sorts an unshifted
     maximum tuple and can mislabel contacts.
@@ -408,6 +411,40 @@ These differences are intentional and verified:
     starts. Default `dasha_year` is `Sidereal365.256363004` in both.
 21. **Dasha depth** - pivoted API responses are capped at depth 3 (`depth>3`
     is a 422); deeper rows are available via the library crates.
+
+22. **Matchmaking classical corrections** - South `varna`/`nadi` use the
+    actual VarnaArray/NadiArray tests (not the always-true tuple-truthiness
+    wrapper), South neck-aaroga includes nakshatras 4 and 13, Pushya is Deva
+    only, Vedha uses the 13 classical nakshatra pairs, and North Bhakoot
+    fixes the girl-Aquarius/boy-Cancer 6/8 case to 0. `classical_south` is
+    accepted as a backward-compatible selector; classical South semantics are
+    now the default.
+23. **Planet `combust` flag** - uses classical Surya Siddhanta combustion orbs
+    (Moon 12, Mars 17, Mercury 14/12 deg, Jupiter 11, Venus 10/8, Saturn
+    15/16 deg) with retrograde handling, rather than Tajaka Deeptamsa orbs.
+24. **Gaja Kesari / Neecha-Bhanga** - Gaja Kesari requires Jupiter in kendra
+    from Lagna or Moon with another benefic support and strength checks;
+    Neecha-Bhanga Rule 1 evaluates the dispositor's actual occupied sign and
+    Rule 2 requires actual exaltation (not merely own sign).
+25. **Panchanga/calendar/Muhurta corrections** - API `vara` is the
+    sunrise-based Vedic weekday; Gauri/North Choghadiya use the standard
+    day/night tables (including pre-sunrise current-segment lookup); calendar
+    `ritu` starts at Aries, samvatsara recomputes at the Mesha crossing and
+    Vikram/Shaka boundaries follow Kartika/Chaitra; Chandrabala favours the
+    11th house; Brahma Muhurta uses the actual preceding night; Pradosham and
+    Mahalaya use the classical weekday/tithi rules.
+26. **Vimshottari `depth`** - `/api/v1/chart/dasha` honours the documented
+    `depth` override (1-3) in generation, pivot and response echo, matching
+    the other dasha families.
+27. **Tajaka Muntha** - exposed `muntha` uses classical `natal_lagna +
+    completed_years`; the internal lord-of-year candidate list retains
+    PyJHora's call-site behaviour for parity.
+28. **Aayu tie-break** - when Mercury has equal benefic/malefic company, the
+    closest actual graha decides; PyJHora includes the `'L'` Lagna pseudo-entry
+    and can make Mercury malefic when Lagna is closest.
+29. **Rise/set day-offset suffix** - `sunrise`/`sunset`/`moonrise`/`moonset`
+    carry PyJHora's ` (+N)` suffix when the event falls N local days after the
+    queried date (e.g. a moonrise after the next local midnight).
 
 Additional truth-side choices: samvatsara runs the intended algorithm where
 the hosted service raises, and pravesh uses the exact solar crossing where the

@@ -74,7 +74,7 @@ WEEKDAY_NAMES = [
 PLANET_NAMES = [
     "Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu",
 ]
-HMS_RE = re.compile(r"^\d{2}:\d{2}:\d{2}$")
+HMS_RE = re.compile(r"^(\d{2}):(\d{2}):(\d{2})(?: \(\+\d+\))?$")
 
 
 # ---------------------------------------------------------------------------
@@ -728,9 +728,12 @@ def parse_t(line: str) -> tuple[str, object]:
 
 
 def is_hms(value: object) -> bool:
-    if not isinstance(value, str) or not HMS_RE.match(value):
+    if not isinstance(value, str):
         return False
-    h, m, s = (int(x) for x in value.split(":"))
+    match = HMS_RE.match(value)
+    if not match:
+        return False
+    h, m, s = (int(match.group(i)) for i in (1, 2, 3))
     return 0 <= h <= 23 and 0 <= m <= 59 and 0 <= s <= 59
 
 

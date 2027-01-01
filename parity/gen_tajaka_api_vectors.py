@@ -12,9 +12,8 @@ For each of the 6 samples in parity/tajaka_vectors.json records:
     solcross-truth instant, not the service tuple's whole-second
     rounding.
   - truth pravesh: swe.solcross_ut TRUEPOS crossing JD (UT);
-  - expected muntha sign from the service lagna sign:
-    (sign_idx + years) % 12 with service-inclusive years
-    (tajaka.muntha_house as called in _get_lord_candidates).
+  - expected classical Muntha sign: natal lagna sign + completed years
+    (target_year - birth_year), modulo 12.
 
 Output: parity/tajaka_api_vectors.json
 Run with: py -3.11 parity/gen_tajaka_api_vectors.py
@@ -91,8 +90,9 @@ def main():
             except Exception as e:
                 direct[name] = {"error": f"{type(e).__name__}: {e}"}
 
-        lagna_sign_idx = SIGN_CODES.index(block["annual_lagna"]["sign"])
-        expected_muntha = (lagna_sign_idx + years) % 12
+        # Classical Muntha: natal lagna sign + completed years.
+        natal_lagna_sign = int(drik.ascendant(jd_birth_local, place)[0])
+        expected_muntha = (natal_lagna_sign + (years - 1)) % 12
 
         out_samples.append({
             "label": s["label"],

@@ -115,12 +115,12 @@
 //!
 //! # Muntha
 //!
-//! [`muntha_sign`] mirrors `tajaka.muntha_house(annual_asc_sign,
-//! years_from_dob) = (asc + years) % 12` as used in
-//! `_get_lord_candidates`, with the service's inclusive
-//! `years_from_dob`. (The brief's shorthand "advanced
-//! (target_year - birth_year) signs" is off by one against that call
-//! site; the oracle call site wins.)
+//! The exposed [`TajakaChart::muntha_sign`] is the classical Varshaphala
+//! Muntha: `(natal_lagna_sign + completed_years) % 12`, where
+//! `completed_years = target_year - birth_year`. PyJHora's
+//! `_get_lord_candidates` instead calls `muntha_house(annual_asc_sign,
+//! inclusive_years)`; that call-site quirk is retained internally only
+//! for `lord_of_the_year` parity ([`lord_from_chart`]).
 
 pub mod saham;
 pub mod yoga;
@@ -200,10 +200,11 @@ pub(crate) const DEEPTAAMSA: [f64; 7] = [15.0, 12.0, 8.0, 7.0, 9.0, 7.0, 9.0];
 pub(crate) const TRI_RASI_DAYTIME_LORDS: [u8; 12] = [0, 5, 6, 5, 4, 1, 3, 2, 6, 2, 4, 1];
 pub(crate) const TRI_RASI_NIGHTTIME_LORDS: [u8; 12] = [4, 1, 3, 2, 0, 5, 6, 5, 6, 2, 4, 1];
 
-/// `const.combustion_range_of_planets_from_sun` for
+/// Classical Surya Siddhanta combustion orbs (degrees) for
 /// Moon, Mars, Mercury, Jupiter, Venus, Saturn (indexed by
-/// `planet - 1`, i.e. engine planet IDs 1..=6).
-pub(crate) const COMBUSTION_RANGE: [f64; 6] = [12.0, 17.0, 14.0, 10.0, 11.0, 15.0];
+/// `planet - 1`, i.e. engine planet IDs 1..=6). Jupiter is 11° and
+/// Venus 10° (PyJHora's constants had these two swapped).
+pub(crate) const COMBUSTION_RANGE: [f64; 6] = [12.0, 17.0, 14.0, 11.0, 10.0, 15.0];
 /// `const.combustion_range_of_planets_from_sun_while_in_retrogade`
 /// for Moon, Mars, Mercury, Jupiter, Venus, Saturn. The Moon entry is
 /// unused: the Moon is never retrograde and always uses 12°.
@@ -225,8 +226,8 @@ pub(crate) fn retrograde_limits_from_sun(planet: u8) -> (f64, f64) {
 pub(crate) const DEEP_EXALTATION_LONS: [f64; 7] = [10.0, 33.0, 298.0, 165.0, 95.0, 357.0, 200.0];
 
 /// `const.hadda_lords[sign]`: (hadda lord planet, max degree-in-sign)
-/// segments in order. The Aquarius last segment max is 50.0 in the
-/// oracle table (presumably a typo for 30); preserved literally —
+/// segments in order. The Aquarius last segment max is corrected from
+/// the oracle typo 50.0 to 30.0 (degrees in sign never exceed 30);
 /// it only matters for degrees >50 in-sign, which cannot occur, so
 /// behaviour is identical either way.
 pub(crate) const HADDA_LORDS: [[(u8, f64); 5]; 12] = [
@@ -240,7 +241,7 @@ pub(crate) const HADDA_LORDS: [[(u8, f64); 5]; 12] = [
     [(2, 7.0), (5, 11.0), (3, 19.0), (4, 24.0), (6, 30.0)],
     [(4, 12.0), (5, 17.0), (3, 21.0), (2, 26.0), (6, 30.0)],
     [(3, 7.0), (4, 14.0), (5, 22.0), (6, 26.0), (2, 30.0)],
-    [(3, 7.0), (5, 13.0), (4, 20.0), (2, 25.0), (6, 50.0)],
+    [(3, 7.0), (5, 13.0), (4, 20.0), (2, 25.0), (6, 30.0)],
     [(5, 12.0), (4, 16.0), (3, 19.0), (2, 28.0), (6, 30.0)],
 ];
 
@@ -354,8 +355,8 @@ pub struct TajakaChart {
     pub natal_lagna_longitude_deg: f64,
     /// The nine planets in engine order.
     pub planets: Vec<TajakaPlanet>,
-    /// Muntha sign: `(annual_lagna_sign + years_from_birth) % 12`
-    /// (`tajaka.muntha_house` as called in `_get_lord_candidates`).
+    /// Classical Muntha sign: `(natal_lagna_sign + completed_years) % 12`
+    /// where `completed_years = target_year - birth_year = years_from_birth - 1`.
     pub muntha_sign: usize,
     /// Night at the pravesh instant (geometric Sun altitude <= 0 at
     /// the birthplace; feeds the saham day/night variants).
@@ -705,11 +706,13 @@ pub fn is_night_at<E: Ephemeris>(
     is_night_at_place(eph, jd_ut, 0.0, lat_deg, lon_deg)
 }
 
-/// Muntha sign: `tajaka.muntha_house(asc_sign, years) = (asc + years)
-/// % 12`, called in `_get_lord_candidates` with the *annual* lagna
-/// sign and the service-inclusive `years_from_dob`.
-pub fn muntha_sign(annual_lagna_sign: usize, years_from_dob: i64) -> usize {
-    (annual_lagna_sign as i64 + years_from_dob).rem_euclid(12) as usize
+/// Advance a zodiac sign by `years` signs modulo 12 (the generic
+/// `tajaka.muntha_house` arithmetic). For the exposed annual-chart
+/// Muntha pass the **natal** lagna sign and **completed** years
+/// (`target_year - birth_year`); PyJHora's `_get_lord_candidates` call
+/// site separately passes the annual lagna and inclusive year ordinal.
+pub fn muntha_sign(start_lagna_sign: usize, years: i64) -> usize {
+    (start_lagna_sign as i64 + years).rem_euclid(12) as usize
 }
 
 /// Normalise an ephemeris longitude, rejecting non-finite values.
@@ -1016,11 +1019,9 @@ fn raasi_aspects(from_sign: usize, to_sign: usize) -> bool {
 /// `stronger_planet_from_planet_positions` (check_during_dhasa is
 /// False on the lord-candidate path). Rule-2 is the executable
 /// aspect-counting form (house.py:502-523: conjoin counts of
-/// Mercury/Jupiter/dispositor-id-number in the planet's house plus
-/// raasi-drishti aspect counts; the simultaneous-equality variant
-/// at 525-531 sits inside a docstring spanning 524-532 and never
-/// runs). Rule-3's second clause compares a planet's strength to
-/// itself in the oracle and can never fire; preserved.
+/// Mercury/Jupiter/dispositor conjunction + raasi-drishti aspect counts,
+/// classically corrected to count each unique witness once with the
+/// dispositor's actual sign, and symmetric Rule-3 exaltation.
 /// Forced-owner configuration is `None` in `const.py` defaults, so
 /// no override is applied.
 pub(crate) fn stronger_planet(pos: &ChartPositions, planet1: u8, planet2: u8) -> u8 {
@@ -1060,44 +1061,43 @@ pub(crate) fn stronger_planet(pos: &ChartPositions, planet1: u8, planet2: u8) ->
     if c2 > c1 {
         return planet2;
     }
-    // Rule-2 (executable form, house.py:502-523): conjoin count of
-    // Mercury/Jupiter/dispositor sitting in the planet's house, plus
-    // how many of those three aspect the house by raasi drishti
-    // (`aspected_planets_of_the_raasi`). Conjoin count literally:
-    // [Mercury's sign, Jupiter's sign, dispositor ID] entries equal
-    // to the planet's house number (the dispositor enters as a
-    // planet-id number, not as the sign it owns).
-    let disp1 = HOUSE_OWNERS[h1] as usize;
-    let disp2 = HOUSE_OWNERS[h2] as usize;
-    let aspects_house = |q: usize, house: usize| raasi_aspects(signs[q], house);
-    let mut r1 = [signs[3], signs[4], disp1]
-        .iter()
-        .filter(|&&v| v == h1)
-        .count() as i64;
-    r1 += [3usize, 4, disp1]
-        .iter()
-        .filter(|&&q| aspects_house(q, h1))
-        .count() as i64;
-    let mut r2 = [signs[3], signs[4], disp2]
-        .iter()
-        .filter(|&&v| v == h2)
-        .count() as i64;
-    r2 += [3usize, 4, disp2]
-        .iter()
-        .filter(|&&q| aspects_house(q, h2))
-        .count() as i64;
+    // Rule-2 (classical): unique witnesses Mercury, Jupiter and the
+    // sign dispositor; conjunction in the occupied sign plus raasi
+    // aspect on the target sign, each witness counted once.
+    let rule2 = |house: usize, disp: usize| -> i64 {
+        let aspects_house = |q: usize, h: usize| raasi_aspects(signs[q], h);
+        let witnesses = [3usize, 4usize, disp];
+        let mut n = 0i64;
+        for (i, &q) in witnesses.iter().enumerate() {
+            if witnesses[..i].contains(&q) {
+                continue;
+            }
+            if signs[q] == house {
+                n += 1;
+            }
+            if aspects_house(q, house) {
+                n += 1;
+            }
+        }
+        n
+    };
+    let r1 = rule2(h1, HOUSE_OWNERS[h1] as usize);
+    let r2 = rule2(h2, HOUSE_OWNERS[h2] as usize);
     if r1 > r2 {
         return planet1;
     }
     if r2 > r1 {
         return planet2;
     }
-    // Rule-3: exalted planet wins (second clause is a
-    // self-comparison in the oracle and never fires).
+    // Rule-3: exalted planet wins symmetrically (classical correction
+    // of the PyJHora self-comparison typo on planet2).
     let s1 = HOUSE_STRENGTHS[planet1 as usize][h1];
     let s2 = HOUSE_STRENGTHS[planet2 as usize][h2];
     if s1 == STRENGTH_EXALTED && s1 > s2 {
         return planet1;
+    }
+    if s2 == STRENGTH_EXALTED && s2 > s1 {
+        return planet2;
     }
     // Rule-4: modality dual > fixed > movable.
     let rank = |sign: usize| -> i32 {
@@ -1298,7 +1298,10 @@ fn build_chart<E: Ephemeris, F: Fn(&E, f64) -> Result<(f64, bool), String>>(
         lagna_longitude_deg: lagna_lon,
         natal_lagna_longitude_deg: natal_lagna_lon,
         planets,
-        muntha_sign: muntha_sign(lagna_sign, years_from_dob),
+        muntha_sign: muntha_sign(
+            sign_of_longitude(natal_lagna_lon).0,
+            years_from_dob - 1,
+        ),
         night_time_at_pravesh: night_at_pravesh,
         lord_chart_jd_ut: lord_jd,
         lord_of_year_raw: lord_raw,
@@ -1684,16 +1687,16 @@ mod tests {
     }
 
     #[test]
-    fn muntha_sign_advances_from_annual_lagna() {
+    fn muntha_sign_advances_from_natal_lagna_by_completed_years() {
         let eph = StubEphemeris;
         let c1990 = annual_chart_at_place(&eph, JD, 5.5, 1990, LAT, LON).unwrap();
-        // (Pi=11 + 1) % 12 = 0 (Aries)
-        assert_eq!(c1990.muntha_sign, 0);
+        // Natal lagna Pisces (11), completed years 0 at birth year -> 11.
+        assert_eq!(c1990.muntha_sign, 11);
         let c2026 = annual_chart_at_place(&eph, JD, 5.5, 2026, LAT, LON).unwrap();
-        assert_eq!(
-            c2026.muntha_sign,
-            (c2026.lagna_sign as i64 + 37).rem_euclid(12) as usize
-        );
+        // 11 + 36 completed years = 47 mod 12 = 11 (returns to natal).
+        assert_eq!(c2026.muntha_sign, 11);
+        assert_eq!(muntha_sign(11, 0), 11);
+        assert_eq!(muntha_sign(11, 36), 11);
         assert_eq!(muntha_sign(11, 1), 0);
         assert_eq!(muntha_sign(11, 50), 1); // (11+50)%12 = 1
     }
@@ -1942,14 +1945,14 @@ mod tests {
     #[test]
     fn combustion_uses_per_planet_table_orbs() {
         // COMBUSTION_RANGE indexed by planet - 1: Moon..Saturn =
-        // 12, 17, 14, 10, 11, 15 degrees. Sun at 100°, each planet
+        // 12, 17, 14, 11, 10, 15 degrees. Sun at 100°, each planet
         // placed exactly on the inside/outside boundary of its orb.
         let cases: [(u8, f64, f64); 6] = [
             (1, 12.0, 12.5), // Moon 12°
             (2, 17.0, 17.5), // Mars 17°
             (3, 14.0, 14.5), // Mercury 14°
-            (4, 10.0, 10.5), // Jupiter 10°
-            (5, 11.0, 11.5), // Venus 11°
+            (4, 11.0, 11.5), // Jupiter 11°
+            (5, 10.0, 10.5), // Venus 10°
             (6, 15.0, 15.5), // Saturn 15°
         ];
         for (p, inside, outside) in cases {

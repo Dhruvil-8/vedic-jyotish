@@ -11,3 +11,11 @@ lean_lib LeanSpec where
 @[default_target]
 lean_exe leanSpecCli where
   root := `LeanSpec
+
+@[default_target]
+lean_lib LeanSpecFull where
+  globs := #[.andSubmodules `LeanSpecFull]
+
+@[default_target]
+lean_exe leanSpecFullCli where
+  root := `LeanSpecFull

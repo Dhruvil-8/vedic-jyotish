@@ -13,7 +13,7 @@ samples from parity/tajaka_api_vectors.json):
   lagna     |Rust - service annual_lagna.longitude_deg| <= 0.002 deg
   lord      exact: Rust token == service lord_of_the_year_raw, or
             both are the KeyError class (Mumbai-2026)
-  muntha    exact vs (service lagna sign + years) % 12
+  muntha    exact vs classical (natal lagna sign + completed years) % 12
   sahams    Rust roga spot vs DIRECT saham.py oracle <= 0.002 deg.
             The hosted service block reports sahams == {} (known
             wrapper arity bug: service.py:883 passes positions to

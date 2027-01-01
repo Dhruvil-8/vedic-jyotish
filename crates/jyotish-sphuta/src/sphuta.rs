@@ -53,21 +53,18 @@
 //!    `const.day_rulers[vaara]`, gulika instant = sunrise + part *
 //!    (sunset - sunrise)/8.
 //!
-//!    Night births follow Python's night branches
-//!    (`drik.py:1998-2003`) translated to absolute instants: the
-//!    part index comes from `const.night_rulers[vedic vaara]`, the
-//!    duration is the absolute difference of the adjacent-day
-//!    reference float hours (previous sunset hour for pre-dawn
-//!    births, next sunrise hour for post-sunset births), and the
-//!    evaluated instant is that float hour on the birth calendar
-//!    date. This is deliberately *not* the clean sunset-to-next-
-//!    sunrise interval: Python's hour-float arithmetic reuses the
-//!    birth date and adjacent-day hours (see the internal resolver
-//!    docs), and the port mirrors it so night values match the
-//!    oracle. Night-internal values carry the same `Approx` tier
-//!    as daytime-internal values. `Missing` now means only that
-//!    the internal route failed (polar/no-crossing, non-finite
-//!    context, or ephemeris failure).
+//!    Night births use the classical true night interval: pre-dawn
+//!    queries run from the previous evening's sunset to today's
+//!    sunrise (with the previous day's vedic vaara), and post-sunset
+//!    queries run from today's sunset to the next morning's sunrise.
+//!    The part index comes from `const.night_rulers[vaara]` and the
+//!    evaluated instant is `start + part * night_length / 8`. This is
+//!    an intentional truth-side divergence from PyJHora's sunrise-
+//!    anchored hour-float night branches (see docs/ACCURACY.md).
+//!    Night-internal values carry the same `Approx` tier as daytime-
+//!    internal values. `Missing` means only that the internal route
+//!    failed (polar/no-crossing, non-finite context, or ephemeris
+//!    failure).
 //!
 //!    The internal route also assumes the trait's sidereal frame is the
 //!    service-default Lahiri (the only frame `BirthCtx` can convert with

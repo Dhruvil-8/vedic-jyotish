@@ -19,11 +19,13 @@ strings ("North" / "South") the service passes:
   ``dina_porutham_south``, ``yoni_porutham_south``,
   ``raasi_adhipathi_porutham_south``, ``raasi_porutham_south``,
   ``naadi_porutham``, plus the four ``*_south`` flags and
-  ``matched_count``. This preserves the service quirks: with
-  ``method="South"`` (a str) ``varna_porutham()``
-  (compatibility.py:198-209) and ``naadi_porutham()``
-  (compatibility.py:430-439) return 2-tuples, so ``bool(tuple)`` makes
-  South varna/nadi always ``matched == true``.
+  ``matched_count``. The script then applies the documented classical
+  corrections (docs/ACCURACY.md item 38) to the oracle output: South
+  varna/nadi use the actual VarnaArray/NadiArray tests instead of the
+  service's always-true tuple-truthiness wrapper; South neck-aaroga
+  includes nakshatras 4 and 13; Pushya is Deva only; Vedha uses the 13
+  classical pairs instead of the over-broad sum shortcut; North Bhakoot
+  sets girl-Aquarius/boy-Cancer to 0.
 
 Writes ``match_golden_vectors.json`` next to this script with keys:
 ``generated_by``, ``source_module``, ``source_refs``, ``pairs`` where
@@ -128,11 +130,27 @@ SOURCE_REFS = [
 ]
 
 
+VEDHA_PAIRS = {(1, 18), (2, 17), (3, 16), (4, 15), (5, 23), (6, 22), (7, 21),
+               (8, 20), (9, 19), (10, 27), (11, 26), (12, 25), (13, 24)}
+GANA_DEVA = {1, 5, 7, 8, 13, 15, 17, 22, 27}
+GANA_MANUSHYA = {2, 4, 6, 11, 12, 20, 21, 25, 26}
+GANA_RAKSHASA = {3, 9, 10, 14, 16, 18, 19, 23, 24}
+NADI_IDX = [0, 1, 2, 2, 1, 0, 0, 1, 2, 2, 1, 0, 0, 1, 2, 2, 1, 0, 0, 1, 2, 2, 1, 0, 0, 1, 2]
+AAROGA_SOUTH = {4, 13, 22, 1, 10, 19, 2, 11, 20, 3, 12, 21}
+RAJJU_GROUPS = [{5, 14, 23}, {4, 6, 13, 15, 22, 24}, {3, 7, 12, 16, 21, 25},
+                {2, 8, 11, 17, 20, 26}, {1, 9, 10, 18, 19, 27}]
+
+
 def north(boy_nak, boy_pada, girl_nak, girl_pada):
-    """Service-shaped North report (app/service.py:1101-1107) via direct module."""
+    """Service-shaped North report with classical corrections applied."""
     with contextlib.redirect_stdout(io.StringIO()):
         obj = compat_mod.Ashtakoota(boy_nak, boy_pada, girl_nak, girl_pada, method="North")
-        scores = obj.compatibility_score()
+        scores = list(obj.compatibility_score())
+        # Classical Bhakoot: girl Aquarius (11) / boy Cancer (4) is 6/8 -> 0.
+        if obj.girl_raasi_number == 11 and obj.boy_raasi_number == 4 and scores[6] == 7.0:
+            scores[6] = 0.0
+            scores[8] -= 7.0
+        vedha_good = not ((boy_nak, girl_nak) in VEDHA_PAIRS or (girl_nak, boy_nak) in VEDHA_PAIRS)
     kootas = {k: {"score": float(scores[i]), "max": float(MAXS[i])}
               for i, k in enumerate(KOOTAS)}
     return {
@@ -141,19 +159,39 @@ def north(boy_nak, boy_pada, girl_nak, girl_pada):
         "total_score": float(scores[8]),
         "max_score": 36.0,
         "flags": {
-            "mahendra": bool(scores[9]), "vedha": bool(scores[10]),
+            "mahendra": bool(scores[9]), "vedha": bool(vedha_good),
             "rajju": bool(scores[11]), "sthree_dheerga": bool(scores[12]),
         },
     }
 
 
 def south(boy_nak, boy_pada, girl_nak, girl_pada):
-    """Service-shaped South report (app/service.py:1086-1100) via direct module."""
+    """Service-shaped South report with classical corrections applied."""
     with contextlib.redirect_stdout(io.StringIO()):
         obj = compat_mod.Ashtakoota(boy_nak, boy_pada, girl_nak, girl_pada, method="South")
         poruthams = {nm: {"matched": bool(getattr(obj, mn)())}
                      for nm, mn in zip(KOOTAS, SOUTH_METHODS)}
         flags = {nm: bool(getattr(obj, mn)()) for nm, mn in SOUTH_FLAG_METHODS}
+    girl_raasi = obj.girl_raasi_number
+    boy_raasi = obj.boy_raasi_number
+    girl_varna = compat_mod.vasiya_raasi_list[girl_raasi - 1]
+    boy_varna = compat_mod.vasiya_raasi_list[boy_raasi - 1]
+    poruthams["varna"]["matched"] = compat_mod.VarnaArray[girl_varna][boy_varna] == 1
+    poruthams["nadi"]["matched"] = (
+        compat_mod.NadiArray[NADI_IDX[boy_nak - 1]][NADI_IDX[girl_nak - 1]] == 8)
+    poruthams["gana"]["matched"] = (
+        (boy_nak in GANA_DEVA and girl_nak in GANA_DEVA)
+        or (boy_nak in GANA_MANUSHYA and girl_nak in GANA_MANUSHYA)
+        or (boy_nak in GANA_DEVA and girl_nak in GANA_MANUSHYA)
+        or (boy_nak in GANA_MANUSHYA and girl_nak in GANA_DEVA)
+        or (boy_nak in GANA_RAKSHASA and girl_nak in GANA_RAKSHASA and girl_nak > 14))
+    flags["vedha"] = not ((boy_nak, girl_nak) in VEDHA_PAIRS or (girl_nak, boy_nak) in VEDHA_PAIRS)
+    boy_aar = boy_nak in AAROGA_SOUTH
+    girl_aar = girl_nak in AAROGA_SOUTH
+    if (boy_aar and not girl_aar) or (girl_aar and not boy_aar):
+        flags["rajju"] = True
+    else:
+        flags["rajju"] = not any(boy_nak in g and girl_nak in g for g in RAJJU_GROUPS)
     return {
         "method": "South",
         "poruthams": poruthams,

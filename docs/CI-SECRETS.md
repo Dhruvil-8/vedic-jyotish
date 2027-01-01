@@ -131,7 +131,7 @@ environment variables):
 - `python3 parity/check_tajaka.py` - Tajaka annual chart + sahams
 - `python3 parity/check_yogas.py` - Ava-Saha + classical yogas
 - `python3 parity/check_match.py` - exhaustive compatibility oracle dump
-- `python3 parity/check_all_endpoints.py` with `HOSTED_BASE=http://127.0.0.1:17869` against a locally started `uvicorn app.main:app` from the configured PyJHora checkout — full 43-row REST + MCP endpoint matrix (25 pass, 9 documented divergences, 9 extension rows, 0 failures against the local PyJHora FastAPI layout)
+- `python3 parity/check_all_endpoints.py` with `HOSTED_BASE=http://127.0.0.1:17869` against a locally started `uvicorn app.main:app` from the configured PyJHora checkout — full 43-row REST + MCP endpoint matrix (24 pass, 10 documented divergences, 9 extension rows, 0 failures against the local PyJHora FastAPI layout)
 
 Harnesses whose Rust example hard-codes a Windows-only ephemeris path
 (`check_panchanga_ext.py`, `check_varnada_chakra.py`, `check_strengths.py`)

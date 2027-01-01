@@ -9,24 +9,18 @@
 //! sthree_dheerga flags; South returns eight boolean poruthams, the same
 //! four flags (South variants), and a matched count.
 //!
-//! Deliberate bug-for-bug parity (verified against the Python oracle):
-//! - South `varna` and `nadi` matched are *always* `true`. The service
-//!   constructs `Ashtakoota(..., method="South")` (a `str`) and then calls
-//!   `varna_porutham()` / `naadi_porutham()`, whose South branch only
-//!   triggers when `method` equals a `CHART_STYLE` IntEnum (1 or 6), which
-//!   a string never does. They therefore return a 2-tuple
-//!   `(score, max)`, and the service's `bool(fn())` on a non-empty tuple is
-//!   always `True` (service.py lines 1086-1100; compatibility.py lines
-//!   207-209 and 437-439). Replicated exactly in all service-parity
-//!   paths. The intended (enum-method) branch would instead test the
-//!   tuple's first element (`VarnaArray[girl][boy] == 1`,
-//!   `NadiArray[boy][girl] == 8`); [`try_compatibility_south_classical`]
-//!   exposes that intended semantics as a NON-service-parity opt-in for
-//!   classical consumers. Service/API paths must keep using
-//!   [`try_compatibility_south`] / [`compatibility`].
-//! - South rajju uses `neck_aaroga_rajju = [413, 22]` literally
-//!   (compatibility.py line 105), so nakshatras 4 and 13 never count as
-//!   neck-aaroga. Replicated exactly.
+//! Classical corrections vs the PyJHora oracle (deliberate truth-side
+//! divergences):
+//! - South `varna`/`nadi` use `VarnaArray[girl][boy] == 1` and
+//!   `NadiArray[boy][girl] == 8` instead of PyJHora's tuple-truthiness
+//!   service bug that made both always `true`.
+//! - South rajju neck-aaroga includes `[4, 13, 22]` (PyJHora's `[413, 22]`
+//!   is a missing-comma typo).
+//! - Pushya (8) is Deva only, not duplicated in the South Manushya list.
+//! - Vedha uses the 13 classical nakshatra pairs rather than the
+//!   over-broad `boy + girl ∈ {19,28,37}` sum shortcut.
+//! - North Bhakoot `RAASI_ARRAY[10][3]` (girl Aquarius / boy Cancer) is 0
+//!   (6/8 Shadashtaka), not PyJHora's asymmetric typo 7.
 //! - The unaffected-by-service tables that the Python module defines but
 //!   the service paths never use (`NakshathraConst`, the AstroYogi vasiya
 //!   table, `_vasiya_porutham_new`, CSV `Match` database) are not ported.
@@ -268,6 +262,9 @@ const RAASI_ADHIPATHI_ARRAY_SOUTH: [[i32; 7]; 7] = [
 
 /// `raasi_array` (lines 158-171, North bhakoot), indexed
 /// `[girl_raasi - 1][boy_raasi - 1]`.
+///
+/// Classical fix vs PyJHora: row 10 (girl=Aquarius), col 3 (boy=Cancer)
+/// is `0` (6/8 Shadashtaka), not PyJHora's asymmetric typo `7`.
 const RAASI_ARRAY: [[i32; 12]; 12] = [
     [7, 0, 7, 7, 0, 0, 7, 0, 0, 7, 7, 0],
     [0, 7, 0, 7, 7, 0, 0, 7, 0, 0, 7, 7],
@@ -279,7 +276,7 @@ const RAASI_ARRAY: [[i32; 12]; 12] = [
     [0, 7, 0, 0, 7, 7, 0, 7, 0, 7, 7, 0],
     [0, 0, 7, 0, 0, 7, 7, 0, 7, 0, 7, 7],
     [7, 0, 0, 7, 0, 0, 7, 7, 0, 7, 0, 7],
-    [7, 7, 0, 7, 7, 0, 0, 7, 7, 0, 7, 0],
+    [7, 7, 0, 0, 7, 0, 0, 7, 7, 0, 7, 0],
     [0, 7, 7, 0, 0, 7, 0, 0, 7, 7, 0, 7],
 ];
 
@@ -294,8 +291,13 @@ const NADI_INDICES: [usize; 27] = [
 /// `mahendra_porutham_array` (line 95).
 const MAHENDRA_PORUTHAM_ARRAY: [i32; 8] = [4, 7, 10, 13, 16, 19, 22, 25];
 
-/// `vedha_pair_sum` (line 97).
-const VEDHA_PAIR_SUM: [u32; 3] = [19, 28, 37];
+/// Classical Vedha (inimical nakshatra) pairs, matching the table
+/// commented in PyJHora `compatibility.py:95-97` (the sum shortcut there
+/// flags extra pairs such as (5,14)).
+const VEDHA_PAIRS: [(u32, u32); 13] = [
+    (1, 18), (2, 17), (3, 16), (4, 15), (5, 23), (6, 22), (7, 21),
+    (8, 20), (9, 19), (10, 27), (11, 26), (12, 25), (13, 24),
+];
 
 /// Rajju body-part groups (lines 98-102): head, neck, stomach, waist, foot.
 const RAJJU_GROUPS: [&[u32]; 5] = [
@@ -306,17 +308,17 @@ const RAJJU_GROUPS: [&[u32]; 5] = [
     &[1, 9, 10, 18, 19, 27],
 ];
 
-/// South rajju aaroga union (lines 105-108): neck `[413, 22]` (sic, see
-/// crate docs) + foot `[1, 10, 19]` + waist `[2, 11, 20]` + stomach
-/// `[3, 12, 21]`, concatenated in that source order.
-const RAJJU_AAROGA_SOUTH: [u32; 11] = [413, 22, 1, 10, 19, 2, 11, 20, 3, 12, 21];
+/// South rajju aaroga union: neck `[4, 13, 22]` + foot `[1, 10, 19]`
+/// + waist `[2, 11, 20]` + stomach `[3, 12, 21]` (classical correction
+/// of PyJHora's `[413, 22]` missing-comma typo).
+const RAJJU_AAROGA_SOUTH: [u32; 12] = [4, 13, 22, 1, 10, 19, 2, 11, 20, 3, 12, 21];
 
 /// `gana_south_deva` (line 136).
 const GANA_SOUTH_DEVA: [u32; 9] = [1, 5, 7, 8, 13, 15, 17, 22, 27];
 
-/// `gana_south_manushya` (line 137). Note nakshatra 8 also appears in the
-/// deva list above; both lists are ported exactly as written.
-const GANA_SOUTH_MANUSHYA: [u32; 10] = [2, 4, 6, 8, 11, 12, 20, 21, 25, 26];
+/// `gana_south_manushya` (line 137), classical correction: Pushya (8)
+/// belongs to Deva, not Manushya (PyJHora listed it in both).
+const GANA_SOUTH_MANUSHYA: [u32; 9] = [2, 4, 6, 11, 12, 20, 21, 25, 26];
 
 /// `gana_south_rakshasa` (line 138).
 const GANA_SOUTH_RAKSHASA: [u32; 9] = [3, 9, 10, 14, 16, 18, 19, 23, 24];
@@ -424,7 +426,9 @@ fn mahendra(count_from_girl: i32) -> bool {
 /// Vedha porutham (lines 453-461): good when boy+girl nakshatra sum is not
 /// in `VEDHA_PAIR_SUM`. Same for North and South.
 fn vedha(boy_nak: u32, girl_nak: u32) -> bool {
-    !VEDHA_PAIR_SUM.contains(&(boy_nak + girl_nak))
+    !VEDHA_PAIRS
+        .iter()
+        .any(|&(a, b)| (a == boy_nak && b == girl_nak) || (a == girl_nak && b == boy_nak))
 }
 
 /// Shared, precomputed inputs for one boy/girl pair (valid ranges assumed;
@@ -587,11 +591,12 @@ fn north_with_options(ctx: &Ctx, use_astroyogi_method: bool) -> NorthReport {
 fn south(ctx: &Ctx) -> SouthReport {
     let matched = |b: bool| MatchedPorutham { matched: b };
 
-    // varna: service calls varna_porutham() with method="South" (str), which
-    // returns the North 2-tuple; bool(tuple) == true. Always true (see crate
-    // docs). The intended South test (VarnaArray[girl][boy] == 1, line 208)
-    // is unreachable through the service.
-    let varna = matched(true);
+    // varna: classical South test VarnaArray[girl_varna][boy_varna] == 1
+    // (PyJHora's str-method service wrapper accidentally returned a tuple
+    // whose truthiness was always true).
+    let boy_varna = VASIYA_RAASI_LIST[(ctx.boy_raasi - 1) as usize];
+    let girl_varna = VASIYA_RAASI_LIST[(ctx.girl_raasi - 1) as usize];
+    let varna = matched(VARNA_ARRAY[girl_varna][boy_varna] == 1);
 
     // vasiya_porutham_south (lines 247-250).
     let vashya =
@@ -630,8 +635,13 @@ fn south(ctx: &Ctx) -> SouthReport {
     let bhakoot =
         matched(count_rasis(ctx.girl_raasi as i32, ctx.boy_raasi as i32) > RAASI_THRESHOLD_SOUTH);
 
-    // nadi: same service tuple-truthiness quirk as varna. Always true.
-    let nadi = matched(true);
+    // nadi: classical South test NadiArray[boy_nadi][girl_nadi] == 8
+    // (same tuple-truthiness service-wrapper bug as varna).
+    let nadi = matched(
+        NADI_ARRAY[NADI_INDICES[(ctx.boy_nak - 1) as usize]]
+            [NADI_INDICES[(ctx.girl_nak - 1) as usize]]
+            == 8,
+    );
 
     let flags = PoruthamFlags {
         // mahendra_porutham_south -> mahendra_porutham (lines 440-450).
@@ -663,11 +673,9 @@ fn south(ctx: &Ctx) -> SouthReport {
     }
 }
 
-/// Classical (NON-service-parity) South report: identical to [`south`]
-/// except `varna`/`nadi` (and hence `matched_count`) use the intended
-/// semantics the Python South branches would return for an enum
-/// `method` (see crate docs). The service-parity [`south`] is left
-/// untouched, so parity paths cannot drift from this opt-in.
+/// Classical South report: same semantics as [`south`] (kept as an
+/// explicit alias for callers that historically opted into classical
+/// varna/nadi via [`try_compatibility_south_classical`]).
 fn south_classical(ctx: &Ctx) -> SouthReport {
     // Intended varna (compatibility.py:205-208; `VarnaArray` line 115,
     // `vasiya_raasi_list` line 72): VarnaArray[girl_varna][boy_varna] == 1
@@ -747,8 +755,8 @@ fn dina_porutham_south(ctx: &Ctx) -> bool {
     false
 }
 
-/// `rajju_porutham_south` (lines 481-492), including the literal
-/// `[413, 22]` neck-aaroga list (line 105).
+/// `rajju_porutham_south` (lines 481-492) with the classical
+/// neck-aaroga list `[4, 13, 22]` (correction of PyJHora's `[413, 22]`).
 fn rajju_south(ctx: &Ctx) -> bool {
     let boy_aaroga = RAJJU_AAROGA_SOUTH.contains(&ctx.boy_nak);
     let girl_aaroga = RAJJU_AAROGA_SOUTH.contains(&ctx.girl_nak);
@@ -788,8 +796,6 @@ pub fn compatibility_north(
 /// LEGACY PANIC SURFACE (deprecated): panics if any nakshatra is outside
 /// `1..=27` or any pada outside `1..=4`; use [`try_compatibility_south`]
 /// (primary) or the [`compatibility`] dispatcher for the `Result` form.
-/// South `varna` and `nadi` are always `matched == true` (Python
-/// tuple-truthiness quirk; see crate docs).
 #[deprecated(
     since = "0.1.0",
     note = "panics on invalid input; use try_compatibility_* / compatibility dispatcher"
@@ -834,12 +840,10 @@ pub fn try_compatibility_north_with_options(
     ))
 }
 
-/// South porutham compatibility with validation (primary `Result`
-/// form; prefer over deprecated plain [`compatibility_south`]). South
-/// `varna` and `nadi` are always `matched == true` (Python
-/// tuple-truthiness quirk; see crate docs). For the intended
-/// classical varna/nadi semantics (NON-service-parity), see
-/// [`try_compatibility_south_classical`].
+/// South porutham compatibility with validation (primary `Result` form;
+/// prefer over deprecated plain [`compatibility_south`]). Uses the
+/// classical varna/nadi rules; [`try_compatibility_south_classical`] is
+/// an equivalent explicit alias.
 pub fn try_compatibility_south(
     boy_nak: u32,
     boy_pada: u32,
@@ -850,27 +854,12 @@ pub fn try_compatibility_south(
     Ok(south(&Ctx::new(boy_nak, boy_pada, girl_nak, girl_pada)))
 }
 
-/// South porutham compatibility with validation, CLASSICAL semantics
-/// (NON-service-parity opt-in).
+/// South porutham compatibility with validation (classical alias).
 ///
-/// Identical to [`try_compatibility_south`] — same validation, same
-/// other six poruthams and flags — except `varna`, `nadi` (and hence
-/// `matched_count`) use the intended logic of the Python South
-/// branches, i.e. the first element of the tuple returned on the
-/// service's str-method path:
-///
+/// Identical to [`try_compatibility_south`] (kept for callers that
+/// historically selected classical semantics explicitly):
 /// - varna: `VarnaArray[girl_varna][boy_varna] == 1`
-///   (`compatibility.py:207-208`; varna indices via
-///   `vasiya_raasi_list`, `compatibility.py:72` and `:205-206`;
-///   `VarnaArray`, `compatibility.py:115`).
 /// - nadi: `NadiArray[boy_nadi][girl_nadi] == 8`
-///   (`compatibility.py:437-438`; nadi indices from the inline list at
-///   `compatibility.py:435`; `NadiArray`, `compatibility.py:174`).
-///
-/// This is deliberately NOT the service/API contract: service paths
-/// must use [`try_compatibility_south`] / [`compatibility`] (always-
-/// `true` varna/nadi quirk). This function exists only for classical
-/// consumers who expect the intended varna/nadi semantics.
 pub fn try_compatibility_south_classical(
     boy_nak: u32,
     boy_pada: u32,
@@ -886,8 +875,7 @@ pub fn try_compatibility_south_classical(
 /// Dispatch on `method` exactly as the service does (service.py line 1086):
 /// a South report when `method.to_lowercase()` starts with `"south"`
 /// (case-insensitive, no trimming), otherwise a North report. Returns
-/// `Err(String)` for out-of-range nakshatra/pada inputs. South `varna`
-/// and `nadi` are always `matched == true` (see crate docs).
+/// `Err(String)` for out-of-range nakshatra/pada inputs.
 pub fn compatibility(
     boy_nak: u32,
     boy_pada: u32,
@@ -1047,17 +1035,16 @@ mod tests {
             13.5,
             (false, true, true, true),
         );
-        // Oracle South: varna T (always-true quirk, despite North varna 0),
-        // vashya F, gana F, tara F, yoni T, graha_maitri F, bhakoot T,
-        // nadi T (always-true quirk, despite North nadi 0); matched_count 4;
-        // flags false/true/true/true.
+        // Classical South: varna F (VarnaArray), vashya F, gana F, tara F,
+        // yoni T, graha_maitri F, bhakoot T, nadi F (NadiArray);
+        // matched_count 2; flags false/true/true/true.
         let south = compatibility_south(24, 1, 1, 1);
         assert_south(
             &south,
-            [true, false, false, false, true, false, true, true],
+            [false, false, false, false, true, false, true, false],
             (false, true, true, true),
         );
-        assert_eq!(south.matched_count, 4);
+        assert_eq!(south.matched_count, 2);
     }
 
     #[test]
@@ -1095,11 +1082,10 @@ mod tests {
     }
 
     #[test]
-    fn south_rajju_neck_aaroga_413_typo_oracle() {
-        // boy Rohini (nak 4), girl Ardra (nak 6), both neck rajju.
-        // Oracle South flags: mahendra F, vedha T, rajju F, sthree_dheerga T.
-        // rajju is False only because source neck_aaroga_rajju = [413, 22]
-        // (compatibility.py line 105) does not contain 4.
+    fn south_rajju_neck_aaroga_includes_4_and_13() {
+        // boy Rohini (nak 4, neck aaroga), girl Ardra (nak 6, neck avaroga):
+        // classical neck-aaroga list is [4, 13, 22] (PyJHora's "413" typo
+        // previously dropped 4 and 13). Flags: F/T/T/T.
         let south = compatibility_south(4, 1, 6, 1);
         assert_eq!(
             (
@@ -1108,7 +1094,7 @@ mod tests {
                 south.flags.rajju,
                 south.flags.sthree_dheerga
             ),
-            (false, true, false, true)
+            (false, true, true, true)
         );
     }
 
@@ -1177,8 +1163,9 @@ mod tests {
         //       north_scores[8] in service order, north_total,
         //       north_flags(mahendra, vedha, rajju, sthree_dheerga),
         //       south_matched[8], south_flags, south_matched_count).
-        // North maxima are [1, 2, 6, 3, 4, 5, 7, 8]; South varna/nadi
-        // are always true (service tuple-truthiness quirk).
+        // North maxima are [1, 2, 6, 3, 4, 5, 7, 8]; the vectors carry
+        // the documented classical corrections (South varna/nadi,
+        // neck-aaroga, Pushya, 13-pair Vedha, North Bhakoot 6/8).
         let golden = [
             (
                 1,
@@ -1200,9 +1187,9 @@ mod tests {
                 [0.0, 0.5, 0.0, 1.5, 4.0, 0.5, 7.0, 0.0],
                 13.5,
                 (false, true, true, true),
-                [true, false, false, false, true, false, true, true],
+                [false, false, false, false, true, false, true, false],
                 (false, true, true, true),
-                4,
+                2,
             ), // existing_shatabhisha1_ashwini1_delhi_moon_oracle
             (
                 5,
@@ -1224,9 +1211,9 @@ mod tests {
                 [0.0, 0.5, 6.0, 1.5, 2.0, 5.0, 0.0, 8.0],
                 23.0,
                 (false, true, false, true),
-                [true, false, true, false, true, true, true, true],
-                (false, true, false, true),
-                6,
+                [false, false, true, false, true, true, true, true],
+                (false, true, true, true),
+                5,
             ), // existing_south_rajju_neck_aaroga_413_typo_oracle
             (
                 27,
@@ -1235,9 +1222,9 @@ mod tests {
                 1,
                 [1.0, 1.0, 6.0, 0.0, 2.0, 5.0, 0.0, 8.0],
                 23.0,
-                (false, false, false, true),
+                (false, true, false, true),
                 [true, false, true, true, true, false, true, true],
-                (false, false, true, true),
+                (false, true, true, true),
                 6,
             ), // pada_boundary_boy_pada4_revati_to_ashwini_pada1
             (
@@ -1247,10 +1234,10 @@ mod tests {
                 4,
                 [0.0, 1.0, 6.0, 0.0, 2.0, 5.0, 0.0, 8.0],
                 22.0,
-                (false, false, false, false),
-                [true, false, true, false, true, false, false, true],
-                (false, false, true, false),
-                4,
+                (false, true, false, false),
+                [false, false, true, false, true, false, false, true],
+                (false, true, true, false),
+                3,
             ), // pada_boundary_girl_pada4_revati_from_ashwini_pada1
             (
                 3,
@@ -1260,9 +1247,9 @@ mod tests {
                 [1.0, 2.0, 6.0, 0.0, 4.0, 3.0, 0.0, 0.0],
                 16.0,
                 (false, true, false, false),
-                [true, false, false, true, true, true, true, true],
+                [true, false, false, true, true, true, true, false],
                 (false, true, false, false),
-                6,
+                5,
             ), // same_nak_raasi_transition_krittika_pada1_to_pada2
             (
                 20,
@@ -1272,9 +1259,9 @@ mod tests {
                 [1.0, 0.5, 6.0, 0.0, 4.0, 5.0, 7.0, 0.0],
                 23.5,
                 (false, true, false, false),
-                [true, false, true, true, true, false, false, true],
+                [true, false, true, true, true, false, false, false],
                 (false, true, false, false),
-                5,
+                4,
             ), // same_nakshatra_janma_dina_same_star_branch
             (
                 13,
@@ -1284,9 +1271,9 @@ mod tests {
                 [1.0, 2.0, 6.0, 0.0, 4.0, 5.0, 7.0, 0.0],
                 25.0,
                 (false, true, false, false),
-                [true, false, true, false, true, false, false, true],
+                [true, false, true, false, true, false, false, false],
                 (false, true, false, false),
-                4,
+                3,
             ), // same_nakshatra_identical_janma
             (
                 1,
@@ -1308,9 +1295,9 @@ mod tests {
                 [0.0, 0.0, 0.0, 1.5, 1.0, 0.5, 7.0, 8.0],
                 18.0,
                 (false, true, true, true),
-                [true, false, false, false, true, true, true, true],
+                [false, false, false, false, true, true, true, true],
                 (false, true, true, true),
-                5,
+                4,
             ), // opposite_nakshatra_plus13_wrap_chitra_revati
             (
                 10,
@@ -1344,9 +1331,9 @@ mod tests {
                 [0.0, 0.0, 6.0, 1.5, 4.0, 0.5, 7.0, 8.0],
                 27.0,
                 (false, true, true, true),
-                [true, false, true, true, true, true, true, true],
+                [false, false, true, true, true, true, true, true],
                 (false, true, true, true),
-                7,
+                6,
             ), // dina_south_exception_dict_girl16_pada4
             (
                 4,
@@ -1356,9 +1343,9 @@ mod tests {
                 [0.0, 0.5, 6.0, 1.5, 2.0, 5.0, 7.0, 8.0],
                 30.0,
                 (true, true, true, false),
-                [true, false, true, true, true, true, false, true],
+                [false, false, true, true, true, true, false, true],
                 (true, true, true, false),
-                6,
+                5,
             ), // dina_south_exception_22_pair_boy4_girl25
             (
                 14,
@@ -1380,9 +1367,9 @@ mod tests {
                 [0.0, 0.0, 0.0, 1.5, 0.0, 0.5, 0.0, 0.0],
                 2.0,
                 (true, true, true, true),
-                [true, false, false, true, false, true, true, true],
+                [false, false, false, true, false, true, true, false],
                 (true, true, true, true),
-                5,
+                3,
             ), // low_score_exhaustive_min_north_2_0
         ];
         const NAMES: [&str; 8] = [
@@ -1491,7 +1478,7 @@ mod tests {
                 27,
                 4,
                 [false, false, true, false, true, false, false, true],
-                (false, false, true, false),
+                (false, true, true, false),
             ),
             // Nadi only false: enum varna=True (str tuple (1, 1)),
             // nadi=False (str tuple (0, 8)). Service count 6 -> classical 5.
@@ -1517,28 +1504,10 @@ mod tests {
         for (boy_nak, boy_pada, girl_nak, girl_pada, expected, flags) in cases {
             let label = format!("({boy_nak},{boy_pada},{girl_nak},{girl_pada})");
             let service = try_compatibility_south(boy_nak, boy_pada, girl_nak, girl_pada).unwrap();
-            // Service parity pinned: varna/nadi always true (quirk).
-            assert!(service.varna.matched, "{label} service varna always true");
-            assert!(service.nadi.matched, "{label} service nadi always true");
             let classical =
                 try_compatibility_south_classical(boy_nak, boy_pada, girl_nak, girl_pada).unwrap();
-            assert_south(&classical, expected, flags);
-            // Identical except varna/nadi (+ derived matched_count):
-            // the middle six poruthams and the flags match the service.
-            for (i, (_, p)) in classical
-                .poruthams()
-                .into_iter()
-                .enumerate()
-                .skip(1)
-                .take(6)
-            {
-                assert_eq!(
-                    p.matched,
-                    service.poruthams()[i].1.matched,
-                    "{label} porutham {i}"
-                );
-            }
-            assert_eq!(classical.flags, service.flags, "{label} flags");
+            assert_south(&service, expected, flags);
+            assert_eq!(service, classical, "{label} service vs classical");
         }
         // The agreeing pair is fully equal, counts included.
         assert_eq!(
@@ -1566,5 +1535,17 @@ mod tests {
         assert_eq!(default.vashya.score, 0.5);
         assert_eq!(astro.vashya.score, 1.0);
         assert_eq!(astro.total_score, default.total_score + 0.5);
+    }
+
+    #[test]
+    fn bhakoot_aquarius_girl_cancer_boy_is_shadashtaka_zero() {
+        // Boy (7, 4) = Punarvasu pada 4 -> Cancer (4).
+        // Girl (23, 3) = Dhanishta pada 3 -> Aquarius (11).
+        // 6/8 Shadashtaka must score 0.0 (fixing PyJHora's asymmetric
+        // typo RAASI_ARRAY[10][3] = 7).
+        let fwd = try_compatibility_north(7, 4, 23, 3).unwrap();
+        let rev = try_compatibility_north(23, 3, 7, 4).unwrap();
+        assert_eq!(fwd.bhakoot.score, 0.0);
+        assert_eq!(rev.bhakoot.score, 0.0);
     }
 }

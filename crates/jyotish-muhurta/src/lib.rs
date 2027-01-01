@@ -164,6 +164,9 @@ fn parse_hhmm(value: &str) -> Option<i64> {
     let mut parts = value.split(':');
     let h: i64 = parts.next()?.trim().parse().ok()?;
     let m: i64 = parts.next()?.trim().parse().ok()?;
+    if parts.next().is_some() {
+        return None;
+    }
     if !(0..=23).contains(&h) || !(0..=59).contains(&m) {
         return None;
     }
@@ -177,10 +180,13 @@ fn is_time_in_range(target_min: i64, slot: &str) -> bool {
     let (Some(start), Some(end)) = (parse_hhmm(start), parse_hhmm(end)) else {
         return false;
     };
-    if start <= end {
-        target_min >= start && target_min <= end
+    // Muhurta windows are half-open [start, end).
+    if start < end {
+        target_min >= start && target_min < end
+    } else if start > end {
+        target_min >= start || target_min < end
     } else {
-        target_min >= start || target_min <= end
+        false
     }
 }
 
@@ -323,7 +329,7 @@ pub fn evaluate_muhurtha(
                 classical_rules_applied.push("Muhurtha Chintamani: ShubhaTithiYatra".to_string());
             } else if matches!(paksha_tithi, 1 | 14 | 15) {
                 score -= 20;
-                negative_factors.push("Inauspicious Lunar Day for Travel: Amavasya, Purnima, or 14th tithi lead to travel friction or delays.".to_string());
+                negative_factors.push("Inauspicious Lunar Day for Travel: Pratipada, 14th tithi, Amavasya, or Purnima lead to travel friction or delays.".to_string());
                 classical_rules_applied.push("Muhurtha Chintamani: VarjyaTithiYatra".to_string());
             }
 
@@ -488,8 +494,8 @@ pub fn evaluate_muhurtha(
     if let Some(ref b_sign) = req.birth_moon_sign {
         if let (Some(b_idx), Some(t_idx)) = (sign_index(b_sign), sign_index(actual_moon_sign)) {
             let house_from_moon = (((t_idx as i16 - b_idx as i16).rem_euclid(12)) + 1) as u8;
-            // PyJHora `drik.chandrabalam` good-house set is [1, 3, 6, 7, 10];
-            // 4/8/12 are the classical afflictions; other houses are neutral.
+            // Classical Chandrabala favorable houses: 1, 3, 6, 7, 10, 11
+            // (11th/Labha is favorable; PyJHora's `[1,3,6,7,10]` omits it).
             let (is_fav, desc, score_delta) = match house_from_moon {
                 1 => (true, "Janma Chandra (1st house): Mind focused on self; favorable/acceptable.", 10),
                 2 => (false, "2nd house from natal Moon: Neutral in classical Chandrabala.", 0),
@@ -501,7 +507,7 @@ pub fn evaluate_muhurtha(
                 8 => (false, "Ashtama Chandra (8th house): Severely Inauspicious! Classical mandate strictly prohibits initiating auspicious work under 8th Moon transit.", -30),
                 9 => (false, "9th house from natal Moon: Neutral in classical Chandrabala.", 0),
                 10 => (true, "10th house from natal Moon: Highly Auspicious! Professional prestige, honor, and public success.", 20),
-                11 => (false, "11th house from natal Moon: Neutral in classical Chandrabala.", 0),
+                11 => (true, "Labha Chandra (11th house): Favorable! Gains, income, and fulfillment of desires.", 15),
                 12 => (false, "12th house from natal Moon: Inauspicious. Energy dissipation, unexpected expenses, or fatigue.", -15),
                 _ => (false, "Unknown lunar transit position.", 0),
             };
@@ -658,7 +664,9 @@ mod tests {
         let out = evaluate_muhurtha(&req, &p, Some("Aq")).unwrap();
         assert!(out.tarabala.is_some());
         assert!(out.chandrabala.is_some());
-        assert_eq!(out.chandrabala.as_ref().unwrap().house_from_moon, 11);
+        let cb = out.chandrabala.as_ref().unwrap();
+        assert_eq!(cb.house_from_moon, 11);
+        assert!(cb.is_favorable);
         assert_eq!(
             out.disha_shoola.as_ref().unwrap().forbidden_direction,
             "East"
