@@ -21,8 +21,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(os.environ.get("PYJHORA_RUST_DIR", r"D:\Astrology\pyjhora-rust"))
-ORACLE_DIR = os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space")
+ROOT = Path(os.environ.get("PYJHORA_RUST_DIR", os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+ORACLE_DIR = os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space"))
 KOOTAS = ["varna", "vashya", "gana", "tara", "yoni", "graha_maitri", "bhakoot", "nadi"]
 FLAGS = ["mahendra", "vedha", "rajju", "sthree_dheerga"]
 
@@ -60,7 +60,7 @@ def oracle_lines():
         import app.service as service
         from jhora.horoscope.match import compatibility as compat_mod
     except ImportError as _e:
-        sys.exit(f"oracle import failed (import app.service as service): {_e} — run with py 3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default D:\\Astrology\\PyJHora-HF-Space)")
+        sys.exit(f"oracle import failed (import app.service as service): {_e} — run with py 3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default PyJHora-HF-Space)")
 
     # Explicit truth-side corrections applied to the raw PyJHora output
     # (see docs/ACCURACY.md items 38): Bhakoot Aquarius-girl/Cancer-boy,

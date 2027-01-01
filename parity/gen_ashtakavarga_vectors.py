@@ -1,6 +1,6 @@
 """Generate Ashtakavarga parity vectors from the PyJHora Python oracle.
 
-Oracle (read-only): D:\\Astrology\\PyJHora-HF-Space\\app\\service.py
+Oracle (read-only): PyJHora-HF-Space/app/service.py
   - setup_profile({"ayanamsa": "Lahiri", "node_type": "Mean"})
     under service.COMPUTE_LOCK.
   - chart_core(birth, profile) -> (result, ctx, longs, by_name);
@@ -29,12 +29,12 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space"))
+sys.path.insert(0, os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space")))
 
 try:
     import app.service as service
 except ImportError as _e:
-    sys.exit(f"oracle import failed (import app.service as service): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default D:\\Astrology\\PyJHora-HF-Space)")
+    sys.exit(f"oracle import failed (import app.service as service): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default PyJHora-HF-Space)")
 
 PROFILE = {"ayanamsa": "Lahiri", "node_type": "Mean"}
 
@@ -94,7 +94,7 @@ def main():
 
     payload = {
         "generated_by": "gen_ashtakavarga_vectors.py",
-        "oracle": (os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space") + r"\app\service.py "
+        "oracle": (os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space")) + "/app/service.py "
                   "(_ashtakavarga_block via chart_core/_positions_list, Lahiri/Mean)"),
         "profile": dict(PROFILE),
         "samples": samples,

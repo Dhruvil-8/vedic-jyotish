@@ -26,7 +26,7 @@ Env overrides:
   EPHE_PATH         .se1 directory for the Rust server
   PARITY_TARGET_DIR isolated cargo target dir (default <repo>/target/parity-api)
   PYJHORA_RUST_DIR  repo root (default: parent of this file's dir)
-  PYJHORA_DIR       PyJHora checkout (default D:\\Astrology\\PyJHora-HF-Space)
+  PYJHORA_DIR       PyJHora checkout (default PyJHora-HF-Space)
 
 Modes:
   (default)   online: drive both servers, compare pairwise.
@@ -124,7 +124,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("PYJHORA_RUST_DIR", str(HERE.parent)))
-PYJHORA_DIR = os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space")
+PYJHORA_DIR = os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space"))
 EPHE_PATH = os.environ.get("EPHE_PATH", str(Path(PYJHORA_DIR) / "jhora" / "data" / "ephe"))
 HOSTED = os.environ.get("HOSTED_BASE", "https://dhruvil8-pyjhora.hf.space").rstrip("/")
 MATRIX_PATH = HERE / "endpoint_matrix.json"

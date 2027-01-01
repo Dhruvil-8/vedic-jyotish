@@ -2482,7 +2482,7 @@ mod tests {
     /// and the CSV `get_festivals_of_the_day` path error in the oracle
     /// environment (`seplm48.se1` not found).
     /// Requires the PyJHora .se1 directory via env var, e.g.
-    /// `JHORA_EPHE_DIR=D:\Astrology\PyJHora-HF-Space\jhora\data\ephe`.
+    /// `JHORA_EPHE_DIR=ephe/`.
     /// Run with: `cargo test --manifest-path crates/jyotish-vratha/Cargo.toml -- --ignored --nocapture`
     #[test]
     #[ignore = "requires JHORA_EPHE_DIR pointing at PyJHora .se1 files"]

@@ -976,7 +976,7 @@ mod tests {
     }
 
     // Oracle values below were recorded read-only from the Python service:
-    //   sys.path = D:\Astrology\PyJHora-HF-Space
+    //   sys.path = PyJHora-HF-Space
     //   app.service.compatibility(boy_nak, boy_pada, girl_nak, girl_pada, "North"/"South")
 
     #[test]

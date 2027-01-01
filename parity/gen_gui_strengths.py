@@ -1,6 +1,6 @@
 """Generate GUI-oracle strength vectors from the Jagannatha Hora desktop app.
 
-Oracle (read-only): D:\\Astrology\\jhora-mcp-rust\\target\\release\\jhora-mcp.exe,
+Oracle (read-only): `JHORA_MCP_EXE` (default `jhora-mcp` on PATH),
 a stdio MCP server (newline-delimited JSON-RPC) whose
 ``jhora_copy_complete_calculations`` tool drives the running Jagannatha Hora
 window (Enter Birthdata dialog + Copy-complete-calculations) and returns the
@@ -30,7 +30,7 @@ import threading
 import time
 from pathlib import Path
 
-EXE = os.environ.get("JHORA_MCP_EXE", r"D:\Astrology\jhora-mcp-rust\target\release\jhora-mcp.exe")
+EXE = os.environ.get("JHORA_MCP_EXE", "jhora-mcp")
 OUT_DIR = Path(__file__).resolve().parent
 INIT_TIMEOUT_S = 30
 HEALTH_TIMEOUT_S = 30

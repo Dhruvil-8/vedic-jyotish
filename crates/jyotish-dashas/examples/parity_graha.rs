@@ -49,7 +49,7 @@ fn end_str(end: &Option<(i64, i64, i64, f64)>) -> String {
 
 fn main() {
     let ephe_dir = std::env::var("EPHE_DIR")
-        .unwrap_or_else(|_| r"D:\Astrology\PyJHora-HF-Space\jhora\data\ephe".to_string());
+        .unwrap_or_else(|_| "ephe".to_string());
     let eph = SwissEphemeris::with_ephe_path(AyanamsaMode::Lahiri, &ephe_dir);
 
     let stdin = io::stdin();

@@ -1,6 +1,6 @@
 """Generate parity test vectors from the PyJHora Python oracle.
 
-Oracle (read-only): D:\\Astrology\\PyJHora-HF-Space\\app\\serializers.py
+Oracle (read-only): PyJHora-HF-Space/app/serializers.py
   - SIGN_CODES: list of 12 two-letter sign codes, index 0="Ar" .. 11="Pi"
   - NAKSHATRAS: list of 27 nakshatra names
   - nakshatra_pada(longitude: float) -> (nakshatra_name: str, pada: int)
@@ -16,17 +16,17 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space"))
+sys.path.insert(0, os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space")))
 
 try:
     from app.serializers import NAKSHATRAS, SIGN_CODES, nakshatra_pada, varga_sign
 except ImportError as _e:
-    sys.exit(f"oracle import failed (from app.serializers import NAKSHATRAS, SIGN_CODES, nakshatra_pada, varga_sign): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default D:\\Astrology\\PyJHora-HF-Space)")
+    sys.exit(f"oracle import failed (from app.serializers import NAKSHATRAS, SIGN_CODES, nakshatra_pada, varga_sign): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default PyJHora-HF-Space)")
 
 LONGITUDES = [0.0, 0.001, 13.3333, 29.9999, 30.0, 59.9999, 90.0, 180.0, 256.889783, 306.782481, 355.888558, 359.9999]
 FACTORS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16, 20, 24, 27, 30, 40, 45, 60]
 
-ORACLE_PATH = os.path.join(os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space"), "app", "serializers.py")
+ORACLE_PATH = os.path.join(os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space")), "app", "serializers.py")
 
 
 def r6(x):

@@ -5,7 +5,7 @@ Rust side: spawns crates/jyotish-panchanga/examples/parity_panchanga_ext.rs
 stdin: `X <jd_ut> <tz> <lat> <lon>`; stdout block ending in END.
 
 Oracle side (live, read-only): app.service.panchanga_at / muhurta_at from
-D:\\Astrology\\PyJHora-HF-Space for the Delhi/Mumbai/Sydney samples of
+PyJHora-HF-Space for the Delhi/Mumbai/Sydney samples of
 parity/panchanga_vectors.json at their birth datetimes (jd_ut from vectors).
 
 Gated tolerances:
@@ -23,7 +23,7 @@ Gated tolerances:
 Exit 0 iff no gated exceedance / parse / comm error.
 Run with the Python 3.11 interpreter on this machine (has pyswisseph;
 the default Python 3.13 here does not):
-  C:\\Users\\admin\\AppData\\Local\\Programs\\Python\\Python311\\python.exe parity/check_panchanga_ext.py
+  python3 parity/check_panchanga_ext.py
 """
 import os
 import contextlib
@@ -33,8 +33,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(os.environ.get("PYJHORA_RUST_DIR", r"D:\Astrology\pyjhora-rust"))
-ORACLE_ROOT = os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space")
+ROOT = Path(os.environ.get("PYJHORA_RUST_DIR", os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+ORACLE_ROOT = os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space"))
 VECTORS = ROOT / "parity" / "panchanga_vectors.json"
 LABELS = ["Delhi-1990", "Mumbai-2000", "Sydney-2025"]
 
@@ -84,7 +84,7 @@ def main():
     try:
         import app.service as service  # noqa: E402  (live oracle, read-only)
     except ImportError as _e:
-        sys.exit(f"oracle import failed (import app.service as service): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default D:\\Astrology\\PyJHora-HF-Space)")
+        sys.exit(f"oracle import failed (import app.service as service): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default PyJHora-HF-Space)")
 
     proc = subprocess.Popen(
         ["cargo", "run", "-q", "-p", "jyotish-panchanga",

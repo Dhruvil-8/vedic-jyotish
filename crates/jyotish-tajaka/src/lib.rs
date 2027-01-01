@@ -1552,7 +1552,7 @@ mod tests {
     /// oracle lagna and the vector Moon longitude; tolerance
     /// 0.004° = 2× the lagna goal, planet longitudes themselves
     /// being parity-exact). Requires the PyJHora .se1 files:
-    /// `JHORA_EPHE_DIR=D:\Astrology\PyJHora-HF-Space\jhora\data\ephe`.
+    /// `JHORA_EPHE_DIR=ephe/`.
     #[test]
     #[ignore = "requires JHORA_EPHE_DIR pointing at PyJHora .se1 files"]
     fn lagna_and_roga_saham_match_oracle_real_ephemeris() {

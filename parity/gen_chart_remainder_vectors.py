@@ -17,7 +17,7 @@ all data below comes from jhora.* calls, no app.service blocks):
 
 Births (label, date/time/lat/lon/tz) are taken from
 parity/panchanga_vectors.json. PYJHORA_DIR env overrides the oracle
-checkout (default D:\\Astrology\\PyJHora-HF-Space).
+checkout (default PyJHora-HF-Space).
 
 Writes chart_remainder_vectors.json next to this script:
 {generated_by, oracle, samples:[{label, birth, ascendant_deg,
@@ -36,7 +36,7 @@ import os
 import sys
 from pathlib import Path
 
-ORACLE_DIR = os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space")
+ORACLE_DIR = os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space"))
 sys.path.insert(0, ORACLE_DIR)
 
 LABELS = ["Delhi-1990", "Mumbai-2000", "Sydney-2025"]

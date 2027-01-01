@@ -1,6 +1,6 @@
 {
   "generated_by": "gen_longevity_vectors.py",
-  "oracle": "D:\\Astrology\\PyJHora-HF-Space\\jhora\\horoscope\\prediction\\longevity.py (life_span_range/_baladrishta_checks/_alpayu_checks/_madhyayu_checks) + app.service (setup_profile/_birth_context/chart_core, Lahiri/Mean) + jhora.panchanga.drik.hora_lagna",
+  "oracle": "PyJHora-HF-Space/jhora/horoscope/prediction/longevity.py (life_span_range/_baladrishta_checks/_alpayu_checks/_madhyayu_checks) + app.service (setup_profile/_birth_context/chart_core, Lahiri/Mean) + jhora.panchanga.drik.hora_lagna",
   "profile": {
     "ayanamsa": "Lahiri",
     "node_type": "Mean"

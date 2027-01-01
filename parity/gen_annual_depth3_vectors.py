@@ -56,7 +56,7 @@ import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space"))
+sys.path.insert(0, os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space")))
 
 try:
     import app.service as service
@@ -71,7 +71,7 @@ try:
 except ImportError as e:
     sys.exit(f"oracle import failed: {e} -- run with py -3.11 (pyswisseph installed) "
              f"and set PYJHORA_DIR to the PyJHora checkout "
-             f"(default D:\\Astrology\\PyJHora-HF-Space)")
+             f"(default PyJHora-HF-Space)")
 
 PROFILE = {"ayanamsa": "Lahiri", "node_type": "Mean",
            "house_system": "WholeSign",

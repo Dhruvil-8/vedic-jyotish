@@ -1,6 +1,6 @@
 """Generate Longevity parity vectors from the PyJHora Python oracle.
 
-Oracle (read-only): D:\\Astrology\\PyJHora-HF-Space
+Oracle (read-only): PyJHora-HF-Space
   - app.service: setup_profile({"ayanamsa": "Lahiri", "node_type": "Mean"})
     under service.COMPUTE_LOCK; service._birth_context(birth) ->
     (dob, tob, place, jd_local, jd_ut, tz); service.chart_core(
@@ -34,20 +34,20 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space"))
+sys.path.insert(0, os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space")))
 
 try:
     import app.service as service
 except ImportError as _e:
-    sys.exit(f"oracle import failed (import app.service as service): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default D:\\Astrology\\PyJHora-HF-Space)")
+    sys.exit(f"oracle import failed (import app.service as service): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default PyJHora-HF-Space)")
 try:
     from jhora.horoscope.prediction import longevity as lg
 except ImportError as _e:
-    sys.exit(f"oracle import failed (from jhora.horoscope.prediction import longevity as lg): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default D:\\Astrology\\PyJHora-HF-Space)")
+    sys.exit(f"oracle import failed (from jhora.horoscope.prediction import longevity as lg): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default PyJHora-HF-Space)")
 try:
     from jhora.panchanga import drik
 except ImportError as _e:
-    sys.exit(f"oracle import failed (from jhora.panchanga import drik): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default D:\\Astrology\\PyJHora-HF-Space)")
+    sys.exit(f"oracle import failed (from jhora.panchanga import drik): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default PyJHora-HF-Space)")
 
 PROFILE = {"ayanamsa": "Lahiri", "node_type": "Mean"}
 
@@ -176,7 +176,7 @@ def main():
 
     payload = {
         "generated_by": "gen_longevity_vectors.py",
-        "oracle": (os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space") + r"\jhora\horoscope\prediction\longevity.py "
+        "oracle": (os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space")) + "/jhora/horoscope/prediction/longevity.py "
                   r"(life_span_range/_baladrishta_checks/_alpayu_checks/"
                   r"_madhyayu_checks) + app.service (setup_profile/"
                   r"_birth_context/chart_core, Lahiri/Mean) + "

@@ -21,8 +21,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(os.environ.get("PYJHORA_RUST_DIR", r"D:\Astrology\pyjhora-rust"))
-EPHE_DIR = os.environ.get("EPHE_DIR", os.path.join(os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space"), "jhora", "data", "ephe"))
+ROOT = Path(os.environ.get("PYJHORA_RUST_DIR", os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+EPHE_DIR = os.environ.get("EPHE_DIR", os.path.join(os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space")), "jhora", "data", "ephe"))
 VECTORS = ROOT / "parity" / "longevity_vectors.json"
 NAMES = {0: "Alpayu", 1: "Madhyayu", 2: "Poornayu"}
 HORA_TOL = 0.05

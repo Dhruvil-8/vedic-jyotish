@@ -1,7 +1,7 @@
 """Generate durable golden vectors for the jyotish-yogas crate.
 
 Oracle (read-only): the PyJHora engine under PYJHORA_DIR (env var,
-default D:\\Astrology\\PyJHora-HF-Space), profile Lahiri/Mean/
+default PyJHora-HF-Space), profile Lahiri/Mean/
 WholeSign (via app.service.setup_profile / _birth_context under
 COMPUTE_LOCK, exactly as parity/gen_yoga_vectors.py), then direct
 jhora calls:
@@ -59,7 +59,7 @@ import random
 import sys
 from pathlib import Path
 
-PYJHORA_DIR = os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space")
+PYJHORA_DIR = os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space"))
 sys.path.insert(0, PYJHORA_DIR)
 
 import app.service as service  # noqa: E402

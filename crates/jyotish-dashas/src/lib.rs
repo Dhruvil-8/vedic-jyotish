@@ -2202,7 +2202,7 @@ mod tests {
     /// first MD start 1989-11-06T23:42 (NOT the linear-stub/mean-branch
     /// 1989-11-05), balance triple (17,10,5). Requires the PyJHora .se1
     /// directory via env var, e.g.
-    /// `JHORA_EPHE_DIR=D:\Astrology\PyJHora-HF-Space\jhora\data\ephe`.
+    /// `JHORA_EPHE_DIR=ephe/`.
     /// Run with: `cargo test -p jyotish-core -- --ignored --nocapture`.
     #[test]
     #[ignore = "requires JHORA_EPHE_DIR pointing at PyJHora .se1 files"]
@@ -2261,7 +2261,7 @@ mod tests {
     /// behaviour the Rust profile mode mirrors.
     ///
     /// Run with:
-    /// `$env:JHORA_EPHE_DIR = "D:\Astrology\PyJHora-HF-Space\jhora\data\ephe"; cargo test -p jyotish-dashas -- --ignored --nocapture`
+    /// `JHORA_EPHE_DIR=ephe/ cargo test -p jyotish-dashas -- --ignored --nocapture`
     #[test]
     #[ignore = "requires JHORA_EPHE_DIR and py -3.11 with PyJHora + pyswisseph"]
     fn real_ephemeris_year_modes_match_live_python_oracle() {
@@ -2314,7 +2314,7 @@ mod tests {
     fn run_python_year_oracle(mode: &str) -> Option<OracleRows> {
         const SCRIPT: &str = r#"
 import contextlib, io, os, sys
-sys.path.insert(0, os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space"))
+sys.path.insert(0, os.environ.get("PYJHORA_DIR", "PyJHora-HF-Space"))
 import app.service as service
 from jhora import const
 

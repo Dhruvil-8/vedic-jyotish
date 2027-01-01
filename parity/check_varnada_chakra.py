@@ -31,8 +31,8 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-ROOT = Path(os.environ.get("PYJHORA_RUST_DIR", r"D:\Astrology\pyjhora-rust"))
-ORACLE_DIR = os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space")
+ROOT = Path(os.environ.get("PYJHORA_RUST_DIR", os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+ORACLE_DIR = os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space"))
 PAN_VECTORS = ROOT / "parity" / "panchanga_vectors.json"
 PROFILE = {"ayanamsa": "Lahiri", "node_type": "Mean",
            "house_system": "WholeSign", "dasha_year": "Sidereal365.256363004"}
@@ -101,7 +101,7 @@ def main():
     try:
         import app.service as svc
     except ImportError as _e:
-        sys.exit(f"oracle import failed (import app.service as svc): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default D:\\Astrology\\PyJHora-HF-Space)")
+        sys.exit(f"oracle import failed (import app.service as svc): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default PyJHora-HF-Space)")
 
     print("Computing lagnas via oracle chart_core ...")
     lagnas = {}

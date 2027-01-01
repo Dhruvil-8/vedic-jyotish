@@ -1,7 +1,7 @@
 """Generate Strengths (Shadbala/Bhava Bala) parity vectors from the
 PyJHora Python oracle.
 
-Oracle (read-only): D:\\Astrology\\PyJHora-HF-Space\\app\\service.py
+Oracle (read-only): PyJHora-HF-Space/app/service.py
   - strength_block(birth, profile) -> dict with (under the given profile):
       "shadbala": per-planet (Sun..Saturn) dicts labelled
           sthana_bala, kaala_bala, dig_bala, cheshta_bala,
@@ -37,12 +37,12 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space"))
+sys.path.insert(0, os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space")))
 
 try:
     import app.service as service
 except ImportError as _e:
-    sys.exit(f"oracle import failed (import app.service as service): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default D:\\Astrology\\PyJHora-HF-Space)")
+    sys.exit(f"oracle import failed (import app.service as service): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default PyJHora-HF-Space)")
 
 PROFILE = {"ayanamsa": "Lahiri", "node_type": "Mean",
            "house_system": "WholeSign",
@@ -114,7 +114,7 @@ def main():
 
     payload = {
         "generated_by": "gen_strengths_vectors.py",
-        "oracle": (os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space") + r"\app\service.py "
+        "oracle": (os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space")) + "/app/service.py "
                   "(strength_block; chart_core for lagna_deg, "
                   "Lahiri/Mean/WholeSign/Sidereal365.256363004)"),
         "profile": dict(PROFILE),

@@ -1,6 +1,6 @@
 """Generate Ashtakavarga dasha parity vectors from the PyJHora Python oracle.
 
-Oracle (read-only): D:\\Astrology\\PyJHora-HF-Space
+Oracle (read-only): PyJHora-HF-Space
   - app.service.dasha_periods(birth, profile, "Ashtakavarga Dasha", depth=1)
     (pivoted periods; for Delhi/Mumbai/Sydney samples)
   - jhora.horoscope.dhasa.graha.ashtaka_varga.get_ashtaka_varga_dhasa_bhukthi
@@ -15,10 +15,11 @@ calculation itself, a different artifact).
 import contextlib
 import io
 import json
+import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, r"D:\Astrology\PyJHora-HF-Space")
+sys.path.insert(0, os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space")))
 
 import app.service as service
 

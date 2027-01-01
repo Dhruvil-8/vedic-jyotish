@@ -3,10 +3,10 @@
 //!
 //! * `PORT` — REST listen port (default 7860, as hosted).
 //! * `EPHE_PATH` — Swiss Ephemeris `.se1` directory. When unset, the
-//!   PyJHora data dir `D:\Astrology\PyJHora-HF-Space\jhora\data\ephe` is
-//!   used if it exists; otherwise the ephemeris runs without an explicit
-//!   path (C-library default / silent Moshier fallback, noted in
-//!   capabilities).
+//!   repo-relative `ephe/` or `../ephe` directory is used if present,
+//!   then `DEFAULT_EPHE_DIR` (`ephe`); otherwise the ephemeris runs
+//!   without an explicit path (C-library default / silent Moshier
+//!   fallback, noted in capabilities).
 //! * `SAMPLES_DIR` — directory for `GET /api/v1/samples`
 //!   (default: `samples/` next to this crate's manifest, if present).
 //! * `RATE_LIMIT_PER_MIN` — default per-IP tier limit (default 120,
@@ -34,8 +34,8 @@ use jyotish_ephem::{AyanamsaMode, NodeMode};
 use crate::error::ApiError;
 use crate::service::ProfileParsed;
 
-/// Default ephemeris-file directory of the Python deployment.
-pub const DEFAULT_EPHE_DIR: &str = r"D:\Astrology\PyJHora-HF-Space\jhora\data\ephe";
+/// Default repo-relative ephemeris-file directory.
+pub const DEFAULT_EPHE_DIR: &str = "ephe";
 
 #[derive(Debug, Clone)]
 pub struct Config {

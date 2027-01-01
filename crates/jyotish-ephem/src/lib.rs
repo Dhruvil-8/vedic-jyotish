@@ -959,7 +959,7 @@ impl SwissEphemeris {
 
     /// Create a backend with the given ayanamsa mode, pointing the C
     /// library at `path` for its `.se1` ephemeris files (read-only;
-    /// e.g. `D:\Astrology\PyJHora-HF-Space\jhora\data\ephe`).
+    /// e.g. `ephe/`).
     ///
     /// Construction is infallible and does **not** check that `path`
     /// exists: a missing/invalid directory simply makes the C library
@@ -2490,7 +2490,7 @@ mod tests {
     /// Delhi birth 01/01/1990 12:34 +5:30.
     const JD: f64 = 2447892.794444;
     /// PyJHora century `.se1` files (read-only use).
-    const EPHE_DIR: &str = r"D:\Astrology\PyJHora-HF-Space\jhora\data\ephe";
+    const EPHE_DIR: &str = "ephe";
 
     /// Expected Lahiri sidereal longitudes, planet IDs 0..=8.
     const EXPECTED: [(&str, f64); 9] = [

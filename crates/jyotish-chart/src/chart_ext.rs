@@ -3945,7 +3945,7 @@ mod tests {
     /// Live-Swiss-Ephemeris oracle test (ignored by default; run with
     /// `cargo test -- --ignored` and JHORA_EPHE_DIR pointing at the
     /// PyJHora ephe data dir, e.g.
-    /// D:\Astrology\PyJHora-HF-Space\jhora\data\ephe).
+    /// ephe/).
     ///
     /// Oracle (py -3.11, pyswisseph, Lahiri): drik.bhaava_madhya_kp
     /// cusps [355.888558, 29.612379, 55.568769, 79.058258, 104.290199,

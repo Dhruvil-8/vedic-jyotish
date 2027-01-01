@@ -14,7 +14,7 @@ use jyotish_ephem::{AyanamsaMode, Ephemeris, SwissEphemeris};
 
 fn main() {
     let ephe_dir = std::env::var("EPHE_DIR")
-        .unwrap_or_else(|_| r"D:\Astrology\PyJHora-HF-Space\jhora\data\ephe".to_string());
+        .unwrap_or_else(|_| "ephe".to_string());
     let eph = SwissEphemeris::with_ephe_path(AyanamsaMode::Lahiri, &ephe_dir);
 
     let stdin = io::stdin();

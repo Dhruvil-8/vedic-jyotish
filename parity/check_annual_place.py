@@ -19,11 +19,11 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-ROOT = Path(os.environ.get("PYJHORA_RUST_DIR", r"D:\Astrology\pyjhora-rust"))
-EPHE_DIR = os.environ.get("EPHE_DIR", os.path.join(os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space"), "jhora", "data", "ephe"))
+ROOT = Path(os.environ.get("PYJHORA_RUST_DIR", os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+EPHE_DIR = os.environ.get("EPHE_DIR", os.path.join(os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space")), "jhora", "data", "ephe"))
 VECTORS = ROOT / "parity" / "annual_vectors.json"
 PAN_VECTORS = ROOT / "parity" / "panchanga_vectors.json"
-ORACLE_DIR = os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space")
+ORACLE_DIR = os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space"))
 PROFILE = {"ayanamsa": "Lahiri", "node_type": "Mean"}
 MAX_H = 1.0
 
@@ -126,7 +126,7 @@ def main():
     try:
         import app.service as svc
     except ImportError as _e:
-        sys.exit(f"oracle import failed (import app.service as svc): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default D:\\Astrology\\PyJHora-HF-Space)")
+        sys.exit(f"oracle import failed (import app.service as svc): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default PyJHora-HF-Space)")
 
     # Live oracle spot-check (guard against stale vectors): Delhi Patyayini yc33
     delhi = next(s for s in data["samples"] if s["label"] == "Delhi-1990")

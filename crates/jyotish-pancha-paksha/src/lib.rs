@@ -1065,7 +1065,7 @@ mod tests {
     /// Python uses Swiss Ephemeris internally (drik swe.rise_trans /
     /// sidereal_longitude), hence this test. Requires the PyJHora
     /// .se1 directory via env var, e.g.
-    /// `JHORA_EPHE_DIR=D:\Astrology\PyJHora-HF-Space\jhora\data\ephe`.
+    /// `JHORA_EPHE_DIR=ephe/`.
     /// Run with: `cargo test --manifest-path crates/jyotish-pancha-paksha/Cargo.toml -- --ignored --nocapture`
     #[test]
     #[ignore = "requires JHORA_EPHE_DIR pointing at PyJHora .se1 files"]

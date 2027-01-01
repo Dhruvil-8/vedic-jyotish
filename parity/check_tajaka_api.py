@@ -43,7 +43,7 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VECTORS = os.path.join(REPO, "parity", "tajaka_api_vectors.json")
 MANIFEST = os.path.join(REPO, "crates", "jyotish-tajaka", "Cargo.toml")
-EPHE_DEFAULT = r"D:\Astrology\PyJHora-HF-Space\jhora\data\ephe"
+EPHE_DEFAULT = os.path.join(REPO, "ephe")
 
 KNOWN_YOGA_OMISSIONS = {
     "get_duhphali_kutta_yoga_planet_pairs",

@@ -9,7 +9,7 @@
 //! `ERR <message>`.
 //!
 //! Ephemeris directory: `$JHORA_EPHE_DIR`, else the PyJHora default
-//! `D:\Astrology\PyJHora-HF-Space\jhora\data\ephe`.
+//! `ephe/`.
 
 use jyotish_core::jd_ut_to_local_tuple;
 use jyotish_ephem::{AyanamsaMode, SwissEphemeris};
@@ -17,7 +17,7 @@ use std::io::{BufRead, Write};
 
 fn main() {
     let ephe_dir = std::env::var("JHORA_EPHE_DIR")
-        .unwrap_or_else(|_| r"D:\Astrology\PyJHora-HF-Space\jhora\data\ephe".to_string());
+        .unwrap_or_else(|_| "ephe".to_string());
     let eph = SwissEphemeris::with_ephe_path(AyanamsaMode::Lahiri, ephe_dir);
     let stdin = std::io::stdin();
     let mut out = std::io::stdout().lock();

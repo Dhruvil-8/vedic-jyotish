@@ -34,7 +34,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(os.environ.get("PYJHORA_RUST_DIR", r"D:\Astrology\pyjhora-rust"))
+ROOT = Path(os.environ.get("PYJHORA_RUST_DIR", os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 VECTORS = ROOT / "parity" / "special_lagnas_vectors.json"
 SUNRISE_FAMILY = ["HL", "GL", "BL", "VL", "PP"]
 KEYS = ["HL", "GL", "BL", "VL", "PP", "SL", "IL", "BBL"]
@@ -43,7 +43,7 @@ KEYS = ["HL", "GL", "BL", "VL", "PP", "SL", "IL", "BBL"]
 class Harness:
     def __init__(self):
         env = dict(os.environ)
-        env.setdefault("JHORA_EPHE_DIR", r"D:\Astrology\PyJHora-HF-Space\jhora\data\ephe")
+        env.setdefault("JHORA_EPHE_DIR", str(ROOT / "ephe"))
         self.proc = subprocess.Popen(
             ["cargo", "run", "-q", "--manifest-path", "crates/jyotish-chart/Cargo.toml",
              "--example", "parity_special_lagnas"],

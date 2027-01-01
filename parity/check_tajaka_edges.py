@@ -30,7 +30,7 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VECTORS = os.path.join(REPO, "parity", "tajaka_edge_vectors.json")
 MANIFEST = os.path.join(REPO, "crates", "jyotish-tajaka", "Cargo.toml")
-EPHE_DEFAULT = r"D:\Astrology\PyJHora-HF-Space\jhora\data\ephe"
+EPHE_DEFAULT = os.path.join(REPO, "ephe")
 
 TRUTH_TOL_H = 0.01
 

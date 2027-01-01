@@ -2,7 +2,7 @@
 
 Oracle (read-only): ``jhora.horoscope.match.compatibility.Ashtakoota``
 imported **directly** from ``$PYJHORA_DIR`` (default
-``D:\\Astrology\\PyJHora-HF-Space``) — ``app.service`` is **not** imported
+``PyJHora-HF-Space``) — ``app.service`` is **not** imported
 (no Swiss Ephemeris / service context needed; ``compatibility.py`` itself
 imports only ``os``, ``csv`` and ``jhora.const`` / ``jhora.utils``,
 compatibility.py:21-23). Expected values are shaped exactly as
@@ -68,14 +68,14 @@ import os
 import sys
 from pathlib import Path
 
-ORACLE_DIR = os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space")
+ORACLE_DIR = os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space"))
 sys.path.insert(0, ORACLE_DIR)
 
 try:
     with contextlib.redirect_stdout(io.StringIO()):
         from jhora.horoscope.match import compatibility as compat_mod
 except ImportError as _e:
-    sys.exit(f"oracle import failed (from jhora.horoscope.match import compatibility): {_e} — run with py -3.11 and set PYJHORA_DIR to the PyJHora checkout (default D:\\Astrology\\PyJHora-HF-Space)")
+    sys.exit(f"oracle import failed (from jhora.horoscope.match import compatibility): {_e} — run with py -3.11 and set PYJHORA_DIR to the PyJHora checkout (default PyJHora-HF-Space)")
 
 KOOTAS = ["varna", "vashya", "gana", "tara", "yoni", "graha_maitri", "bhakoot", "nadi"]
 MAXS = [1, 2, 6, 3, 4, 5, 7, 8]  # service.py:1103

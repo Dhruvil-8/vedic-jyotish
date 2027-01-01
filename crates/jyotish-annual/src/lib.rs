@@ -2136,7 +2136,7 @@ mod tests {
     /// — Delhi yc=33 Patyayini `L` 5th and Varsha Narayana seed Sg;
     /// Mumbai yc=10 Patyayini `L` 4th and VN seed Cn. Requires the
     /// PyJHora .se1 directory via env var, e.g.
-    /// `JHORA_EPHE_DIR=D:\Astrology\PyJHora-HF-Space\jhora\data\ephe`.
+    /// `JHORA_EPHE_DIR=ephe/`.
     /// Run with: `cargo test -p jyotish-annual -- --ignored --nocapture`.
     #[test]
     #[ignore = "requires JHORA_EPHE_DIR pointing at PyJHora .se1 files"]
@@ -2357,7 +2357,7 @@ mod tests {
     /// engine modules directly at `dhasa_level_index=3` because the
     /// service caps these systems at depth 2 (see module docs and the
     /// generator's `service_cap_note`).
-    /// Run with `JHORA_EPHE_DIR=D:\Astrology\PyJHora-HF-Space\jhora\data\ephe`.
+    /// Run with `JHORA_EPHE_DIR=ephe/`.
     #[test]
     #[ignore = "requires JHORA_EPHE_DIR pointing at PyJHora .se1 files"]
     fn real_ephemeris_depth3_matches_vectors() {

@@ -1,6 +1,6 @@
 {
   "generated_by": "gen_chart_vectors.py",
-  "oracle": "D:\\Astrology\\PyJHora-HF-Space\\app\\service.py (chart_core/_positions_list/_arudhas_block/bhava_chalit_chart/chart_full, Lahiri/Mean/WholeSign/Sidereal365.256363004)",
+  "oracle": "PyJHora-HF-Space/app/service.py (chart_core/_positions_list/_arudhas_block/bhava_chalit_chart/chart_full, Lahiri/Mean/WholeSign/Sidereal365.256363004)",
   "profile": {
     "ayanamsa": "Lahiri",
     "node_type": "Mean",

@@ -1,6 +1,6 @@
 {
   "generated_by": "gen_ashtakavarga_options_vectors.py",
-  "oracle": "D:\\Astrology\\PyJHora-HF-Space\\jhora\\horoscope\\chart\\ashtakavarga.py get_ashtaka_varga (direct call, no app.service)",
+  "oracle": "PyJHora-HF-Space/jhora/horoscope/chart/ashtakavarga.py get_ashtaka_varga (direct call, no app.service)",
   "python_options": {
     "signature": "get_ashtaka_varga(house_to_planet_list, reverse_ashtakavarga=None, consolidate_houses=None, include_lagna_as_planet=None, moon_benefic_9_from_moon=None, moon_malefic_9_from_mars=None, moon_benefic_2_from_jupiter=None, moon_malefic_12_from_jupiter=None, venus_benefic_4_from_mars=None, venus_malefic_5_from_mars=None)",
     "signature_lines": "ashtakavarga.py:34-43",

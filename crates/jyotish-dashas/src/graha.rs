@@ -3431,7 +3431,7 @@ mod tests {
     /// `parity/graha_dasha_vectors.json` Delhi periods within 1h
     /// (clock-fraction path), against the Swiss backend. Requires
     /// `JHORA_EPHE_DIR` pointing at the PyJHora `.se1` files, e.g.
-    /// `JHORA_EPHE_DIR=D:\Astrology\PyJHora-HF-Space\jhora\data\ephe`.
+    /// `JHORA_EPHE_DIR=ephe/`.
     /// Run with: `cargo test -p jyotish-core -- --ignored --nocapture`.
     #[test]
     #[ignore = "requires JHORA_EPHE_DIR pointing at PyJHora .se1 files"]

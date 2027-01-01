@@ -13,7 +13,7 @@ Outputs:
   crates/jyotish-tajaka/tests/saham_vectors.rs  (hermetic Rust test data)
 
 Run with:  py -3.11 parity/gen_tajaka_saham_vectors.py
-Env:       PYJHORA_DIR (default D:\\Astrology\\PyJHora-HF-Space)
+Env:       PYJHORA_DIR (default PyJHora-HF-Space)
 
 Profile mirrors app.service.setup_profile for Lahiri/Mean.
 """
@@ -21,7 +21,7 @@ import json
 import os
 import sys
 
-PYJHORA_DIR = os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space")
+PYJHORA_DIR = os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space"))
 sys.path.insert(0, PYJHORA_DIR)
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

@@ -6,7 +6,7 @@
 //!   `SL <jd_ut> <tz_hours> <lat_deg> <lon_deg>`
 //! The harness builds a Lahiri/Mean `SwissEphemeris` (ephe path from
 //! env `JHORA_EPHE_DIR`, default
-//! `D:\Astrology\PyJHora-HF-Space\jhora\data\ephe`), calls
+//! `ephe/`), calls
 //! `extended_special_lagnas_at(..., special_lagna_continuity=true)`,
 //! `jyotish_panchanga::sunrise_jd_ut`, and builds `PosEntry` values
 //! from trait planet longitudes (Sun..Rahu ids 0..7) + the ascendant
@@ -47,7 +47,7 @@ fn fmt_lagna(out: &mut impl Write, key: &str, lagna: &SpecialLagna) {
 
 fn main() {
     let ephe_dir = std::env::var("JHORA_EPHE_DIR")
-        .unwrap_or_else(|_| r"D:\Astrology\PyJHora-HF-Space\jhora\data\ephe".to_string());
+        .unwrap_or_else(|_| "ephe".to_string());
     let eph = SwissEphemeris::with_ephe_path(AyanamsaMode::Lahiri, &ephe_dir);
 
     let stdin = io::stdin();

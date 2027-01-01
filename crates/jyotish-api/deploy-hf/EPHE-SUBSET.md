@@ -10,8 +10,8 @@ placed into the Space repo's `ephe/` directory during the sync steps in
 
 ## Files and measured sizes
 
-Source directory on the prep machine:
-`D:\Astrology\PyJHora-HF-Space\jhora\data\ephe\`
+Source directory at the repository root:
+`ephe/`
 
 | File | Covers | Bytes |
 |---|---|---:|
@@ -48,9 +48,10 @@ listing): `_12` pair (`sepl_12.se1` 483,757 + `semo_12.se1` 1,305,931 =
   calls `swe_set_ephe_path` at line 659) whenever `EPHE_PATH` is set
   (`crates/jyotish-api/src/config.rs:40-50`).
 - `EPHE_PATH` must be set explicitly in the Space environment. Without
-  it the server falls back to a hard-coded Windows default directory
-  (`config.rs:24`), which does not exist in the container, and then to
-  the C library default -- i.e. the silent Moshier substitution path.
+  it the server looks for repo-relative `ephe/` / `../ephe` (then
+  `DEFAULT_EPHE_DIR = "ephe"`), none of which exists in the runtime
+  container working directory, and then falls through to the C library
+  default -- i.e. the silent Moshier substitution path.
 
 ## Moshier warning
 

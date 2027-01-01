@@ -5186,16 +5186,28 @@ mod tests {
         // Parity record: Mumbai-2000 target 2026 -> lord_of_the_year
         // error "KeyError: 8" (PVB dict keys 0..=6). Requires the real
         // ephemeris (birthplace chart at the pravesh/lord epochs).
-        if !std::path::Path::new(crate::config::DEFAULT_EPHE_DIR).is_dir() {
+        let ephe_dir = std::env::var("JHORA_EPHE_DIR")
+            .ok()
+            .filter(|p| !p.trim().is_empty())
+            .or_else(|| {
+                let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ephe");
+                repo.is_dir().then(|| repo.to_string_lossy().into_owned())
+            })
+            .or_else(|| {
+                std::path::Path::new(crate::config::DEFAULT_EPHE_DIR)
+                    .is_dir()
+                    .then(|| crate::config::DEFAULT_EPHE_DIR.to_string())
+            });
+        let Some(ephe_dir) = ephe_dir else {
             eprintln!("skipping Mumbai-2026 KeyError test: no .se1 dir");
             return;
-        }
+        };
         let _guard = EPHE_GLOBAL_LOCK
             .lock()
             .unwrap_or_else(|poison| poison.into_inner());
         let eph = jyotish_ephem::SwissEphemeris::with_ephe_path(
             jyotish_ephem::AyanamsaMode::Lahiri,
-            crate::config::DEFAULT_EPHE_DIR,
+            &ephe_dir,
         );
         // parity/tajaka_api_vectors.json "Mumbai-2000" sample:
         // 29/02/2000 23:59, target 2026 -> annual lagna Cn 10.342128,

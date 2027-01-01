@@ -20,7 +20,7 @@ use std::io::{self, BufRead, Write};
 use jyotish_ephem::{AyanamsaMode, SwissEphemeris};
 use jyotish_panchanga::panchanga_extended_at;
 
-const EPHE_PATH: &str = r"D:\Astrology\PyJHora-HF-Space\jhora\data\ephe";
+const EPHE_PATH: &str = "ephe";
 
 /// Local HH:MM:SS of a UT JD at tz (mirrors the crate tests' local_hour).
 fn local_hms(jd_ut: f64, tz_hours: f64) -> String {

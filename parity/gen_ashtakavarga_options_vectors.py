@@ -1,7 +1,7 @@
 """Generate Ashtakavarga OPTION-BRANCH parity vectors from the PyJHora oracle.
 
 Oracle (read-only): jhora.horoscope.chart.ashtakavarga.get_ashtaka_varga
-(D:\\Astrology\\PyJHora-HF-Space), called directly (no app.service needed)
+(PyJHora-HF-Space), called directly (no app.service needed)
 with the house_lists recorded in ashtakavarga_vectors.json.
 
 Python option kwargs (ashtakavarga.py lines 34-43; defaults resolved from
@@ -22,12 +22,12 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space"))
+sys.path.insert(0, os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space")))
 
 try:
     from jhora.horoscope.chart import ashtakavarga as ash_mod
 except ImportError as _e:
-    sys.exit(f"oracle import failed (from jhora.horoscope.chart import ashtakavarga as ash_mod): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default D:\\Astrology\\PyJHora-HF-Space)")
+    sys.exit(f"oracle import failed (from jhora.horoscope.chart import ashtakavarga as ash_mod): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default PyJHora-HF-Space)")
 
 BRANCHES: dict[str, dict] = {
     "default": {},
@@ -67,7 +67,7 @@ def main() -> None:
 
     payload = {
         "generated_by": "gen_ashtakavarga_options_vectors.py",
-        "oracle": (os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space") + r"\jhora\horoscope\chart\ashtakavarga.py "
+        "oracle": (os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space")) + "/jhora/horoscope/chart/ashtakavarga.py "
                   "get_ashtaka_varga (direct call, no app.service)"),
         "python_options": {
             "signature": "get_ashtaka_varga(house_to_planet_list, reverse_ashtakavarga=None, "

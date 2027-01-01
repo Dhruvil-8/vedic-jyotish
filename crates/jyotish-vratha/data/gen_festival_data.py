@@ -9,18 +9,21 @@ whose calendar_type is 3 removed. All 15 original columns are preserved.
 
 Usage:
     py -3.11 gen_festival_data.py [SOURCE_CSV] [OUTPUT_CSV]
-Defaults: the PyJHora-HF-Space checkout path / hindu_festivals.csv beside
-this script.
+Defaults: $PYJHORA_DIR/jhora/data/hindu_festivals_multilingual_unicode_bom.csv
+and hindu_festivals.csv beside this script.
 """
 import csv
 import io
+import os
 import sys
 from collections import Counter
 from pathlib import Path
 
 DEFAULT_SOURCE = (
-    r"D:\Astrology\PyJHora-HF-Space\jhora\data"
-    r"\hindu_festivals_multilingual_unicode_bom.csv"
+    Path(os.environ.get("PYJHORA_DIR", "PyJHora-HF-Space"))
+    / "jhora"
+    / "data"
+    / "hindu_festivals_multilingual_unicode_bom.csv"
 )
 EXPECTED_HEADER = [
     "Festival_name",

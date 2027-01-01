@@ -15,16 +15,22 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-ROOT = Path(r"D:\Astrology\pyjhora-rust")
+ROOT = Path(os.environ.get("PYJHORA_RUST_DIR", str(Path(__file__).resolve().parent.parent)))
 HOSTED = "https://dhruvil8-pyjhora.hf.space"
 RUST = "http://127.0.0.1:17861"
-EPHE_PATH = r"D:\Astrology\PyJHora-HF-Space\jhora\data\ephe"
+EPHE_PATH = os.environ.get(
+    "EPHE_DIR",
+    str(ROOT / "ephe")
+    if (ROOT / "ephe").is_dir()
+    else os.path.join(os.environ.get("PYJHORA_DIR", str(ROOT.parent / "PyJHora-HF-Space")), "jhora", "data", "ephe"),
+)
 PROFILE = {"ayanamsa": "Lahiri", "node_type": "Mean",
            "house_system": "WholeSign", "dasha_year": "Sidereal365.256363004"}
 DELHI = {"date": "01/01/1990", "time": "12:34", "city": "Delhi",
@@ -95,7 +101,7 @@ def main():
     env = dict(os.environ)
     env["PORT"] = "17861"
     env["EPHE_PATH"] = EPHE_PATH
-    _server_err = open(r"C:\Users\admin\AppData\Local\Temp\opencode\api_server_stderr.txt", "w")
+    _server_err = open(os.path.join(tempfile.gettempdir(), f"jyotish_api_server_stderr_{os.getpid()}.log"), "w")
     proc = subprocess.Popen(
         ["cargo", "run", "-q", "--manifest-path", "crates/jyotish-api/Cargo.toml", "--", "serve"],
         cwd=str(ROOT), env=env, stdin=subprocess.DEVNULL,

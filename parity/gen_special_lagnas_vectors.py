@@ -29,7 +29,7 @@ mean-profile midpoint and prints the true-node delta.
 
 Births/jd from parity/panchanga_vectors.json (jd_local/jd_ut,
 lat/lon/tz). PYJHORA_DIR env overrides the oracle checkout
-(default D:\\Astrology\\PyJHora-HF-Space).
+(default PyJHora-HF-Space).
 
 Writes special_lagnas_vectors.json next to this script:
 {samples:[{label, birth, jd_ut, jd_local, tz_hours, lat_deg, lon_deg,
@@ -46,7 +46,7 @@ import os
 import sys
 from pathlib import Path
 
-ORACLE_DIR = os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space")
+ORACLE_DIR = os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space"))
 sys.path.insert(0, ORACLE_DIR)
 
 LABELS = ["Delhi-1990", "Mumbai-2000", "Sydney-2025"]

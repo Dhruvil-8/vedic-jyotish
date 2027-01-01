@@ -1775,7 +1775,7 @@ mod tests {
     /// but FAIL when it is set to a missing directory (checked
     /// constructor) or when calculations fall back to Moshier
     /// (strict-mode probe) instead of silently testing the wrong
-    /// ephemeris. E.g. `JHORA_EPHE_DIR=D:\Astrology\PyJHora-HF-Space\jhora\data\ephe`.
+    /// ephemeris. E.g. `JHORA_EPHE_DIR=ephe/`.
     fn real_ephemeris_or_skip() -> Option<jyotish_ephem::SwissEphemeris> {
         let Ok(ephe_dir) = std::env::var("JHORA_EPHE_DIR") else {
             eprintln!("skipping: JHORA_EPHE_DIR not set");

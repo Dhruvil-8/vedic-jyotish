@@ -5688,7 +5688,7 @@ mod tests {
     /// Real-ephemeris oracle comparison (opt-in): Delhi 01/01/1990
     /// 12:34 +5:30 against `service.panchanga_at`/`muhurta_at` values
     /// recorded in comments. Requires the PyJHora .se1 directory via
-    /// env var, e.g. `JHORA_EPHE_DIR=D:\Astrology\PyJHora-HF-Space\jhora\data\ephe`.
+    /// env var, e.g. `JHORA_EPHE_DIR=ephe/`.
     /// Run with: `cargo test -p jyotish-panchanga -- --ignored --nocapture`.
     #[test]
     #[ignore = "requires JHORA_EPHE_DIR pointing at PyJHora .se1 files"]

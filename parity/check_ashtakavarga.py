@@ -26,9 +26,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(os.environ.get("PYJHORA_RUST_DIR", r"D:\Astrology\pyjhora-rust"))
+ROOT = Path(os.environ.get("PYJHORA_RUST_DIR", os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 VECTORS = ROOT / "parity" / "ashtakavarga_vectors.json"
-ORACLE_DIR = os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space")
+ORACLE_DIR = os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space"))
 SIGNS = ["Ar", "Ta", "Ge", "Cn", "Le", "Vi", "Li", "Sc", "Sg", "Cp", "Aq", "Pi"]
 PLANETS = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"]
 CHART7_SLASH = ["6/1/7", "", "", "", "", "", "8/4", "L", "3/2", "0", "5", ""]
@@ -178,11 +178,11 @@ def main():
         try:
             from jhora import const as jconst
         except ImportError as _e:
-            sys.exit(f"oracle import failed (from jhora import const as jconst): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default D:\\Astrology\\PyJHora-HF-Space)")
+            sys.exit(f"oracle import failed (from jhora import const as jconst): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default PyJHora-HF-Space)")
         try:
             from jhora.horoscope.chart import ashtakavarga as avm
         except ImportError as _e:
-            sys.exit(f"oracle import failed (from jhora.horoscope.chart import ashtakavarga as avm): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default D:\\Astrology\\PyJHora-HF-Space)")
+            sys.exit(f"oracle import failed (from jhora.horoscope.chart import ashtakavarga as avm): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default PyJHora-HF-Space)")
 
         def oracle_outputs(house_list):
             bav_py, sav_py, _pav = avm.get_ashtaka_varga(list(house_list))

@@ -854,7 +854,7 @@ mod tests {
 
     /// Real-ephemeris oracle cross-check (exact Swiss functions).
     /// Enable with:
-    /// `$env:JHORA_EPHE_DIR='D:\Astrology\PyJHora-HF-Space\jhora\data\ephe'`
+    /// `$env:JHORA_EPHE_DIR='ephe/'`
     /// `cargo test --manifest-path crates/jyotish-eclipse/Cargo.toml -- --ignored --nocapture`
     ///
     /// Expected (pyswisseph oracle, recorded in jyotish-ephem tests):
@@ -868,7 +868,7 @@ mod tests {
     #[ignore = "requires JHORA_EPHE_DIR pointing at PyJHora .se1 files"]
     fn real_ephemeris_exact_eclipse_search() {
         let ephe_dir = std::env::var("JHORA_EPHE_DIR")
-            .unwrap_or_else(|_| r"D:\Astrology\PyJHora-HF-Space\jhora\data\ephe".to_string());
+            .unwrap_or_else(|_| "ephe".to_string());
         if !std::path::Path::new(&ephe_dir).exists() {
             eprintln!("skipping eclipse oracle test: {ephe_dir} not present");
             return;

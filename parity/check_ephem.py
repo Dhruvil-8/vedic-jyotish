@@ -26,10 +26,10 @@ except ImportError:  # alternate module name
     except ImportError as _e:
         sys.exit(f"oracle import failed (import swisseph/pyswisseph): {_e} — "
                  "run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR "
-                 "to the PyJHora checkout (default D:\\Astrology\\PyJHora-HF-Space)")
+                 "to the PyJHora checkout (default PyJHora-HF-Space)")
 
-ROOT = Path(os.environ.get("PYJHORA_RUST_DIR", r"D:\Astrology\pyjhora-rust"))
-EPHE_DIR = os.environ.get("EPHE_DIR", os.path.join(os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space"), "jhora", "data", "ephe"))
+ROOT = Path(os.environ.get("PYJHORA_RUST_DIR", os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+EPHE_DIR = os.environ.get("EPHE_DIR", os.path.join(os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space")), "jhora", "data", "ephe"))
 JD = 2447892.794444
 TOL = 0.002
 

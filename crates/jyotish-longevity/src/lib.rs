@@ -1483,7 +1483,7 @@ mod tests {
     #[test]
     fn hora_lagna_and_report_from_ephemeris_delhi() {
         const JD_UT: f64 = 2447892.794444; // Delhi 1990-01-01 12:34 IST
-        const EPHE_DIR: &str = r"D:\Astrology\PyJHora-HF-Space\jhora\data\ephe";
+        const EPHE_DIR: &str = "ephe";
         let (eph, tol) = if Path::new(EPHE_DIR).exists() {
             (
                 SwissEphemeris::with_ephe_path(AyanamsaMode::Lahiri, EPHE_DIR),

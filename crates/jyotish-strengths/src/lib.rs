@@ -3228,7 +3228,7 @@ mod tests {
     #[test]
     fn delhi_oracle_spot_values() {
         use jyotish_ephem::{AyanamsaMode, SwissEphemeris};
-        let ephe_dir = r"D:\Astrology\PyJHora-HF-Space\jhora\data\ephe";
+        let ephe_dir = "ephe";
         if !std::path::Path::new(ephe_dir).exists() {
             eprintln!("skipping oracle spot test: {ephe_dir} not present");
             return;
@@ -3402,7 +3402,7 @@ mod tests {
     fn vimshopaka_oracle_all_samples_real_ephemeris() {
         use jyotish_ephem::{AyanamsaMode, SwissEphemeris};
         let ephe_dir = std::env::var("JHORA_EPHE_DIR")
-            .unwrap_or_else(|_| r"D:\Astrology\PyJHora-HF-Space\jhora\data\ephe".to_string());
+            .unwrap_or_else(|_| "ephe".to_string());
         if !std::path::Path::new(&ephe_dir).exists() {
             eprintln!("skipping vimshopaka oracle test: {ephe_dir} not present");
             return;

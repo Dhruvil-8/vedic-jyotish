@@ -1,6 +1,6 @@
 {
-  "generated_by": "D:\\Astrology\\pyjhora-rust\\parity\\gen_vectors.py",
-  "oracle": "D:\\Astrology\\PyJHora-HF-Space\\app\\serializers.py",
+  "generated_by": "pyjhora-rust/parity/gen_vectors.py",
+  "oracle": "PyJHora-HF-Space/app/serializers.py",
   "varga": [
     {
       "longitude": 0.0,

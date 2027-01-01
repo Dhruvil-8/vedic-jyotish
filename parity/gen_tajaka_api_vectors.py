@@ -17,13 +17,13 @@ For each of the 6 samples in parity/tajaka_vectors.json records:
 
 Output: parity/tajaka_api_vectors.json
 Run with: py -3.11 parity/gen_tajaka_api_vectors.py
-Env: PYJHORA_DIR (default D:\\Astrology\\PyJHora-HF-Space)
+Env: PYJHORA_DIR (default PyJHora-HF-Space)
 """
 import json
 import os
 import sys
 
-PYJHORA_DIR = os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space")
+PYJHORA_DIR = os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space"))
 sys.path.insert(0, PYJHORA_DIR)
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

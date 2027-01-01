@@ -19,7 +19,7 @@ use jyotish_dashas::DashaRow;
 use jyotish_ephem::{AyanamsaMode, SwissEphemeris};
 use jyotish_rasi_dashas::{rasi_dasha_rows, rasi_dasha_rows_at_place};
 
-const EPHE_PATH: &str = r"D:\Astrology\PyJHora-HF-Space\jhora\data\ephe";
+const EPHE_PATH: &str = "ephe";
 
 fn iso(t: (i64, i64, i64, f64)) -> String {
     let (y, m, d, fh) = t;

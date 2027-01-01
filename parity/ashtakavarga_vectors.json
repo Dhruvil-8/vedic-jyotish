@@ -1,6 +1,6 @@
 {
   "generated_by": "gen_ashtakavarga_vectors.py",
-  "oracle": "D:\\Astrology\\PyJHora-HF-Space\\app\\service.py (_ashtakavarga_block via chart_core/_positions_list, Lahiri/Mean)",
+  "oracle": "PyJHora-HF-Space/app/service.py (_ashtakavarga_block via chart_core/_positions_list, Lahiri/Mean)",
   "profile": {
     "ayanamsa": "Lahiri",
     "node_type": "Mean"

@@ -8,7 +8,7 @@ use jyotish_tajaka::tajaka_annual;
 fn main() {
     let eph = SwissEphemeris::with_ephe_path(
         AyanamsaMode::Lahiri,
-        r"D:\Astrology\PyJHora-HF-Space\jhora\data\ephe",
+        "ephe",
     );
     let _ = eph.planet_longitude(2447892.794444, 0).unwrap();
 

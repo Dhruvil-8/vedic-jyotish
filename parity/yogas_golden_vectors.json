@@ -26424,7 +26424,7 @@
     "structured_selection": "first 12 seeded candidates (max 120) with >=1 RARE_KEYS catalogue hit",
     "tithi": "drik.tithi(jd, place)[0]"
   },
-  "pyjhora_dir": "D:\\Astrology\\PyJHora-HF-Space",
+  "pyjhora_dir": "PyJHora-HF-Space",
   "samples": [
     {
       "birth": {

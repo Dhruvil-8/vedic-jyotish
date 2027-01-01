@@ -31,11 +31,11 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-ROOT = Path(os.environ.get("PYJHORA_RUST_DIR", r"D:\Astrology\pyjhora-rust"))
-EPHE_DIR = os.environ.get("EPHE_DIR", os.path.join(os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space"), "jhora", "data", "ephe"))
+ROOT = Path(os.environ.get("PYJHORA_RUST_DIR", os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+EPHE_DIR = os.environ.get("EPHE_DIR", os.path.join(os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space")), "jhora", "data", "ephe"))
 VIM_VECTORS = ROOT / "parity" / "vimshottari_vectors.json"
 PAN_VECTORS = ROOT / "parity" / "panchanga_vectors.json"
-ORACLE_DIR = os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space")
+ORACLE_DIR = os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space"))
 MAX_START_H = 24.0
 PLANETS = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"]
 
@@ -160,7 +160,7 @@ def tribhagi_spotcheck(harness, delhi_pan, delhi_birth):
         try:
             import app.service as service
         except ImportError as _e:
-            sys.exit(f"oracle import failed (import app.service as service): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default D:\\Astrology\\PyJHora-HF-Space)")
+            sys.exit(f"oracle import failed (import app.service as service): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default PyJHora-HF-Space)")
 
         profile = {"ayanamsa": "Lahiri", "node_type": "Mean"}
         with service.COMPUTE_LOCK:
@@ -175,7 +175,7 @@ def tribhagi_spotcheck(harness, delhi_pan, delhi_birth):
             try:
                 from jhora.horoscope.dhasa.graha import vimsottari
             except ImportError as _e:
-                sys.exit(f"oracle import failed (from jhora.horoscope.dhasa.graha import vimsottari): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default D:\\Astrology\\PyJHora-HF-Space)")
+                sys.exit(f"oracle import failed (from jhora.horoscope.dhasa.graha import vimsottari): {_e} — run with py -3.11 (pyswisseph installed) and set PYJHORA_DIR to the PyJHora checkout (default PyJHora-HF-Space)")
             _dob, _tob, place, jd_local, _jd_utc, _tz = service._birth_context(
                 dict(delhi_birth))
             with contextlib.redirect_stdout(io.StringIO()):

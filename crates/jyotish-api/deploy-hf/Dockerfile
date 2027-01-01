@@ -67,9 +67,10 @@ COPY --chown=appuser:appgroup LICENSE NOTICE ./
 # PORT: HF assigns the listening port via this variable (app_port 7860
 # in the Space README frontmatter must match). EPHE_PATH points at the
 # bundled subset (1800-2399 CE coverage; see EPHE-SUBSET.md).
-# EPHE_PATH must be set explicitly: the binary's built-in default is a
-# Windows path from the development machine and is inert here, which
-# would otherwise fall through to the C library's silent Moshier path.
+# EPHE_PATH must be set explicitly: the binary's repo-relative default
+# (`ephe`) is not guaranteed to resolve from the runtime working
+# directory, which would otherwise fall through to the C library's
+# silent Moshier path.
 ENV PORT=7860 \
     EPHE_PATH=/app/ephe \
     SAMPLES_DIR=/app/samples

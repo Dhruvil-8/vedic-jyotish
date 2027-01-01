@@ -18,8 +18,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(os.environ.get("PYJHORA_RUST_DIR", r"D:\Astrology\pyjhora-rust"))
-ORACLE_DIR = os.environ.get("PYJHORA_DIR", r"D:\Astrology\PyJHora-HF-Space")
+ROOT = Path(os.environ.get("PYJHORA_RUST_DIR", os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+ORACLE_DIR = os.environ.get("PYJHORA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PyJHora-HF-Space"))
 VECTORS = ROOT / "parity" / "yoga_vectors.json"
 PROFILE = {"ayanamsa": "Lahiri", "node_type": "Mean"}
 CAT_EXCLUDED = {"mahabhagya_yoga", "vanchana_chora_bheethi_yoga", "jada_yoga", "dhurmarana_yoga"}

@@ -22,7 +22,7 @@ use jyotish_strengths::{
     planet_aspect_relationship_table, shadbala, PLANET_NAMES,
 };
 
-const EPHE_PATH: &str = r"D:\Astrology\PyJHora-HF-Space\jhora\data\ephe";
+const EPHE_PATH: &str = "ephe";
 
 fn handle(eph: &SwissEphemeris, v: &[f64]) -> Vec<String> {
     let (jd_ut, tz, lat, lon, lagna) = (v[0], v[1], v[2], v[3], v[4]);
