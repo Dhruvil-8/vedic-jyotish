@@ -906,10 +906,20 @@ def check_rise_set(api):
                 record("Rise/set panchanga", f"{label} {mode}", False,
                        f"API error: {exc}")
                 continue
+            ref_rise = _find_sun_event_independent(
+                jd_midnight_ut, lat, lon, True, target
+            )
+            # A day's sunset follows that day's sunrise. At high latitudes the
+            # sunset of the civil date can fall just after the next local
+            # midnight (PyJHora/drik emits e.g. "00:05:07 (+1)"); searching the
+            # day's sunset from midnight would instead pick the previous
+            # daylight's sunset when it occurs just after midnight.
+            ref_set = _find_sun_event_independent(
+                ref_rise if ref_rise is not None else jd_midnight_ut,
+                lat, lon, False, target
+            )
             for rising, event in ((True, "sunrise"), (False, "sunset")):
-                ref_t = _find_sun_event_independent(
-                    jd_midnight_ut, lat, lon, rising, target
-                )
+                ref_t = ref_rise if rising else ref_set
                 api_str = pan.get(event)
                 if ref_t is None or not isinstance(api_str, str):
                     record(
