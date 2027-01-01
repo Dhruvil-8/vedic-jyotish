@@ -714,14 +714,23 @@ def _date_time_strings(y, m, d, hh, mi, ss):
 
 
 def _parse_hms(time_s: str):
-    parts = time_s.split(":")
+    """Parse HH:MM[:SS] plus an optional drik/to_dms ` (+N)` day offset."""
+    s = time_s.strip()
+    day_offset = 0
+    if s.endswith(")") and "(" in s:
+        clock, suffix = s.rsplit("(", 1)
+        suffix = suffix[:-1].strip()
+        if len(suffix) >= 2 and suffix[0] in "+-":
+            day_offset = int(suffix[1:]) * (1 if suffix[0] == "+" else -1)
+            s = clock.strip()
+    parts = s.split(":")
     if len(parts) == 2:
         h, mi, ss = int(parts[0]), int(parts[1]), 0
     elif len(parts) == 3:
         h, mi, ss = int(parts[0]), int(parts[1]), int(parts[2])
     else:
         raise ValueError(f"bad time string {time_s!r}")
-    return h, mi, ss
+    return h, mi, ss, day_offset
 
 
 # ---------------------------------------------------------------------------
@@ -909,9 +918,11 @@ def check_rise_set(api):
                     )
                     continue
                 try:
-                    h, mi, sec = _parse_hms(api_str)
+                    h, mi, sec, day_offset = _parse_hms(api_str)
                     jd_api_str = (
-                        base.jd_from_gregorian(y, m, d, h, mi + sec / 60.0)
+                        base.jd_from_gregorian(
+                            y, m, d, h + 24 * day_offset, mi + sec / 60.0
+                        )
                         - tz / 24.0
                     )
                 except Exception as exc:
